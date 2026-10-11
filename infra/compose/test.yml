@@ -1,0 +1,17 @@
+# PLATFORM-T01 Compose 依賴 smoke。
+# 本輪只證明 Docker Compose 可用，不是正式部署、也不啟動資料庫。
+# 完整 dev/test 堆疊（PostGIS 18.6 + 3.6.3、api、worker、觀測）由 PLATFORM-T15 施工。
+#
+# image 以 digest 固定（藍圖 02 第 2 節：container digest 固定實際解析值）。
+# tag 只留在註解裡供人閱讀，實際拉取依 digest，避免同 tag 內容被換掉。
+name: location-platform-toolchain-smoke
+
+services:
+  toolchain-smoke:
+    # alpine:3.22
+    image: alpine@sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8
+    command:
+      - sh
+      - -c
+      - 'echo "compose-smoke-ok"; uname -sm; exit 0'
+    restart: "no"

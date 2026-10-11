@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "loc-toolchain-lock.v1",
+  "projectId": "location-platform",
+  "taskId": "PLATFORM-T01",
+  "blueprintRevision": "location-blueprint-v0.2.1-plus-research-005",
+  "note": "required 來自施工藍圖，observed 是本機實測值。兩者不符時 scripts/check-toolchain.mjs 必須以 TOOLCHAIN-E-DRIFT-001 非零退出；不得為配合本機而修改 required。",
+  "os": "Microsoft Windows 11 Pro 10.0.22631.0 AMD64",
+  "measuredAt": "2026-10-09T10:30:18.412Z",
+  "tools": {
+    "node": {
+      "required": "24.17.0",
+      "observed": "24.14.1",
+      "status": "DRIFT",
+      "probe": [
+        "node",
+        "--version"
+      ],
+      "requiredSource": "construction-blueprint/02 §1",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "pnpm": {
+      "required": "11.4.x",
+      "observed": "11.19.0",
+      "status": "DRIFT",
+      "probe": [
+        "pnpm",
+        "--version"
+      ],
+      "requiredSource": "construction-blueprint/02 §1",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "python": {
+      "required": "3.14.8",
+      "observed": "3.12.10",
+      "status": "DRIFT",
+      "probe": [
+        "python",
+        "--version"
+      ],
+      "requiredSource": "construction-blueprint/02 §1",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "uv": {
+      "required": "present",
+      "observed": "0.12.17",
+      "status": "OK",
+      "probe": [
+        "uv",
+        "--version"
+      ],
+      "requiredSource": "construction-blueprint/02 §1",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "git": {
+      "required": "present",
+      "observed": "2.53.0",
+      "status": "OK",
+      "probe": [
+        "git",
+        "--version"
+      ],
+      "requiredSource": "PLATFORM-T01 需求",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "docker": {
+      "required": "present",
+      "observed": "29.5.3",
+      "status": "OK",
+      "probe": [
+        "docker",
+        "--version"
+      ],
+      "requiredSource": "construction-blueprint/02 §1",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "dockerCompose": {
+      "required": "present",
+      "observed": "5.1.4",
+      "status": "OK",
+      "probe": [
+        "docker",
+        "compose",
+        "version"
+      ],
+      "requiredSource": "construction-blueprint/02 §5",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "java": {
+      "required": "present",
+      "observed": null,
+      "status": "MISSING",
+      "probe": [
+        "java",
+        "--version"
+      ],
+      "requiredSource": "Android development build",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "androidSdk": {
+      "required": "present",
+      "observed": null,
+      "status": "MISSING",
+      "probe": [
+        "sdkmanager",
+        "--version"
+      ],
+      "requiredSource": "Android development build",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "postgresql": {
+      "required": "18.6",
+      "observed": null,
+      "status": "MISSING",
+      "probe": [
+        "psql",
+        "--version"
+      ],
+      "requiredSource": "construction-blueprint/02 §1",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    },
+    "postgis": {
+      "required": "3.6.3",
+      "observed": null,
+      "status": "MISSING",
+      "probe": [],
+      "requiredSource": "construction-blueprint/02 §1；需執行中的 DB 伺服器才能量測",
+      "measuredAt": "2026-10-09T10:30:18.412Z"
+    }
+  }
+}

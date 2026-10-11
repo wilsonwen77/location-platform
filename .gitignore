@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+tsconfig.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

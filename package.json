@@ -1,0 +1,26 @@
+{
+  "name": "location-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "智慧定位平台 monorepo（PLATFORM-T01 骨架，尚無業務功能）",
+  "scripts": {
+    "bootstrap": "pnpm install && node scripts/check-toolchain.mjs",
+    "toolchain:check": "node scripts/check-toolchain.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node scripts/run-tests.mjs",
+    "test:contract": "node scripts/require-dependency.mjs contract",
+    "test:e2e": "node scripts/require-dependency.mjs e2e",
+    "app:android": "node scripts/require-dependency.mjs android",
+    "db:migrate": "node scripts/require-dependency.mjs database",
+    "compose:test": "docker compose -f infra/compose/test.yml up --build --abort-on-container-exit",
+    "preflight": "node scripts/preflight-review.mjs --product-root . --root .. --packet ../construction-blueprint/handoff/LOC-PLATFORM-PHASE1-T01.packet.json --manifest qf/manifests/PLATFORM-T01.manifest.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.2"
+  }
+}

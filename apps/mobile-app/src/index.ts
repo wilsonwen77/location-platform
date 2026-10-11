@@ -1,0 +1,8 @@
+// React Native / Expo App 進入點 shell。PLATFORM-T01 只保留可建置的空殼。
+// Expo SDK 57 development build、GPS、BLE 與 SOS 離線佇列由 PLATFORM-T10 施工。
+// 原生能力一律包在 port 後面：LocationPort / BleScannerPort / MotionSensorPort /
+// LocalQueuePort / HapticsPort（藍圖 02 §4），本輪不實作。
+export const appName = "location-mobile-app";
+export function bootstrap(): string {
+  return appName;
+}

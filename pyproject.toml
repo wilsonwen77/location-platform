@@ -1,0 +1,35 @@
+[project]
+name = "location-platform"
+version = "0.0.0"
+description = "智慧定位平台後端（PLATFORM-T01 骨架，尚無業務功能）"
+# 藍圖 02 §1 凍結值。本機目前是 3.12.10，屬 TOOLCHAIN-E-DRIFT-001，
+# 不得為了讓 uv sync 通過而下修此處。
+requires-python = ">=3.14"
+dependencies = [
+  "fastapi==0.143.0",
+  "pydantic>=2",
+  "sqlalchemy>=2",
+  "alembic>=1.13",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[tool.pytest.ini_options]
+testpaths = ["modules", "apps"]
+python_files = ["test_*.py"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["modules"]

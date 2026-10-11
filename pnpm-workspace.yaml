@@ -1,0 +1,4 @@
+packages:
+  - apps/web-console
+  - apps/mobile-app
+  - packages/*

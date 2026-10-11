@@ -1,0 +1,7 @@
+{
+  "name": "@location/web-console",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web 總控台 shell（PLATFORM-T01），UI 由 PLATFORM-T11 施工"
+}

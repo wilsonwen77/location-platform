@@ -1,0 +1,7 @@
+{
+  "name": "@location/mobile-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "React Native / Expo App shell（PLATFORM-T01），SOS 由 PLATFORM-T10 施工"
+}
