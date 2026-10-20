@@ -8,7 +8,8 @@ const root = "D:/location";
 const settingsPath = `${root}/.claude/settings.local.json`;
 const expected = {
   QF_PROJECT_ID: "location-platform",
-  QF_INTENT_SPEC: "D:/location/intents/PLATFORM-T01-A5-R5-CLOSURE-20261011.md",
+  // A5-R6（2026-10-12）：改綁到新 remediation intent，取代已完結的 A5-R5 closure intent。
+  QF_INTENT_SPEC: "D:/location/intents/PLATFORM-T01-A5-R6-REMEDIATION-20261012.md",
 };
 const hook = "C:/Users/Administrator/.claude/hooks/pretool-intent-gate.sh";
 const bash = process.env.CLAUDE_CODE_GIT_BASH_PATH || "C:/Program Files/Git/bin/bash.exe";

@@ -1,3 +1,7 @@
-// 產生式 API client 的放置位置。PLATFORM-T01 只建立 workspace 邊界。
-// 實際 client 由 PLATFORM-T02 從 OpenAPI 3.1 產生；禁止手寫型別取代產生物。
+// Thin façade over the generated TypeScript surface.
+// Business logic lives downstream; here we only re-export the deterministic
+// client surface produced by platform/scripts/generate-contracts.py so that
+// consumers can `import { ErrorCode, EventEnvelope, Base_Asset, ... }` from
+// a single entry point.
 export const packageName = "@location/api-client-ts";
+export * from "./generated/index.js";

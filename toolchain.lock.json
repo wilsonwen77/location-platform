@@ -3,7 +3,17 @@
   "projectId": "location-platform",
   "taskId": "PLATFORM-T01",
   "blueprintRevision": "location-blueprint-v0.2.1-plus-research-005",
-  "note": "required 來自施工藍圖，observed 是本機實測值。兩者不符時 scripts/check-toolchain.mjs 必須以 TOOLCHAIN-E-DRIFT-001 非零退出；不得為配合本機而修改 required。",
+  "note": "required 來自施工藍圖，observed 是本機實測值。兩者不符時 scripts/check-toolchain.mjs 必須以 TOOLCHAIN-E-DRIFT-001 非零退出；不得為配合本機而修改 required。例外：postgresql/postgis 的執行用映像依 Wilson 2026-10-12 裁定與 docs/decisions/0003-postgis-image-pin.md 固定為 PostgreSQL 18.6＋PostGIS 3.6.4（完整 digest），postgis required 由舊藍圖 3.6.3 改為 3.6.4，依據為裁定而非配合本機；observed 為固定 digest 容器內實測值。",
+  "databaseImageAmendment": {
+    "taskId": "PLATFORM-T03-R2-DB-IMAGE-20261012",
+    "decision": "docs/decisions/0003-postgis-image-pin.md",
+    "image": "postgis/postgis",
+    "imageDigest": "sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677",
+    "readableTag": "18-3.6 (僅供人閱讀，不作執行證據)",
+    "ruledBy": "Wilson 2026-10-12",
+    "measuredAt": "2026-10-12T09:38:05+08:00",
+    "probeEvidence": "qf/evidence/PLATFORM-T03/commands/r2-digest-version-probe.txt"
+  },
   "os": "Microsoft Windows 11 Pro 10.0.22631.0 AMD64",
   "measuredAt": "2026-10-09T10:30:18.412Z",
   "tools": {
@@ -109,22 +119,43 @@
     },
     "postgresql": {
       "required": "18.6",
-      "observed": null,
-      "status": "MISSING",
+      "observed": "18.6",
+      "status": "OK",
       "probe": [
+        "docker",
+        "exec",
+        "<pinned-digest-container>",
         "psql",
-        "--version"
+        "-U",
+        "postgres",
+        "-tAc",
+        "show server_version"
       ],
-      "requiredSource": "construction-blueprint/02 §1",
-      "measuredAt": "2026-10-09T10:30:18.412Z"
+      "probeSource": "固定 digest 容器內實測（Windows 無 host psql）",
+      "image": "postgis/postgis@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677",
+      "serverVersionNum": "180006",
+      "requiredSource": "construction-blueprint/02 §1；執行用映像依 docs/decisions/0003-postgis-image-pin.md 與 Wilson 2026-10-12 裁定",
+      "measuredAt": "2026-10-12T09:38:05+08:00"
     },
     "postgis": {
-      "required": "3.6.3",
-      "observed": null,
-      "status": "MISSING",
-      "probe": [],
-      "requiredSource": "construction-blueprint/02 §1；需執行中的 DB 伺服器才能量測",
-      "measuredAt": "2026-10-09T10:30:18.412Z"
+      "required": "3.6.4",
+      "observed": "3.6.4",
+      "status": "OK",
+      "probe": [
+        "docker",
+        "exec",
+        "<pinned-digest-container>",
+        "psql",
+        "-U",
+        "postgres",
+        "-tAc",
+        "SELECT extversion FROM pg_extension WHERE extname='postgis'"
+      ],
+      "probeSource": "固定 digest 容器內實測；需執行中的 DB 伺服器才能量測",
+      "image": "postgis/postgis@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677",
+      "libVersion": "3.6.4",
+      "requiredSource": "舊藍圖 3.6.3 經 docs/decisions/0003-postgis-image-pin.md 標 superseded-for-runtime，執行值改為 3.6.4（Wilson 2026-10-12 裁定）",
+      "measuredAt": "2026-10-12T09:38:05+08:00"
     }
   }
 }

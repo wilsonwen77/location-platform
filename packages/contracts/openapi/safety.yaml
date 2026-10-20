@@ -1,0 +1,1299 @@
+openapi: 3.1.0
+info:
+  title: Location Platform Safety API Overlay
+  version: 0.2.0-blueprint
+  description: Safety sensing construction contract. This overlays the planning baseline API; server receipt is not human acknowledgement and fall_suspected is not a diagnosis.
+servers:
+- url: https://stage.invalid/v1
+security:
+- bearerAuth: []
+tags:
+- name: DeviceCapabilities
+- name: Telemetry
+- name: SafetyEvents
+- name: SafetyRules
+- name: Audit
+paths:
+  /devices/{deviceId}/capabilities:
+    get:
+      tags:
+      - DeviceCapabilities
+      operationId: listDeviceCapabilities
+      parameters:
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Verified and non-verified capability states.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeviceCapability'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /device-capability-reports:
+    post:
+      tags:
+      - DeviceCapabilities
+      operationId: reportDeviceCapabilities
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapabilityReportRequest'
+      responses:
+        '202':
+          description: Report recorded for verification; not automatically trusted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilityReportReceipt'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sensor-readings:batch:
+    post:
+      tags:
+      - Telemetry
+      operationId: ingestSensorReadings
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SensorReadingBatch'
+      responses:
+        '202':
+          description: Batch durably accepted; individual item results included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestionReceipt'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /devices/{deviceId}/safety-status:
+    get:
+      tags:
+      - Telemetry
+      operationId: getDeviceSafetyStatus
+      parameters:
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Latest device-level signals; not a human diagnosis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyStatus'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sos-events:
+    post:
+      tags:
+      - SafetyEvents
+      operationId: createSosEvent
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSosRequest'
+      responses:
+        '201':
+          description: Server durably stored the event; no human acknowledgement implied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SosServerReceipt'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sos-events/{eventId}:cancel-intent:
+    post:
+      tags:
+      - SafetyEvents
+      operationId: submitSosCancelIntent
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Cancellation intent accepted; original event remains auditable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEvent'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /safety-events:
+    get:
+      tags:
+      - SafetyEvents
+      operationId: listSafetyEvents
+      parameters:
+      - name: site_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: event_type
+        in: query
+        schema:
+          $ref: '#/components/schemas/SafetyEventType'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/SafetyEventStatus'
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          maxLength: 512
+      responses:
+        '200':
+          description: Authorized events in active tenant/site context.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SafetyEvent'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /safety-events/{eventId}:
+    get:
+      tags:
+      - SafetyEvents
+      operationId: getSafetyEvent
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: Event with evidence summary and transition history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEventDetail'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /safety-events/{eventId}:acknowledge:
+    post:
+      tags:
+      - SafetyEvents
+      operationId: acknowledgeSafetyEvent
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Human acknowledgement recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEvent'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /safety-events/{eventId}:start-response:
+    post:
+      tags:
+      - SafetyEvents
+      operationId: startSafetyResponse
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Response marked in progress.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEvent'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /safety-events/{eventId}:confirm:
+    post:
+      tags:
+      - SafetyEvents
+      operationId: confirmSafetyEvent
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmEventRequest'
+      responses:
+        '200':
+          description: Human classification recorded; event is not deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEvent'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /safety-events/{eventId}:resolve:
+    post:
+      tags:
+      - SafetyEvents
+      operationId: resolveSafetyEvent
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveEventRequest'
+      responses:
+        '200':
+          description: Event resolved with reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEvent'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /safety-rule-profiles/effective:
+    get:
+      tags:
+      - SafetyRules
+      operationId: getEffectiveSafetyRuleProfile
+      parameters:
+      - name: site_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: device_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Effective values with source and help metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveSafetyProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /safety-rule-profiles:
+    post:
+      tags:
+      - SafetyRules
+      operationId: proposeSafetyRuleProfile
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposeSafetyProfileRequest'
+      responses:
+        '201':
+          description: Draft or review profile created; R3 is not auto-activated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyRuleProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /safety-rule-profiles/{profileId}:approve:
+    post:
+      tags:
+      - SafetyRules
+      operationId: approveSafetyRuleProfile
+      parameters:
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Different authorized reviewer approved exact hash.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyRuleProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /audit/safety-events:
+    get:
+      tags:
+      - Audit
+      operationId: listSafetyAuditRecords
+      parameters:
+      - name: safety_event_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          maxLength: 512
+      responses:
+        '200':
+          description: Authorized immutable audit summaries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditRecord'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: ^"[0-9]+"$
+  responses:
+    Forbidden:
+      x-error-codes:
+      - TENANT_SCOPE_DENIED
+      - SITE_SCOPE_DENIED
+      - DEVICE_NOT_PROVISIONED
+      - DEVICE_CREDENTIAL_REVOKED
+      description: Caller lacks tenant/site/capability scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      x-error-codes: []
+      description: Resource absent or hidden by scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Conflict:
+      x-error-codes:
+      - IDEMPOTENCY_PAYLOAD_MISMATCH
+      - CAPABILITY_REPORT_CONFLICT
+      - SAFETY_EVENT_TRANSITION_INVALID
+      - SOS_IDEMPOTENCY_CONFLICT
+      - SOS_CANCEL_NOT_ALLOWED
+      - SAFETY_CONTINUITY_REQUIRED
+      - HUMAN_CONFIRMATION_REQUIRED
+      - ACTIVE_CONTEXT_REQUIRED
+      description: Idempotency, state, ownership or hash conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    PreconditionFailed:
+      x-error-codes:
+      - AGGREGATE_VERSION_CONFLICT
+      description: Aggregate version changed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unprocessable:
+      x-error-codes:
+      - SENSOR_MEASUREMENT_TARGET_REQUIRED
+      - SENSOR_UNIT_UNSUPPORTED
+      - SENSOR_VALUE_OUT_OF_RANGE
+      - SENSOR_CALIBRATION_EXPIRED
+      - SENSOR_HEALTH_STALE
+      - ATTACHMENT_EVIDENCE_REQUIRED
+      - ATTACHMENT_EVIDENCE_STALE
+      - READING_TIME_UNTRUSTED
+      - DEVICE_CAPABILITY_UNKNOWN
+      - DEVICE_CAPABILITY_UNSUPPORTED
+      - SAFETY_EVENT_EVIDENCE_INSUFFICIENT
+      - AUDIT_REASON_REQUIRED
+      description: Semantically invalid measurement or capability.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    DependencyUnavailable:
+      x-error-codes:
+      - SAFETY_RULE_PROFILE_MISSING
+      - SAFETY_RULE_PROFILE_INVALID
+      - ESCALATION_POLICY_MISSING
+      description: No safe effective profile or required dependency unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    DeviceCapability:
+      type: object
+      additionalProperties: false
+      required:
+      - device_id
+      - capability_code
+      - status
+      - schema_version
+      - constraints
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        capability_code:
+          type: string
+          pattern: ^[a-z][a-z0-9_.-]{2,63}$
+        status:
+          type: string
+          enum:
+          - reported
+          - verified
+          - disabled
+          - unknown
+        source:
+          type: string
+          enum:
+          - manufacturer
+          - provisioning
+          - device_report
+          - admin
+        schema_version:
+          type: integer
+          minimum: 1
+        constraints:
+          type: object
+          additionalProperties: true
+        verified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    CapabilityReportRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - device_id
+      - hardware_model
+      - firmware_version
+      - capabilities
+      - reported_at
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        hardware_model:
+          type: string
+          maxLength: 128
+        firmware_version:
+          type: string
+          maxLength: 64
+        reported_at:
+          type: string
+          format: date-time
+        capabilities:
+          type: array
+          minItems: 1
+          maxItems: 128
+          items:
+            $ref: '#/components/schemas/CapabilityClaim'
+    CapabilityClaim:
+      type: object
+      additionalProperties: false
+      required:
+      - capability_code
+      - schema_version
+      - constraints
+      properties:
+        capability_code:
+          type: string
+          maxLength: 64
+        schema_version:
+          type: integer
+          minimum: 1
+        constraints:
+          type: object
+          additionalProperties: true
+        self_test_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+    CapabilityReportReceipt:
+      type: object
+      required:
+      - report_id
+      - status
+      - received_at
+      properties:
+        report_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - recorded
+          - verification_required
+        received_at:
+          type: string
+          format: date-time
+    SensorReadingBatch:
+      type: object
+      additionalProperties: false
+      required:
+      - device_id
+      - boot_id
+      - readings
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        boot_id:
+          type: string
+          format: uuid
+        readings:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/SensorReading'
+    SensorReading:
+      type: object
+      additionalProperties: false
+      required:
+      - event_id
+      - capability_code
+      - reading_type
+      - unit_code
+      - sequence_no
+      - sampled_at
+      - source_version
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        capability_code:
+          type: string
+          maxLength: 64
+        measurement_target:
+          type:
+          - string
+          - 'null'
+          enum:
+          - ambient
+          - device_internal
+          - body_surface
+          - clinical_body
+          - device_motion
+          - wear_state
+          - null
+        reading_type:
+          type: string
+          enum:
+          - scalar
+          - vector3
+          - state
+          - batch_feature
+        value_numeric:
+          type:
+          - number
+          - 'null'
+        value_vector:
+          $ref: '#/components/schemas/NullableVector3'
+        value_state:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        unit_code:
+          type: string
+          maxLength: 24
+        sequence_no:
+          type: integer
+          minimum: 0
+        sampled_at:
+          type: string
+          format: date-time
+        source_version:
+          type: string
+          maxLength: 64
+        simulated:
+          type: boolean
+          default: false
+        metadata:
+          type: object
+          additionalProperties: true
+    NullableVector3:
+      oneOf:
+      - type: 'null'
+      - type: object
+        additionalProperties: false
+        required:
+        - x
+        - y
+        - z
+        properties:
+          x:
+            type: number
+          y:
+            type: number
+          z:
+            type: number
+    IngestionReceipt:
+      type: object
+      required:
+      - batch_received_at
+      - results
+      properties:
+        batch_received_at:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            type: object
+            required:
+            - event_id
+            - result_code
+            properties:
+              event_id:
+                type: string
+                format: uuid
+              result_code:
+                type: string
+                enum:
+                - accepted
+                - duplicate
+                - rejected
+              error_code:
+                type:
+                - string
+                - 'null'
+    SafetyStatus:
+      type: object
+      required:
+      - device_id
+      - device_power_state
+      - motion_state
+      - updated_at
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        device_power_state:
+          type: string
+          enum:
+          - active
+          - idle
+          - light_sleep
+          - deep_sleep
+          - offline
+          - shutdown
+          - shipping
+          - unknown
+        motion_state:
+          type: string
+          enum:
+          - unknown
+          - device_still
+          - walking_like
+          - running_like
+          - vehicle_like
+          - vibration
+          - impact
+          - fall_suspected
+          - data_insufficient
+        attachment_state:
+          type: string
+          enum:
+          - unknown
+          - carried
+          - worn
+          - strapped
+          - nearby
+          - fixed_to_asset
+          - lost
+        battery_percent:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+        data_quality:
+          type: string
+          enum:
+          - good
+          - degraded
+          - unavailable
+        updated_at:
+          type: string
+          format: date-time
+    CreateSosRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - client_event_id
+      - device_id
+      - trigger_source
+      - triggered_at
+      - payload_hash
+      properties:
+        client_event_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        trigger_source:
+          type: string
+          enum:
+          - app_button
+          - hardware_button
+          - auto_fall
+          - caregiver
+          - api_integration
+          - simulator
+        triggered_at:
+          type: string
+          format: date-time
+        position_snapshot:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        payload_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        simulated:
+          type: boolean
+          default: false
+    SosServerReceipt:
+      type: object
+      required:
+      - sos_event_id
+      - server_receipt_id
+      - server_received_at
+      - human_acknowledged
+      - aggregate_version
+      properties:
+        sos_event_id:
+          type: string
+          format: uuid
+        server_receipt_id:
+          type: string
+          format: uuid
+        server_received_at:
+          type: string
+          format: date-time
+        human_acknowledged:
+          type: boolean
+          const: false
+        aggregate_version:
+          type: integer
+          minimum: 1
+        next_status_url:
+          type: string
+          format: uri-reference
+    SafetyEventType:
+      type: string
+      enum:
+      - sos
+      - fall_suspected
+      - immobility_suspected
+      - temperature_high
+      - temperature_low
+      - tamper_suspected
+      - battery_low
+      - battery_critical
+      - sensor_degraded
+      - device_offline
+      - binding_separation_suspected
+    SafetyEventStatus:
+      type: string
+      enum:
+      - open
+      - acknowledged
+      - in_progress
+      - resolved
+      - cancelled
+    SafetyEvent:
+      type: object
+      required:
+      - id
+      - event_type
+      - trigger_source
+      - severity
+      - status
+      - first_detected_at
+      - server_received_at
+      - aggregate_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_type:
+          $ref: '#/components/schemas/SafetyEventType'
+        trigger_source:
+          type: string
+          enum:
+          - app_button
+          - hardware_button
+          - auto_rule
+          - caregiver
+          - api_integration
+          - simulator
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - high
+          - critical
+        status:
+          $ref: '#/components/schemas/SafetyEventStatus'
+        engineering_score:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+          description: Engineering ranking score
+          not probability.: null
+        first_detected_at:
+          type: string
+          format: date-time
+        server_received_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        aggregate_version:
+          type: integer
+          minimum: 1
+    SafetyEventDetail:
+      allOf:
+      - $ref: '#/components/schemas/SafetyEvent'
+      - type: object
+        required:
+        - evidence_summary
+        - transitions
+        properties:
+          evidence_summary:
+            type: object
+            additionalProperties: true
+          transitions:
+            type: array
+            items:
+              $ref: '#/components/schemas/EventTransition'
+    EventTransition:
+      type: object
+      required:
+      - from_status
+      - to_status
+      - actor_type
+      - occurred_at
+      - reason_code
+      properties:
+        from_status:
+          type:
+          - string
+          - 'null'
+        to_status:
+          $ref: '#/components/schemas/SafetyEventStatus'
+        actor_type:
+          type: string
+          enum:
+          - user
+          - device
+          - system
+          - integration
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+        reason_code:
+          type: string
+          maxLength: 64
+    ReasonRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason_code
+      - note
+      properties:
+        reason_code:
+          type: string
+          minLength: 2
+          maxLength: 64
+        note:
+          type: string
+          minLength: 2
+          maxLength: 1000
+    ConfirmEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - classification
+      - reason_code
+      - note
+      properties:
+        classification:
+          type: string
+          enum:
+          - human_confirmed
+          - false_alarm
+          - unable_to_confirm
+        reason_code:
+          type: string
+          minLength: 2
+          maxLength: 64
+        note:
+          type: string
+          minLength: 2
+          maxLength: 1000
+    ResolveEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - resolution_code
+      - note
+      properties:
+        resolution_code:
+          type: string
+          minLength: 2
+          maxLength: 64
+        note:
+          type: string
+          minLength: 2
+          maxLength: 2000
+    EffectiveSafetyProfile:
+      type: object
+      required:
+      - profile_id
+      - version
+      - content_hash
+      - entries
+      properties:
+        profile_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        content_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffectiveSetting'
+    EffectiveSetting:
+      type: object
+      required:
+      - key
+      - typed_value
+      - source_scope
+      - risk_level
+      - help_key
+      properties:
+        key:
+          type: string
+          maxLength: 120
+        typed_value: {}
+        source_scope:
+          type: string
+          enum:
+          - platform
+          - plan
+          - brand
+          - tenant
+          - site
+          - user
+        risk_level:
+          type: string
+          enum:
+          - R0
+          - R1
+          - R2
+          - R3
+        help_key:
+          type: string
+          maxLength: 160
+    ProposeSafetyProfileRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - profile_code
+      - scope_type
+      - scope_id
+      - reason
+      - entries
+      properties:
+        profile_code:
+          type: string
+          maxLength: 64
+        scope_type:
+          type: string
+          enum:
+          - platform
+          - tenant
+          - site
+          - asset_type
+          - device_model
+        scope_id:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        reason:
+          type: string
+          minLength: 8
+          maxLength: 1000
+        entries:
+          type: object
+          minProperties: 1
+          additionalProperties: true
+    SafetyRuleProfile:
+      type: object
+      required:
+      - id
+      - profile_code
+      - version
+      - status
+      - risk_level
+      - content_hash
+      - aggregate_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        profile_code:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - draft
+          - review
+          - approved
+          - active
+          - retired
+        risk_level:
+          type: string
+          enum:
+          - R0
+          - R1
+          - R2
+          - R3
+        content_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        aggregate_version:
+          type: integer
+          minimum: 1
+    AuditRecord:
+      type: object
+      required:
+      - id
+      - actor_type
+      - action
+      - outcome
+      - trace_id
+      - occurred_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_type:
+          type: string
+          enum:
+          - user
+          - device
+          - system
+          - integration
+          - support
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        action:
+          type: string
+          maxLength: 100
+        outcome:
+          type: string
+          enum:
+          - success
+          - denied
+          - failure
+        reason_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        trace_id:
+          type: string
+          maxLength: 64
+        occurred_at:
+          type: string
+          format: date-time
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - message_key
+          - trace_id
+          properties:
+            code:
+              type: string
+              pattern: ^[A-Z0-9_]+$
+            message_key:
+              type: string
+              maxLength: 160
+            trace_id:
+              type: string
+              maxLength: 64
+            details:
+              type: object
+              additionalProperties: true

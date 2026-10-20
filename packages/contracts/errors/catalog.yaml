@@ -1,0 +1,156 @@
+schemaVersion: location-error-catalog.v1
+# 來源：construction-blueprint/07_安全感測錯誤碼與權限.md 第 2 節。
+# 本任務（PLATFORM-T02）彙編 30 碼；禁止在此檔新增、刪除、重排 code 本身，
+# 任何變更皆屬規格變更，需另立任務卡。critical 代表「必須被 response-code-map 引用」，
+# verifier 若發現 critical 碼未引用將 fail。
+codes:
+  AUTH_TOKEN_MISSING:
+    http_status: 401
+    critical: true
+    client_action: 重新登入
+    description: 存取權杖缺失。
+  AUTH_TOKEN_INVALID:
+    http_status: 401
+    critical: true
+    client_action: 不重試原請求
+    description: 存取權杖無效或過期。
+  ACTIVE_CONTEXT_REQUIRED:
+    http_status: 409
+    critical: true
+    client_action: 要求選擇 tenant 或 site
+    description: 操作欠缺 ActiveContext。
+  TENANT_SCOPE_DENIED:
+    http_status: 403
+    critical: true
+    client_action: 不顯示其他租戶存在性
+    description: 跨租戶拒絕。
+  SITE_SCOPE_DENIED:
+    http_status: 403
+    critical: true
+    client_action: 稽核拒絕
+    description: 跨 site 拒絕。
+  DEVICE_NOT_PROVISIONED:
+    http_status: 403
+    critical: true
+    client_action: 裝置先走 provisioning
+    description: 裝置未完成 provisioning。
+  DEVICE_CREDENTIAL_REVOKED:
+    http_status: 403
+    critical: true
+    client_action: 停止上報並人工處理
+    description: 裝置憑證已撤銷。
+  DEVICE_CAPABILITY_UNKNOWN:
+    http_status: 422
+    critical: true
+    client_action: 保存為 unsupported flow，不猜能力
+    description: 裝置自報能力未知。
+  DEVICE_CAPABILITY_UNSUPPORTED:
+    http_status: 422
+    critical: true
+    client_action: UI 顯示此裝置不支援
+    description: 裝置不支援請求能力。
+  CAPABILITY_REPORT_CONFLICT:
+    http_status: 409
+    critical: true
+    client_action: 同型號／韌體聲明矛盾時人工介入
+    description: 能力聲明矛盾。
+  SENSOR_MEASUREMENT_TARGET_REQUIRED:
+    http_status: 422
+    critical: true
+    client_action: 補上 measurement_target 後重送
+    description: 溫度等讀值缺量測目標。
+  SENSOR_UNIT_UNSUPPORTED:
+    http_status: 422
+    critical: true
+    client_action: 以能力契約指定的單位重送
+    description: 單位與能力契約不合。
+  SENSOR_VALUE_OUT_OF_RANGE:
+    http_status: 422
+    critical: true
+    client_action: 保存拒絕收據，不觸發規則
+    description: 讀值超出合理範圍。
+  SENSOR_CALIBRATION_EXPIRED:
+    http_status: 422
+    critical: true
+    client_action: 降級或阻擋高風險規則
+    description: 校正過期。
+  SENSOR_HEALTH_STALE:
+    http_status: 422
+    critical: true
+    client_action: 不產生人的狀態結論
+    description: 讀值陳舊。
+  ATTACHMENT_EVIDENCE_REQUIRED:
+    http_status: 422
+    critical: true
+    client_action: 要求佩戴證據，不升格成人
+    description: 需佩戴證據。
+  ATTACHMENT_EVIDENCE_STALE:
+    http_status: 422
+    critical: true
+    client_action: 重新確認佩戴或附著
+    description: 佩戴證據陳舊。
+  READING_TIME_UNTRUSTED:
+    http_status: 422
+    critical: true
+    client_action: 可保存但不做順序敏感判斷
+    description: 讀值時間不可信。
+  IDEMPOTENCY_PAYLOAD_MISMATCH:
+    http_status: 409
+    critical: true
+    client_action: 同 key 不同 hash，停止重送
+    description: 相同 idempotency key 內容不同。
+  SAFETY_RULE_PROFILE_MISSING:
+    http_status: 503
+    critical: true
+    client_action: 沿用最後有效 profile；無則 fail closed
+    description: 無有效 safety profile。
+  SAFETY_RULE_PROFILE_INVALID:
+    http_status: 500
+    critical: true
+    client_action: 回復最後有效 profile
+    description: safety profile 無效。
+  SAFETY_EVENT_EVIDENCE_INSUFFICIENT:
+    http_status: 422
+    critical: true
+    client_action: 保留 candidate，不升級
+    description: 證據不足以升級為 safety event。
+  HUMAN_CONFIRMATION_REQUIRED:
+    http_status: 409
+    critical: true
+    client_action: 等待具資格真人確認
+    description: 需真人確認。
+  SAFETY_EVENT_TRANSITION_INVALID:
+    http_status: 409
+    critical: true
+    client_action: 重新讀最新狀態
+    description: 狀態轉換不合法。
+  AGGREGATE_VERSION_CONFLICT:
+    http_status: 412
+    critical: true
+    client_action: 依 ETag 重新載入
+    description: 聚合版本衝突。
+  SOS_IDEMPOTENCY_CONFLICT:
+    http_status: 409
+    critical: true
+    client_action: 同 client_event_id 內容不同時停止重送
+    description: SOS idempotency 衝突。
+  SOS_CANCEL_NOT_ALLOWED:
+    http_status: 409
+    critical: true
+    client_action: 原事件保留；重新評估權限
+    description: SOS 無法取消。
+  ESCALATION_POLICY_MISSING:
+    http_status: 503
+    critical: true
+    client_action: 只顯示本地或平台告警，不亂通知
+    description: escalation policy 缺失。
+  SAFETY_CONTINUITY_REQUIRED:
+    http_status: 409
+    critical: true
+    client_action: 額度／方案不可中斷既有安全服務
+    description: 需維持安全服務連續性。
+  AUDIT_REASON_REQUIRED:
+    http_status: 422
+    critical: true
+    client_action: 高風險動作必須補理由
+    description: 高風險動作缺理由。

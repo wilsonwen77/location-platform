@@ -1,0 +1,1653 @@
+openapi: 3.1.0
+info:
+  title: Location Fusion Platform V0.1 API
+  version: 0.1.0
+  description: '六天測試版的可施工 REST 契約。所有受保護端點都從存取權杖取得 tenant_id，
+
+    不接受前端用 body/header 自行指定別人的租戶。精確錯誤碼見 04_錯誤碼.md。
+
+    '
+servers:
+- url: https://api.stage.example.invalid
+  description: Placeholder only; deployment must replace this value.
+tags:
+- name: System
+- name: Identity
+- name: Sites
+- name: Assets
+- name: Bindings
+- name: Ingestion
+- name: Positions
+- name: Alerts
+- name: Inventory
+- name: Handovers
+- name: Realtime
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      tags:
+      - System
+      operationId: getLiveness
+      security: []
+      responses:
+        '200':
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      tags:
+      - System
+      operationId: getReadiness
+      security: []
+      responses:
+        '200':
+          description: Required dependencies are ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /v1/me:
+    get:
+      tags:
+      - Identity
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Current identity, roles and scopes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/sites:
+    get:
+      tags:
+      - Sites
+      operationId: listSites
+      responses:
+        '200':
+          description: Sites visible to current user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Site'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/assets:
+    get:
+      tags:
+      - Assets
+      operationId: listAssets
+      parameters:
+      - $ref: '#/components/parameters/SiteIdQuery'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+          - lost
+          - maintenance
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          maxLength: 512
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: Cursor-paged asset list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetPage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Assets
+      operationId: createAsset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssetRequest'
+      responses:
+        '201':
+          description: Asset created.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/assets/{assetId}:
+    parameters:
+    - $ref: '#/components/parameters/AssetId'
+    get:
+      tags:
+      - Assets
+      operationId: getAsset
+      responses:
+        '200':
+          description: Asset details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetDetail'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - Assets
+      operationId: updateAsset
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/UpdateAssetRequest'
+      responses:
+        '200':
+          description: Asset updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+  /v1/bindings:
+    post:
+      tags:
+      - Bindings
+      operationId: bindDeviceToAsset
+      description: Bind a BLE Tag or mobile device to an asset. Repeating the same idempotency key returns the original result.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBindingRequest'
+      responses:
+        '201':
+          description: Binding created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Binding'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/bindings/{bindingId}:terminate:
+    post:
+      tags:
+      - Bindings
+      operationId: terminateBinding
+      parameters:
+      - $ref: '#/components/parameters/BindingId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 240
+      responses:
+        '200':
+          description: Binding end time recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Binding'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/observations:batch:
+    post:
+      tags:
+      - Ingestion
+      operationId: ingestObservationBatch
+      description: Device-authenticated endpoint. Access token must represent the same device_id as the body.
+      security:
+      - deviceBearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObservationBatchRequest'
+      responses:
+        '202':
+          description: Batch accepted for asynchronous processing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationBatchAccepted'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: More than 100 observations or payload exceeds configured byte limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/positions/latest:
+    get:
+      tags:
+      - Positions
+      operationId: listLatestPositions
+      parameters:
+      - $ref: '#/components/parameters/SiteIdQuery'
+      - name: updated_after
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: include_simulated
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Latest positions in visible scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - server_time
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PositionEstimate'
+                  server_time:
+                    type: string
+                    format: date-time
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/assets/{assetId}/positions:
+    get:
+      tags:
+      - Positions
+      operationId: getAssetPositionHistory
+      parameters:
+      - $ref: '#/components/parameters/AssetId'
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 500
+      responses:
+        '200':
+          description: Time ordered position estimates; maximum range is 24 hours in V0.1.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PositionEstimate'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/alerts:
+    get:
+      tags:
+      - Alerts
+      operationId: listAlerts
+      parameters:
+      - $ref: '#/components/parameters/SiteIdQuery'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - resolved
+          - cancelled
+      - name: severity
+        in: query
+        schema:
+          type: string
+          enum:
+          - info
+          - warning
+          - high
+          - critical
+      responses:
+        '200':
+          description: Alerts in visible scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Alert'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/alerts/{alertId}:acknowledge:
+    post:
+      tags:
+      - Alerts
+      operationId: acknowledgeAlert
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Alert acknowledged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/alerts/{alertId}:resolve:
+    post:
+      tags:
+      - Alerts
+      operationId: resolveAlert
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - resolution_note
+              properties:
+                resolution_note:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Alert resolved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/return-states:
+    get:
+      tags:
+      - Inventory
+      operationId: listAssetReturnStates
+      parameters:
+      - $ref: '#/components/parameters/SiteIdQuery'
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum:
+          - unknown
+          - returned
+          - not_returned
+          - overdue
+          - exempt
+      responses:
+        '200':
+          description: Current asset return status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReturnState'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/inventory-sessions:
+    post:
+      tags:
+      - Inventory
+      operationId: createInventorySession
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInventoryRequest'
+      responses:
+        '201':
+          description: Draft inventory session created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySession'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/inventory-sessions/{sessionId}:
+    get:
+      tags:
+      - Inventory
+      operationId: getInventorySession
+      parameters:
+      - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Session and result summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySessionDetail'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/inventory-sessions/{sessionId}:start:
+    post:
+      tags:
+      - Inventory
+      operationId: startInventorySession
+      parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Inventory evaluation queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySession'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/inventory-sessions/{sessionId}:complete:
+    post:
+      tags:
+      - Inventory
+      operationId: completeInventorySession
+      parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Reviewed inventory session completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySession'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/handovers:
+    post:
+      tags:
+      - Handovers
+      operationId: createHandover
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHandoverRequest'
+      responses:
+        '201':
+          description: Draft handover created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/handovers/{handoverId}:{action}:
+    post:
+      tags:
+      - Handovers
+      operationId: transitionHandover
+      parameters:
+      - $ref: '#/components/parameters/HandoverId'
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - submit
+          - accept
+          - reject
+          - cancel
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '200':
+          description: State transition completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/realtime-tickets:
+    post:
+      tags:
+      - Realtime
+      operationId: createRealtimeTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - site_id
+              properties:
+                site_id:
+                  type: string
+                  format: uuid
+                topics:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items:
+                    type: string
+                    enum:
+                    - positions
+                    - alerts
+                    - inventory
+      responses:
+        '201':
+          description: One-time ticket valid for at most 60 seconds. Connect to wss://host/v1/realtime?ticket=...
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ticket
+                - expires_at
+                - websocket_url
+                properties:
+                  ticket:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+                  websocket_url:
+                    type: string
+                    format: uri
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    deviceBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Device-JWT
+  parameters:
+    SiteIdQuery:
+      name: site_id
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AssetId:
+      name: assetId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BindingId:
+      name: bindingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AlertId:
+      name: alertId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    HandoverId:
+      name: handoverId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID generated once per business command; retry must reuse the same value and body.
+      schema:
+        type: string
+        format: uuid
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Current row_version serialized as a quoted ETag, for example "3".
+      schema:
+        type: string
+        pattern: ^"[1-9][0-9]*"$
+  responses:
+    Unauthorized:
+      x-error-codes:
+      - AUTH_TOKEN_MISSING
+      - AUTH_TOKEN_INVALID
+      description: Missing, invalid or expired identity.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      x-error-codes:
+      - TENANT_SCOPE_DENIED
+      - SITE_SCOPE_DENIED
+      - DEVICE_NOT_PROVISIONED
+      - DEVICE_CREDENTIAL_REVOKED
+      description: Authenticated but action or scope is denied. Cross-tenant resources are not disclosed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      x-error-codes: []
+      description: Resource not found in caller-visible scope.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      x-error-codes:
+      - AUDIT_REASON_REQUIRED
+      - SENSOR_VALUE_OUT_OF_RANGE
+      description: Request schema or business validation failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      x-error-codes:
+      - IDEMPOTENCY_PAYLOAD_MISMATCH
+      - ACTIVE_CONTEXT_REQUIRED
+      description: State, uniqueness, optimistic-lock or idempotency conflict.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PreconditionRequired:
+      x-error-codes:
+      - AGGREGATE_VERSION_CONFLICT
+      description: If-Match is required for mutable master data.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DependencyUnavailable:
+      x-error-codes:
+      - SAFETY_RULE_PROFILE_MISSING
+      - ESCALATION_POLICY_MISSING
+      description: Required dependency is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - time
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+        time:
+          type: string
+          format: date-time
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    Problem:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+      - trace_id
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,63}$
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        trace_id:
+          type: string
+          minLength: 16
+          maxLength: 64
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+            - field
+            - reason
+            properties:
+              field:
+                type: string
+              reason:
+                type: string
+    CurrentUser:
+      type: object
+      required:
+      - id
+      - tenant_id
+      - display_name
+      - roles
+      - site_ids
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        site_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    Site:
+      type: object
+      required:
+      - id
+      - code
+      - name
+      - site_type
+      - timezone
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        site_type:
+          type: string
+        timezone:
+          type: string
+        status:
+          type: string
+    Asset:
+      type: object
+      required:
+      - id
+      - site_id
+      - asset_code
+      - name
+      - asset_type
+      - criticality
+      - status
+      - row_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        site_id:
+          type: string
+          format: uuid
+        asset_code:
+          type: string
+        name:
+          type: string
+        asset_type:
+          type: string
+          enum:
+          - person
+          - equipment
+          - tool
+          - vehicle
+          - product
+          - other
+        home_zone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        criticality:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+          - critical
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          - lost
+          - maintenance
+        row_version:
+          type: integer
+          minimum: 1
+    AssetDetail:
+      allOf:
+      - $ref: '#/components/schemas/Asset'
+      - type: object
+        required:
+        - bindings
+        properties:
+          bindings:
+            type: array
+            items:
+              $ref: '#/components/schemas/Binding'
+          latest_position:
+            oneOf:
+            - $ref: '#/components/schemas/PositionEstimate'
+            - type: 'null'
+    AssetPage:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Asset'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+    CreateAssetRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - site_id
+      - asset_code
+      - name
+      - asset_type
+      properties:
+        site_id:
+          type: string
+          format: uuid
+        asset_code:
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,64}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        asset_type:
+          type: string
+          enum:
+          - person
+          - equipment
+          - tool
+          - vehicle
+          - product
+          - other
+        home_zone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        criticality:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+          - critical
+          default: normal
+    UpdateAssetRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        home_zone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        criticality:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+          - critical
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          - lost
+          - maintenance
+    Binding:
+      type: object
+      required:
+      - id
+      - asset_id
+      - device_id
+      - binding_role
+      - valid_from
+      - bind_method
+      properties:
+        id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        binding_role:
+          type: string
+          enum:
+          - primary_tag
+          - companion_mobile
+          - tracker
+          - gateway_owner
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        bind_method:
+          type: string
+          enum:
+          - manual
+          - qr
+          - nfc
+          - admin
+          - import
+    CreateBindingRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - asset_id
+      - identifier_type
+      - identifier_value
+      - binding_role
+      - bind_method
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        identifier_type:
+          type: string
+          enum:
+          - ble_mac
+          - ble_public_id
+          - app_instance
+          - serial
+        identifier_value:
+          type: string
+          minLength: 4
+          maxLength: 128
+        binding_role:
+          type: string
+          enum:
+          - primary_tag
+          - companion_mobile
+        bind_method:
+          type: string
+          enum:
+          - manual
+          - qr
+          - nfc
+          - admin
+    ObservationBatchRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - batch_id
+      - device_id
+      - sent_at
+      - sequence_start
+      - sequence_end
+      - observations
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        sent_at:
+          type: string
+          format: date-time
+        sequence_start:
+          type: integer
+          minimum: 0
+        sequence_end:
+          type: integer
+          minimum: 0
+        observations:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ObservationInput'
+    ObservationInput:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - sequence_no
+      - source_type
+      - observed_at
+      - simulated
+      properties:
+        id:
+          type: string
+          format: uuid
+        sequence_no:
+          type: integer
+          minimum: 0
+        source_type:
+          type: string
+          enum:
+          - gps
+          - ble_associated_gps
+          - ble_rssi
+          - wifi_scan
+          - uwb_range
+          - manual
+          - simulator
+        observed_at:
+          type: string
+          format: date-time
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        altitude_m:
+          type: number
+        accuracy_m:
+          type: number
+          minimum: 0
+          maximum: 10000
+        floor_id:
+          type: string
+          format: uuid
+        local_x:
+          type: number
+        local_y:
+          type: number
+        local_z:
+          type: number
+        rssi_dbm:
+          type: integer
+          minimum: -127
+          maximum: 20
+        anchor_or_ap_id:
+          type: string
+          maxLength: 128
+        companion_tag_seen_at:
+          type: string
+          format: date-time
+        motion_state:
+          type: string
+          enum:
+          - unknown
+          - still
+          - walking
+          - vehicle
+          - vibration
+        battery_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        simulated:
+          type: boolean
+    ObservationBatchAccepted:
+      type: object
+      required:
+      - batch_id
+      - status
+      - accepted_count
+      - rejected_count
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - accepted
+          - partial
+        accepted_count:
+          type: integer
+          minimum: 0
+        rejected_count:
+          type: integer
+          minimum: 0
+        item_errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Problem'
+    PositionEstimate:
+      type: object
+      required:
+      - id
+      - asset_id
+      - estimated_at
+      - source_type
+      - quality_score
+      - quality_band
+      - simulated
+      - explanation
+      properties:
+        id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        estimated_at:
+          type: string
+          format: date-time
+        source_type:
+          type: string
+        latitude:
+          type:
+          - number
+          - 'null'
+        longitude:
+          type:
+          - number
+          - 'null'
+        accuracy_m:
+          type:
+          - number
+          - 'null'
+        floor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        local_x:
+          type:
+          - number
+          - 'null'
+        local_y:
+          type:
+          - number
+          - 'null'
+        local_z:
+          type:
+          - number
+          - 'null'
+        zone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        quality_score:
+          type: number
+          minimum: 0
+          maximum: 100
+        quality_band:
+          type: string
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+          - stale
+        simulated:
+          type: boolean
+        explanation:
+          type: object
+          additionalProperties: true
+    Alert:
+      type: object
+      required:
+      - id
+      - site_id
+      - alert_type
+      - severity
+      - status
+      - title
+      - opened_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        site_id:
+          type: string
+          format: uuid
+        alert_type:
+          type: string
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - high
+          - critical
+        status:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - resolved
+          - cancelled
+        title:
+          type: string
+        message:
+          type: string
+        asset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        device_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        opened_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ReturnState:
+      type: object
+      required:
+      - asset_id
+      - expected_zone_id
+      - state
+      - evaluated_at
+      - reason_code
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        expected_zone_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - unknown
+          - returned
+          - not_returned
+          - overdue
+          - exempt
+        evaluated_at:
+          type: string
+          format: date-time
+        due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reason_code:
+          type: string
+    CreateInventoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - site_id
+      - code
+      - scope_zone_ids
+      - cutoff_at
+      properties:
+        site_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          maxLength: 48
+        scope_zone_ids:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        cutoff_at:
+          type: string
+          format: date-time
+    InventorySession:
+      type: object
+      required:
+      - id
+      - site_id
+      - code
+      - status
+      - cutoff_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        site_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - running
+          - review
+          - completed
+          - cancelled
+        cutoff_at:
+          type: string
+          format: date-time
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+    InventorySessionDetail:
+      allOf:
+      - $ref: '#/components/schemas/InventorySession'
+      - type: object
+        properties:
+          items:
+            type: array
+            items:
+              type: object
+              required:
+              - asset_id
+              - result
+              properties:
+                asset_id:
+                  type: string
+                  format: uuid
+                result:
+                  type: string
+                  enum:
+                  - pending
+                  - present
+                  - missing
+                  - misplaced
+                  - unlocated
+                  - exempt
+                note:
+                  type:
+                  - string
+                  - 'null'
+    CreateHandoverRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - site_id
+      - code
+      - from_user_id
+      - to_user_id
+      - shift_label
+      - asset_ids
+      properties:
+        site_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          maxLength: 48
+        from_user_id:
+          type: string
+          format: uuid
+        to_user_id:
+          type: string
+          format: uuid
+        shift_label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        inventory_session_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        asset_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    Handover:
+      type: object
+      required:
+      - id
+      - site_id
+      - code
+      - from_user_id
+      - to_user_id
+      - shift_label
+      - status
+      - row_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        site_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        from_user_id:
+          type: string
+          format: uuid
+        to_user_id:
+          type: string
+          format: uuid
+        shift_label:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - accepted
+          - rejected
+          - cancelled
+        row_version:
+          type: integer
+          minimum: 1

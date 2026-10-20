@@ -72,31 +72,52 @@ const GATES = {
   },
   database: {
     code: "BLOCKED_DEPENDENCY-POSTGRES-001",
-    why: "alembic upgrade head 需要可連線的 PostgreSQL 18.x 伺服器搭配 PostGIS 3.6.3",
-    fix: "以 infra/compose 啟動 PostGIS 容器並設定 DATABASE_URL，或安裝 PostgreSQL 18.6。屬系統級安裝，需 Wilson 明確授權。",
+    why: "資料庫遷移與 RLS 驗收需要可連線的 PostgreSQL 18.x 伺服器搭配 PostGIS 3.6.4（docs/decisions/0003-postgis-image-pin.md）",
+    fix: "以 infra/compose 啟動固定 digest 的 PostGIS 容器，並設定 DATABASE_URL，或（Windows 無 host psql 時）設定 LOC_DB_CONTAINER 指向已啟動且 digest 吻合的容器。安裝 host PostgreSQL 屬系統級安裝，需 Wilson 明確授權。",
     owner: "PLATFORM-T03",
     check() {
-      const miss = [];
-      const client = runArgv(["psql", "--version"]);
-      if (!client.ok) return ["psql 不在 PATH，且本輪未啟動 DB 容器"];
-      const cm = client.out.match(/PostgreSQL[)]?[ ]+([0-9]+)[.]/);
-      const clientMajor = cm ? Number(cm[1]) : 0;
-      if (clientMajor !== 18) miss.push(`psql 用戶端主版 ${clientMajor || "無法判讀"} 與藍圖要求的 18 不符`);
+      // 執行用映像由 docs/decisions/0003-postgis-image-pin.md 固定；僅完整 digest 可作執行依據。
+      // Codex R1 Major：舊 host-psql 路徑完全不檢查 digest、且只比對主版 18（18.1 也放行）。
+      // 修正：一律強制「digest 吻合的固定映像容器」，並精確比對 PostgreSQL 18.6（含 minor）。
+      const PINNED_DIGEST = "sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677";
 
-      const url = process.env.DATABASE_URL;
-      if (!url) { miss.push("DATABASE_URL 未設定，無法證明伺服器版本與連線"); return miss; }
-      // 連線字串當 argv 元素傳入，不經 shell 變數展開（修掉 J5）
-      const srv = runArgv(["psql", url, "-tAc", "show server_version"]);
-      if (!srv.ok) { miss.push(`DATABASE_URL 連線失敗: ${srv.out.trim().split("\n")[0] ?? ""}`); return miss; }
-      const sm = srv.out.trim().match(/^([0-9]+)[.]/);
-      const serverMajor = sm ? Number(sm[1]) : 0;
-      if (serverMajor !== 18) miss.push(`PostgreSQL 伺服器主版 ${serverMajor || srv.out.trim()} 與藍圖要求的 18 不符`);
+      // 精確版本判準：PostgreSQL 必須 18.6（major.minor 皆符），PostGIS 必須 3.6.4。
+      const judge = (serverVer, gisVer) => {
+        const out = [];
+        const sm = String(serverVer).trim().match(/^([0-9]+)[.]([0-9]+)/);
+        const major = sm ? Number(sm[1]) : 0;
+        const minor = sm ? Number(sm[2]) : -1;
+        if (major !== 18 || minor !== 6) {
+          out.push(`PostgreSQL 伺服器版本 ${String(serverVer).trim() || "無法判讀"} 與要求的精確 18.6 不符`);
+        }
+        const ver = String(gisVer).trim();
+        if (!ver) out.push("伺服器未安裝 postgis 擴充");
+        else if (ver !== "3.6.4") out.push(`PostGIS ${ver} 與 docs/decisions/0003 要求的 3.6.4 不符`);
+        return out;
+      };
 
-      const gis = runArgv(["psql", url, "-tAc", "select extversion from pg_extension where extname = 'postgis'"]);
-      const ver = gis.ok ? gis.out.trim() : "";
-      if (!ver) miss.push("伺服器未安裝 postgis 擴充");
-      else if (ver !== "3.6.3") miss.push(`PostGIS ${ver} 與藍圖要求的 3.6.3 不符`);
-      return miss;
+      // 不論 host 有無 psql，執行依據一律是「digest 吻合的固定映像容器」——沒有繞過路徑。
+      const container = process.env.LOC_DB_CONTAINER;
+      if (!container) {
+        return ["未設定 LOC_DB_CONTAINER 指向已啟動且 digest 吻合的固定映像容器；本任務的 DB 驗收只認固定 digest 容器，無繞過路徑"];
+      }
+      const running = runArgv(["docker", "inspect", "-f", "{{.State.Running}}", container]);
+      if (!running.ok || running.out.trim() !== "true") {
+        return [`LOC_DB_CONTAINER=${container} 不存在或未在執行`];
+      }
+      // 以 RepoDigests 驗證容器映像為固定 digest，杜絕「任何 postgres 容器都算過」。
+      const imgId = runArgv(["docker", "inspect", "-f", "{{.Image}}", container]);
+      if (!imgId.ok) { return [`無法取得 ${container} 的映像 ID`]; }
+      const repo = runArgv(["docker", "image", "inspect", "-f", "{{json .RepoDigests}}", imgId.out.trim()]);
+      if (!repo.ok || !repo.out.includes(PINNED_DIGEST)) {
+        return [`${container} 的映像 RepoDigests 不含固定 digest ${PINNED_DIGEST}（實際: ${repo.out.trim()}）`];
+      }
+      const user = process.env.POSTGRES_USER || "postgres";
+      const db = process.env.POSTGRES_DB || process.env.POSTGRES_USER || "postgres";
+      const srv = runArgv(["docker", "exec", container, "psql", "-U", user, "-d", db, "-tAc", "show server_version"]);
+      if (!srv.ok) { return [`容器內連線失敗: ${srv.out.trim().split("\n")[0] ?? ""}`]; }
+      const gis = runArgv(["docker", "exec", container, "psql", "-U", user, "-d", db, "-tAc", "select extversion from pg_extension where extname = 'postgis'"]);
+      return judge(srv.out, gis.ok ? gis.out : "");
     },
   },
   contract: {

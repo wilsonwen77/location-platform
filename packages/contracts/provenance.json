@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "location-contracts-provenance.v1",
+  "taskId": "PLATFORM-T02-CONTRACTS-20261012",
+  "generatorVersion": "0.1.0",
+  "sources": [
+    {
+      "id": "base-openapi",
+      "path": "execution-spec/03_openapi.yaml",
+      "sha256": "2ffbd1038a5f26281d0d0af3cef97007108b88f5fd88d42e0c7d247f7c1bec0e",
+      "role": "Authoritative base HTTP contract; injected into packages/contracts/openapi/base.yaml."
+    },
+    {
+      "id": "safety-openapi",
+      "path": "construction-blueprint/06_safety_openapi.yaml",
+      "sha256": "537ee567cc6050456b9e019aef7c31f5a5029106cd147411a3c819b2d2013f9d",
+      "role": "Authoritative safety HTTP contract; injected into packages/contracts/openapi/safety.yaml."
+    },
+    {
+      "id": "error-authority",
+      "path": "construction-blueprint/07_安全感測錯誤碼與權限.md",
+      "sha256": "55b1dcdf687ba5ad32500904c26f959156b971e8df8b543f818414aa7378b0bf",
+      "role": "Source table for packages/contracts/errors/catalog.yaml (section 2)."
+    },
+    {
+      "id": "module-dag",
+      "path": "construction-blueprint/03_模組邊界與施工依賴DAG.md",
+      "sha256": "a6ebf7d09e9045a9486eca5bd5693a6428259a2641e91d4c2152c06ee992d148",
+      "role": "Platform event bus description; informs packages/contracts/events/envelope.schema.json fixed fields."
+    }
+  ],
+  "outputs": {
+    "openapi": [
+      "packages/contracts/openapi/base.yaml",
+      "packages/contracts/openapi/safety.yaml"
+    ],
+    "errors": [
+      "packages/contracts/errors/catalog.yaml"
+    ],
+    "events": [
+      "packages/contracts/events/envelope.schema.json"
+    ],
+    "generated": {
+      "python": [
+        "apps/api-host/src/api_host/generated/__init__.py",
+        "apps/api-host/src/api_host/generated/models.py",
+        "apps/api-host/src/api_host/generated/errors.py",
+        "apps/api-host/src/api_host/generated/events.py"
+      ],
+      "typescript": [
+        "packages/api-client-ts/src/generated/index.ts",
+        "packages/api-client-ts/src/generated/models.ts",
+        "packages/api-client-ts/src/generated/errors.ts",
+        "packages/api-client-ts/src/generated/events.ts"
+      ]
+    }
+  }
+}

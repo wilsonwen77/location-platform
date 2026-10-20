@@ -1,9 +1,8 @@
-# PLATFORM-T01 Compose 依賴 smoke。
-# 本輪只證明 Docker Compose 可用，不是正式部署、也不啟動資料庫。
-# 完整 dev/test 堆疊（PostGIS 18.6 + 3.6.3、api、worker、觀測）由 PLATFORM-T15 施工。
+# PLATFORM-T01 Compose 依賴 smoke ＋ PLATFORM-T03 R2 測試資料庫。
+# 本檔只供測試：不是正式部署，不掛正式 volume。
 #
-# image 以 digest 固定（藍圖 02 第 2 節：container digest 固定實際解析值）。
-# tag 只留在註解裡供人閱讀，實際拉取依 digest，避免同 tag 內容被換掉。
+# image 一律以完整 sha256 digest 固定（藍圖 02 §2＋docs/decisions/0003-postgis-image-pin.md）。
+# tag 只留在註解裡供人閱讀，實際拉取與執行依 digest，避免同 tag 內容被換掉。
 name: location-platform-toolchain-smoke
 
 services:
@@ -15,3 +14,31 @@ services:
       - -c
       - 'echo "compose-smoke-ok"; uname -sm; exit 0'
     restart: "no"
+
+  # PLATFORM-T03 R2 測試資料庫：PostgreSQL 18.6 ＋ PostGIS 3.6.4，固定 digest。
+  # 實測解析：server_version=18.6 / server_version_num=180006 / postgis extversion=3.6.4。
+  # PG18 資料目錄規則：此映像 PGDATA=/var/lib/postgresql/18/docker、VOLUME=/var/lib/postgresql。
+  # 測試用 tmpfs 掛在 /var/lib/postgresql（整個目錄，非舊版 /data），完全拋棄式、不碰正式資料。
+  db:
+    # postgis/postgis:18-3.6（僅供閱讀；執行依下方 digest）
+    image: postgis/postgis@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-location}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-location_test_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-location}
+    # 只在測試主機本地曝露，供驗收腳本連線；預設 55432 避開常見 5432。
+    ports:
+      - "127.0.0.1:${LOC_DB_PORT:-55432}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      # 以 TCP（-h 127.0.0.1）判準：initdb 階段的臨時 server 只聽 unix socket，
+      # 不聽 TCP，因此 TCP 就緒＝已重啟為正式 server，避開 init 期的假就緒。
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-location} -d ${POSTGRES_DB:-location} -h 127.0.0.1 -p 5432"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    restart: "no"
+    profiles:
+      - db

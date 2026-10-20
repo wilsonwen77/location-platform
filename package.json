@@ -10,10 +10,12 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node scripts/run-tests.mjs",
-    "test:contract": "node scripts/require-dependency.mjs contract",
+    "test:contract": "node tests/contract/run.mjs",
     "test:e2e": "node scripts/require-dependency.mjs e2e",
     "app:android": "node scripts/require-dependency.mjs android",
     "db:migrate": "node scripts/require-dependency.mjs database",
+    "db:verify": "python scripts/verify-database.py",
+    "test:db": "node --test --test-reporter=tap tests/integration/database/t03-acceptance.test.mjs",
     "compose:test": "docker compose -f infra/compose/test.yml up --build --abort-on-container-exit",
     "preflight": "node scripts/preflight-review.mjs --product-root . --root .. --packet ../construction-blueprint/handoff/LOC-PLATFORM-PHASE1-T01.packet.json --manifest qf/manifests/PLATFORM-T01.manifest.json"
   },

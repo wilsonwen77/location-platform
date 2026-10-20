@@ -56,16 +56,19 @@ try {
   }
 
   if (errors.length === 0) {
-    console.log("MT2-STATIC-CHECK: PASS");
+    // R5-m1 修補（A5-R6）：MT2 是 partial / static-schema check，不等於 final gate。
+    // 任何讀本 script PASS 的人必須在同一輸出內看到此邊界，不能把它誤當作全域可用性證明。
+    console.log("MT2-STATIC-CHECK: PASS (partial / static-schema only; NOT a substitute for the global Quality Federation final gate)");
     console.log(`  manifest: ${MANIFEST}`);
     console.log(`  schema: ${m.schemaVersion}`);
     console.log(`  task: ${m.task?.id}`);
+    console.log(`  scope: static schema shape only — does NOT run tests, NOT compute evidence freshness, NOT verify L4 ledger, NOT execute roundDeltaTest; use \`bash ~/.claude/scripts/quality-check.sh --manifest <path>\` for the authoritative gate.`);
     process.exit(0);
   }
 } catch (e) {
   errors.push("PARSE_ERROR: " + e.message);
 }
 
-console.error("MT2-STATIC-CHECK: FAIL");
+console.error("MT2-STATIC-CHECK: FAIL (partial / static-schema only; a FAIL here means the manifest is already malformed before any dynamic check)");
 for (const e of errors) console.error("  - " + e);
 process.exit(1);
