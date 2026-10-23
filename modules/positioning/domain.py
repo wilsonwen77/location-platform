@@ -273,7 +273,8 @@ def build_estimate(asset_id: str, observations: List[CandidateObservation],
     }
     return PositionEstimate(
         id=estimate_id if (estimate_id and is_uuid(estimate_id)) else str(uuid.uuid4()),
-        asset_id=asset_id, estimated_at=winner.observed_at, source_type=winner.source_type,
+        asset_id=(str(uuid.UUID(asset_id)) if is_uuid(asset_id) else asset_id),  # 正規化 UUID 文字（鎖鍵/過濾一致，Codex R3 Major）
+        estimated_at=winner.observed_at, source_type=winner.source_type,
         quality_score=win_score, quality_band=band, simulated=bool(winner.simulated),
         explanation=explanation, source_observation_ids=[winner.id],
         profile_id=pid,

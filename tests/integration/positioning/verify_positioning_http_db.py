@@ -41,6 +41,7 @@ from api_host.main import create_app  # noqa: E402
 from api_host.security import AuthConfig, NoRevocation, StaticAuthz, SingleKeySecrets, SystemClock  # noqa: E402
 from modules.identity.application import verify_access_token  # noqa: E402
 from modules.identity.issuer import IssuerConfig, LocalTestIssuer  # noqa: E402
+from modules.identity.context import build_context_statements  # noqa: E402
 from modules.positioning.adapters.sql import SqlPositionStore  # noqa: E402
 from modules.positioning.domain import PositionEstimate  # noqa: E402
 
@@ -315,6 +316,122 @@ INSERT INTO position_profiles (id, installation_id, tenant_id, site_id, name, ve
                 record("finally 復原 %s RLS（FORCE）" % tbl, rc_f == 0)
         _, ca2, _ = run_as_api(cn, CTX_A_SQL, "SELECT count(*) FROM position_estimates WHERE tenant_id='%s';" % TB)
         record("復原後 → A 又看不到 B（0）（父/子承重閉合）", last(ca2) == "0", "A見B=" + last(ca2))
+
+        # ── 並發承重（Codex R2 M2）：advisory lock 跨交易序列化 + 移鎖 mutation（多連線交錯）──
+        ASSET_AC = "a7000000-0000-0000-0000-0000000000ac"
+        ASSET_AD = "a7000000-0000-0000-0000-0000000000ad"
+        ASSET_AE = "a7000000-0000-0000-0000-0000000000ae"
+        ECONC = "11111111-0000-0000-0000-0000000000c1"
+        ECONC2 = "11111111-0000-0000-0000-0000000000c2"
+        EOC = "11111111-0000-0000-0000-0000000000d1"
+        ENC = "11111111-0000-0000-0000-0000000000d2"
+        EOE = "11111111-0000-0000-0000-0000000000e1"
+        ENE = "11111111-0000-0000-0000-0000000000e2"
+        psql_script(cn, f"""
+INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, asset_type) VALUES
+ ('{ASSET_AC}','{INST}','{TA}','{SITE_A1}','AC','AC','equipment'),
+ ('{ASSET_AD}','{INST}','{TA}','{SITE_A1}','AD','AD','equipment'),
+ ('{ASSET_AE}','{INST}','{TA}','{SITE_A1}','AE','AE','equipment');
+""")
+
+        def pgcode(exc):
+            orig = getattr(exc, "orig", None)
+            return getattr(orig, "pgcode", "") or ""
+
+        def open_ctx(principal):
+            # 複製 db.request_context 的 app_api 情境設置，但不自動提交（交錯用、自管交易）。
+            c = app.state.engine.connect()
+            t = c.begin()
+            c.execute(text("SET LOCAL ROLE app_api"))
+            for stmt in build_context_statements(principal):
+                c.execute(text(stmt))
+            cx = c.execute(text("SELECT site_id FROM active_contexts WHERE id=:cid AND principal_id=:pid"),
+                           {"cid": principal.active_context_id, "pid": principal.user_id}).first()
+            if cx is not None and cx[0] is not None:
+                c.execute(text("SET LOCAL app.site_ids = '%s'" % str(cx[0])))
+            return c, t
+
+        def manual_promote(c, eid, asset, at, *, take_lock):
+            # 複製 adapter persist_estimate_and_promote 的三步（插入 false→翻舊 false→設新 true）；
+            # take_lock=True 時先取 pg_advisory_xact_lock（與 adapter 同鍵），False 時刻意移鎖以證承重。
+            if take_lock:
+                c.execute(text("SELECT pg_advisory_xact_lock(hashtext(CAST(:a AS uuid)::text))"), {"a": asset})
+            c.execute(text(
+                "INSERT INTO position_estimates (installation_id,tenant_id,site_id,asset_id,estimated_at,"
+                "source_type,source_observation_ids,profile_id,profile_version,quality_score,quality_band,"
+                "latitude,longitude,accuracy_m,is_latest,id) VALUES (app.current_installation(),app.current_tenant(),"
+                "CAST(:site AS uuid),CAST(:a AS uuid),CAST(:eat AS timestamptz),'gps',ARRAY[:obs]::uuid[],"
+                "CAST(:pid AS uuid),1,80,'good',25,121,5,false,CAST(:id AS uuid))"),
+                {"site": SITE_A1, "a": asset, "eat": at, "obs": OBS1, "pid": PROF_A, "id": eid})
+            c.execute(text("UPDATE position_estimates SET is_latest=false WHERE asset_id=CAST(:a AS uuid) "
+                           "AND is_latest=true AND id<>CAST(:id AS uuid)"), {"a": asset, "id": eid})
+            c.execute(text("UPDATE position_estimates SET is_latest=true WHERE id=CAST(:id AS uuid) "
+                           "AND estimated_at=CAST(:eat AS timestamptz)"), {"id": eid, "eat": at})
+
+        # T1：asset 鎖被另一交易持有時，真 persist 取鎖逾時 → 證 persist 以 advisory lock 跨交易序列化。
+        c1, t1 = open_ctx(prinA)
+        c1.execute(text("SELECT pg_advisory_xact_lock(hashtext(CAST(:a AS uuid)::text))"), {"a": ASSET_AC})
+        blocked = False
+        try:
+            with db.request_context(app.state.engine, prinA) as c2:
+                c2.execute(text("SET LOCAL lock_timeout = '1500ms'"))
+                SqlPositionStore(c2).persist_estimate_and_promote(est(ECONC, ASSET_AC, OCT))
+        except Exception as exc:  # noqa: BLE001
+            blocked = pgcode(exc) == "55P03"
+        record("並發 T1：asset 鎖被持有時真 persist 取鎖逾時 55P03（證 advisory lock 跨交易序列化、非兩次依序）", blocked, "blocked=%s" % blocked)
+        t1.commit()
+        c1.close()
+        # 鎖隨交易釋放後 persist 成功（無死鎖殘留）。
+        persist(prinA, est(ECONC2, ASSET_AC, OCT))
+        record("並發 T1b：鎖釋放後 persist 成功落庫且 is_latest=true", cnt("id='%s' AND is_latest" % ECONC2) == "1")
+
+        # T1c（Codex R3 Major）：持 asset 鎖時，以「同一 UUID 的大寫文字形式」呼 persist 亦須逾時→證鎖鍵正規化（不同文字形式同鎖）。
+        c1u, t1u = open_ctx(prinA)
+        c1u.execute(text("SELECT pg_advisory_xact_lock(hashtext(CAST(:a AS uuid)::text))"), {"a": ASSET_AC})
+        blocked_u = False
+        try:
+            with db.request_context(app.state.engine, prinA) as c2u:
+                c2u.execute(text("SET LOCAL lock_timeout = '1500ms'"))
+                SqlPositionStore(c2u).persist_estimate_and_promote(est("11111111-0000-0000-0000-0000000000c3", ASSET_AC.upper(), OCT))
+        except Exception as exc:  # noqa: BLE001
+            blocked_u = pgcode(exc) == "55P03"
+        record("並發 T1c：持鎖時同 UUID 大寫形式 persist 亦逾時 55P03（證鎖鍵 CAST 正規化、不同文字形式同鎖）", blocked_u, "blocked=%s" % blocked_u)
+        t1u.commit()
+        c1u.close()
+
+        # T2（移鎖 mutation）：兩連線「不取鎖」跨月交錯 demote/promote → 兩筆 is_latest（子分割部分唯一擋不住跨分割）。
+        ca, ta = open_ctx(prinA)
+        cb, tb = open_ctx(prinA)
+        try:
+            manual_promote(ca, EOC, ASSET_AD, OCT, take_lock=False)
+            manual_promote(cb, ENC, ASSET_AD, NOV, take_lock=False)
+            ta.commit()
+            tb.commit()
+        finally:
+            ca.close()
+            cb.close()
+        dbl = cnt("asset_id='%s' AND is_latest" % ASSET_AD)
+        record("並發 T2 移鎖 mutation：無鎖兩連線跨月交錯 → 2 筆 is_latest（證 advisory lock 承重、移除則跨月全域唯一失效）", dbl == "2", "latest=" + dbl)
+
+        # T2b（有鎖對照）：同交錯但「取鎖」→ 第二連線阻塞逾時、僅第一筆落地 → asset 僅 1 筆 is_latest（鎖序列化修復競態）。
+        cc, tc = open_ctx(prinA)
+        cd, td = open_ctx(prinA)
+        held = False
+        try:
+            manual_promote(cc, EOE, ASSET_AE, OCT, take_lock=True)
+            cd.execute(text("SET LOCAL lock_timeout = '1200ms'"))
+            try:
+                manual_promote(cd, ENE, ASSET_AE, NOV, take_lock=True)
+                td.commit()
+            except Exception as exc:  # noqa: BLE001
+                held = pgcode(exc) == "55P03"
+                td.rollback()
+            tc.commit()
+        finally:
+            cc.close()
+            cd.close()
+        single = cnt("asset_id='%s' AND is_latest" % ASSET_AE)
+        record("並發 T2b 有鎖：第二連線取同 asset 鎖逾時 55P03、僅首筆落地 → asset 僅 1 筆 is_latest（鎖序列化修復競態）", held and single == "1", "held=%s latest=%s" % (held, single))
 
         ok = all(r[1] for r in results)
         summary = "\n".join("[%s] %s%s" % ("PASS" if o else "FAIL", n, (" :: " + d) if d else "") for n, o, d in results)

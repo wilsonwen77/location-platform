@@ -79,7 +79,9 @@ class SqlPositionStore:
         if site_id is None:
             raise ValidationError("asset 不在當前情境或無 site（無法落庫）: %s" % est.asset_id)
         # 每 asset 序列化（跨月全域單一 is_latest 之鎖；交易結束自動釋放）。
-        self._conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:a))"), {"a": est.asset_id})
+        # 鎖鍵以正規化 UUID 文字（CAST→uuid 消除大小寫/格式差異），與下方 INSERT/WHERE 的 CAST 一致；
+        # 否則同一 UUID 的不同合法文字形式會算出不同 hashtext→不同鎖→跨月單一 is_latest 失效（Codex R3 Major）。
+        self._conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(CAST(:a AS uuid)::text))"), {"a": est.asset_id})
         # source_observation_ids：domain 已驗 UUID 清單；組 uuid[] 字面值（元素皆已驗 UUID）。
         for oid in est.source_observation_ids:
             if not is_uuid(oid):
