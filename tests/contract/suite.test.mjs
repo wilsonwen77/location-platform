@@ -351,3 +351,54 @@ test("R2-A5: event envelope enforces UUIDv7 / nullable UUID / UUID aggregate / U
   assert.match(r.stdout, /event:non-uuid-aggregate_id 正確拒絕/);
   assert.match(r.stdout, /event:non-utc-timestamp 正確拒絕/);
 });
+
+// PLATFORM-ERRCODE（批次卡B）：實作已回傳之 7 碼須收錄進目錄與產生物，且「實作直接/字面回傳之 HTTP 狀態」＝catalog http_status。
+// 守備範圍（Codex R2 認定後誠實收斂）：擷取 _problem(數字,"碼") 直接回傳、ingestion 封套常數、item_error 422；對這些直接回傳點之狀態錯置會失敗（RED 實證：BINDING_CONFLICT 409→422）。
+// 已知不覆蓋（非假綠、明示殘留 R-ERRCODE-TESTGUARD-SCOPE）：間接常數(pos_api.HTTP_*)、動態 mapped[0]、手組 JSON 回傳點——全行為級實作↔契約守衛另開整合測試卡。
+// tamper/drift（移除或改碼）另由既有「generator byte-identical 複驗」＋verify-contracts 守。
+test("PLATFORM-ERRCODE: 7 收錄碼—catalog 收錄＋直接實作映射狀態一致", () => {
+  const cat = readFileSync(CATALOG, "utf8");
+  const py = readFileSync(join(PLATFORM, "apps", "api-host", "src", "api_host", "generated", "errors.py"), "utf8");
+  const ts = readFileSync(join(PLATFORM, "packages", "api-client-ts", "src", "generated", "errors.ts"), "utf8");
+  // 從實作 source 擷取「碼→狀態」真實映射（非硬編）。
+  const implFiles = [
+    "apps/api-host/src/api_host/routes_bindings.py",
+    "apps/api-host/src/api_host/routes_observations.py",
+    "apps/api-host/src/api_host/routes_resources.py",
+    "apps/api-host/src/api_host/routes_positions.py",
+    "modules/ingestion/api.py",
+  ];
+  const impl = implFiles.map((f) => readFileSync(join(PLATFORM, ...f.split("/")), "utf8")).join("\n");
+  const implMap = {}; // code -> Set(status)
+  const rec = (code, status) => { (implMap[code] ||= new Set()).add(Number(status)); };
+  // 樣式 A：_problem(<status>, "<CODE>"
+  for (const m of impl.matchAll(/_problem\(\s*(\d{3})\s*,\s*"([A-Z_]+)"/g)) rec(m[2], m[1]);
+  // 樣式 B：常數字面 HTTP_X = "CODE" 搭 return (<status>, HTTP_X)（ingestion 封套）
+  const constCode = {};
+  for (const m of impl.matchAll(/\b(HTTP_[A-Z_]+)\s*=\s*"([A-Z_]+)"/g)) constCode[m[1]] = m[2];
+  for (const m of impl.matchAll(/return\s*\(\s*(\d{3})\s*,\s*(HTTP_[A-Z_]+)/g)) if (constCode[m[2]]) rec(constCode[m[2]], m[1]);
+  // 樣式 C：逐筆 item error → OBSERVATION_INVALID 固定 status（202 批次內 Problem.status）
+  const apiPy = readFileSync(join(PLATFORM, "modules", "ingestion", "api.py"), "utf8");
+  assert.match(apiPy, /ITEM_ERROR_CODE\s*=\s*"OBSERVATION_INVALID"/, "ingestion/api.py 應定義 ITEM_ERROR_CODE=OBSERVATION_INVALID");
+  const itemStatus = ((apiPy.split("def item_error_to_problem")[1] || "").match(/"status":\s*(\d{3})/) || [])[1];
+  assert.ok(itemStatus, "item_error_to_problem 應設固定 status");
+  rec("OBSERVATION_INVALID", itemStatus);
+
+  const added = [["VALIDATION_FAILED", 400], ["PAYLOAD_TOO_LARGE", 413], ["OBSERVATION_INVALID", 422],
+                 ["NOT_FOUND", 404], ["CONFIG_MISSING", 503], ["BINDING_CONFLICT", 409], ["ASSET_CODE_CONFLICT", 409]];
+  for (const [code, status] of added) {
+    // catalog 收錄＋狀態
+    assert.match(cat, new RegExp("\\n  " + code + ":\\n"), `catalog 缺 ${code}`);
+    const blk = (cat.split("\n  " + code + ":\n")[1] || "").slice(0, 60);
+    const catStatus = Number((blk.match(/http_status:\s*(\d{3})/) || [])[1]);
+    assert.equal(catStatus, status, `${code} catalog http_status 應 ${status}（實得 ${catStatus}）`);
+    // 產生物收錄
+    assert.ok(py.includes(code), `errors.py 缺 ${code}`);
+    assert.ok(ts.includes(code), `errors.ts 缺 ${code}`);
+    // 實作↔catalog 一致（核心守衛）
+    const seen = implMap[code];
+    assert.ok(seen && seen.size, `實作 source 找不到 ${code} 的狀態對應`);
+    assert.equal(seen.size, 1, `實作內 ${code} 狀態不一致：${[...(seen || [])]}`);
+    assert.equal([...seen][0], catStatus, `${code} 實作狀態 ${[...seen][0]} 與 catalog ${catStatus} 不符`);
+  }
+});

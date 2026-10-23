@@ -33,6 +33,13 @@ export const ErrorCode = {
   ESCALATION_POLICY_MISSING: "ESCALATION_POLICY_MISSING",
   SAFETY_CONTINUITY_REQUIRED: "SAFETY_CONTINUITY_REQUIRED",
   AUDIT_REASON_REQUIRED: "AUDIT_REASON_REQUIRED",
+  VALIDATION_FAILED: "VALIDATION_FAILED",
+  PAYLOAD_TOO_LARGE: "PAYLOAD_TOO_LARGE",
+  OBSERVATION_INVALID: "OBSERVATION_INVALID",
+  NOT_FOUND: "NOT_FOUND",
+  CONFIG_MISSING: "CONFIG_MISSING",
+  BINDING_CONFLICT: "BINDING_CONFLICT",
+  ASSET_CODE_CONFLICT: "ASSET_CODE_CONFLICT",
 } as const;
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
 
@@ -67,6 +74,13 @@ export const ErrorHttpStatus: Record<ErrorCode, number> = {
   [ErrorCode.ESCALATION_POLICY_MISSING]: 503,
   [ErrorCode.SAFETY_CONTINUITY_REQUIRED]: 409,
   [ErrorCode.AUDIT_REASON_REQUIRED]: 422,
+  [ErrorCode.VALIDATION_FAILED]: 400,
+  [ErrorCode.PAYLOAD_TOO_LARGE]: 413,
+  [ErrorCode.OBSERVATION_INVALID]: 422,
+  [ErrorCode.NOT_FOUND]: 404,
+  [ErrorCode.CONFIG_MISSING]: 503,
+  [ErrorCode.BINDING_CONFLICT]: 409,
+  [ErrorCode.ASSET_CODE_CONFLICT]: 409,
 };
 
 export const ErrorCritical: Record<ErrorCode, boolean> = {
@@ -100,4 +114,11 @@ export const ErrorCritical: Record<ErrorCode, boolean> = {
   [ErrorCode.ESCALATION_POLICY_MISSING]: true,
   [ErrorCode.SAFETY_CONTINUITY_REQUIRED]: true,
   [ErrorCode.AUDIT_REASON_REQUIRED]: true,
+  [ErrorCode.VALIDATION_FAILED]: false,
+  [ErrorCode.PAYLOAD_TOO_LARGE]: false,
+  [ErrorCode.OBSERVATION_INVALID]: false,
+  [ErrorCode.NOT_FOUND]: false,
+  [ErrorCode.CONFIG_MISSING]: false,
+  [ErrorCode.BINDING_CONFLICT]: false,
+  [ErrorCode.ASSET_CODE_CONFLICT]: false,
 };

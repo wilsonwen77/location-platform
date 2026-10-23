@@ -1,7 +1,7 @@
 schemaVersion: location-error-catalog.v1
 # 來源：construction-blueprint/07_安全感測錯誤碼與權限.md 第 2 節。
-# 本任務（PLATFORM-T02）彙編 30 碼；禁止在此檔新增、刪除、重排 code 本身，
-# 任何變更皆屬規格變更，需另立任務卡。critical 代表「必須被 response-code-map 引用」，
+# 本任務（PLATFORM-T02）彙編 30 碼；PLATFORM-ERRCODE（批次卡B）收錄實作已回傳之 7 碼＝共 37 碼。
+# 禁止刪除、重排既有 code；新增皆屬規格變更、須任務卡（本次即該卡，附於尾端 critical:false）。critical 代表「必須被 response-code-map 引用」，
 # verifier 若發現 critical 碼未引用將 fail。
 codes:
   AUTH_TOKEN_MISSING:
@@ -154,3 +154,39 @@ codes:
     critical: true
     client_action: 高風險動作必須補理由
     description: 高風險動作缺理由。
+  # ── PLATFORM-ERRCODE 收錄（實作 T05-T08 已對外回傳、原未入目錄；critical:false＝不需 response-code-map 引用）──
+  VALIDATION_FAILED:
+    http_status: 400
+    critical: false
+    client_action: 修正請求後重試
+    description: 請求驗證失敗（封套/參數/欄位）。
+  PAYLOAD_TOO_LARGE:
+    http_status: 413
+    critical: false
+    client_action: 縮小批次後重試
+    description: 批次超過上限（observations maxItems 100）。
+  OBSERVATION_INVALID:
+    http_status: 422
+    critical: false
+    client_action: 逐筆修正無效觀測
+    description: 單筆觀測欄位違規（部分接受之 item_error）。
+  NOT_FOUND:
+    http_status: 404
+    critical: false
+    client_action: 確認資源 id
+    description: 資源不存在或不在情境內。
+  CONFIG_MISSING:
+    http_status: 503
+    critical: false
+    client_action: 稍後重試或聯絡管理者
+    description: 伺服端設定缺失（如 DB engine 未就緒）。
+  BINDING_CONFLICT:
+    http_status: 409
+    critical: false
+    client_action: 檢視既有綁定狀態
+    description: 綁定狀態衝突（已啟用/未啟用）。
+  ASSET_CODE_CONFLICT:
+    http_status: 409
+    critical: false
+    client_action: 改用不同 asset_code
+    description: 資產代碼於站點內重複。
