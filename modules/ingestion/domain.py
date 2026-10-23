@@ -16,9 +16,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 # 契約/字典/0010 列舉（逐條對齊）。
@@ -26,6 +27,9 @@ SOURCE_TYPES = ("gps", "ble_associated_gps", "ble_rssi", "wifi_scan", "uwb_range
 MOTION_STATES = ("unknown", "still", "walking", "vehicle", "vibration")
 INGEST_STATUSES = ("accepted", "partial", "rejected", "processed")
 MAX_BATCH_ITEMS = 100  # 契約 maxItems 100／字典 §5.1 item_count BETWEEN 1 AND 100
+
+# 嚴格 RFC3339（PG timestamptz 可 cast 子集）：大寫 T、YYYY-MM-DD、HH:MM:SS、選配 .ffffff(1-6)、Z 或 ±HH:MM。
+_RFC3339_STRICT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-](0\d|1[0-5]):[0-5]\d|Z)$")
 
 
 # ── 領域例外 ──────────────────────────────────────────────
@@ -42,7 +46,12 @@ class IdempotencyConflict(Exception):
 
 
 def is_uuid(value: Any) -> bool:
-    if not isinstance(value, str):
+    # 僅接受 PG uuid 型別可 cast 的形式；拒 urn:uuid:/uuid: 前綴與前後空白
+    # （Python uuid.UUID 寬容接受、PG cast 不收→22P02；若通過 domain 落到 adapter 會整批 400，M2）。
+    if not isinstance(value, str) or value != value.strip():
+        return False
+    low = value.lower()
+    if "urn:" in low or "uuid:" in low:
         return False
     try:
         uuid.UUID(value)
@@ -59,16 +68,22 @@ def validate_timestamp(value: Any) -> str:
     if not isinstance(value, str) or value.strip() == "":
         raise ValidationError("timestamp 必須是非空字串")
     s = value.strip()
-    # RFC3339/OpenAPI date-time 以大寫 'T' 分隔日期與時間；datetime.fromisoformat 會寬容接受任意分隔字元
-    # （空格、'X'、小寫 't' 等），故明確要求第 11 字元為 'T'（Codex R1 m1／R2 STILL-OPEN）。
-    if len(s) < 11 or s[10] != "T":
-        raise ValidationError("timestamp 須為 RFC3339 date-time、以大寫 'T' 分隔日期與時間: %r" % value)
+    # 嚴格 RFC3339（PostgreSQL timestamptz 可 cast 之子集）：大寫 'T'、YYYY-MM-DD、HH:MM:SS、
+    # 選配小數秒 .ffffff(1-6)、結尾 Z 或 ±HH:MM。以正則整體把關「datetime.fromisoformat 寬容接受、
+    # 但 PG cast 不收」之形式（ISO 週日期/序日/怪分隔/怪時區等），否則單筆壞時間落到 adapter→22007／
+    # DataError→整批 400（Codex R1 Major：fromisoformat 比 PG 寬鬆）。regex ⊂ PG 可接受集，故不誤放。
+    if not _RFC3339_STRICT.match(s):
+        raise ValidationError("timestamp 須為嚴格 RFC3339（YYYY-MM-DDTHH:MM:SS[.ffffff](Z|±HH:MM)）: %r" % value)
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
-        raise ValidationError("timestamp 非合法 ISO-8601: %r" % value)
+        raise ValidationError("timestamp 日期/時間值不存在（非合法 ISO-8601）: %r" % value)
     if dt.tzinfo is None or dt.utcoffset() is None:
-        raise ValidationError("timestamp 須帶時區（tz-aware ISO-8601，拒純日期/無時區）: %r" % value)
+        raise ValidationError("timestamp 須帶時區（tz-aware）: %r" % value)
+    # 時區偏移上限：PostgreSQL timestamptz 之 MAX_TZDISP=±15:59:59；正則允許到 ±23:59，故此處補
+    # 幅度檢查，否則 +16:00..+23:59 通過正則/fromisoformat 卻落 adapter→22007→整批 400（Codex R2 Major）。
+    if abs(dt.utcoffset()) > timedelta(hours=15, minutes=59):
+        raise ValidationError("timestamp 時區偏移超出 PostgreSQL 上限 ±15:59（MAX_TZDISP）: %r" % value)
     return value
 
 
@@ -229,10 +244,11 @@ def validate_observation_item(raw: Any, sequence_start: int, sequence_end: int) 
         raise ValidationError("latitude/longitude 必須成對提供或同時省略")
     accuracy_m = _optional_number(raw, "accuracy_m", 0, 10000)
     battery_pct = _optional_number(raw, "battery_pct", 0, 100)
-    altitude_m = _optional_number(raw, "altitude_m", None, None)
-    local_x = _optional_number(raw, "local_x", None, None)
-    local_y = _optional_number(raw, "local_y", None, None)
-    local_z = _optional_number(raw, "local_z", None, None)
+    # 數值上下限對齊 0010 DB 欄位精度，否則超量值通過 domain→DB numeric 溢位 22003→整批 400（M2）。
+    altitude_m = _optional_number(raw, "altitude_m", -9999999.99, 9999999.99)       # numeric(9,2)
+    local_x = _optional_number(raw, "local_x", -99999999.9999, 99999999.9999)       # numeric(12,4)
+    local_y = _optional_number(raw, "local_y", -99999999.9999, 99999999.9999)
+    local_z = _optional_number(raw, "local_z", -99999999.9999, 99999999.9999)
 
     rssi_dbm = None
     if raw.get("rssi_dbm") is not None:

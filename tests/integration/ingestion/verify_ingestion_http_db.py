@@ -334,6 +334,73 @@ INSERT INTO asset_device_bindings (id, installation_id, tenant_id, asset_id, dev
         _, ca2, _ = run_as_api(cn, CTX_A_SQL, "SELECT count(*) FROM observations WHERE tenant_id='%s';" % TB)
         record("復原後 → A 又看不到 B 的觀測（0）（承重對照閉合）", last(ca2) == "0", "A見B=" + last(ca2))
 
+        # ── M2（進件「整批 400」修補；本卡 PLATFORM-INGEST-PARTITION-FIX）──
+        # 修前失敗型態：通過 domain 的筆在 adapter 落庫時被 DB 拒（跨月 23514／溢位 22003／壞格式 22P02）→整批 rollback→整批 400。
+        # 修後：跨月→default 分割收下；數值溢位/壞 UUID→domain 逐筆 item_error（partial），有效筆仍落庫。
+        BIDM1 = "c1000000-0000-0000-0000-0000000000d1"
+        BIDM2 = "c1000000-0000-0000-0000-0000000000d2"
+        BIDM3 = "c1000000-0000-0000-0000-0000000000d3"
+        # (1) 跨月 observed_at（2026-12，無對應月分割）→ default 分割收下、整批仍 202（修前：23514 整批 400）
+        r = client.post("/v1/observations:batch", headers=H(AH),
+                        json=batch(BIDM1, dev=DEV_A_NB, start=0, end=5,
+                                   items=[obs("ed000000-0000-0000-0000-0000000000a1", 0, at="2026-12-15T08:00:00+00:00")]))
+        record("M2(1) 跨月 observed_at → 202（default 分割收下、非 23514 整批 400）",
+               r.status_code == 202 and (r.json() or {}).get("status") == "accepted", "status=%s" % r.status_code)
+        _, dpart, _ = run_as_api(cn, "SET LOCAL app.installation_id='%s'; SET LOCAL app.tenant_id='%s';" % (INST, TA),
+                                 "SELECT tableoid::regclass::text FROM observations WHERE id='ed000000-0000-0000-0000-0000000000a1';")
+        record("M2(1) 跨月觀測落 observations_default（tableoid 證）", last(dpart).endswith("observations_default"), "part=" + last(dpart))
+        # (2) 單筆 altitude_m 溢位（numeric(9,2) 外）＋一筆有效 → 202 partial、溢位筆逐筆拒絕（修前：22003 整批 400）
+        r = client.post("/v1/observations:batch", headers=H(AH),
+                        json=batch(BIDM2, dev=DEV_A_NB, start=0, end=5,
+                                   items=[obs("ed000000-0000-0000-0000-0000000000b1", 0, at="2026-10-16T08:00:00+00:00"),
+                                          obs("ed000000-0000-0000-0000-0000000000b2", 1, at="2026-10-16T08:00:00+00:00", altitude_m=100000000.0)]))
+        j = r.json() if r.status_code == 202 else {}
+        record("M2(2) altitude_m 溢位 → 202 partial、溢位筆逐筆拒絕（修前 22003 整批 400）",
+               r.status_code == 202 and j.get("status") == "partial" and j.get("accepted_count") == 1 and j.get("rejected_count") == 1,
+               "status=%s body=%s" % (r.status_code, str(j)[:100]))
+        # (3) 單筆 floor_id=urn:uuid（PG cast 不收）＋一筆有效 → 202 partial、該筆逐筆拒絕（修前：22P02 整批 400）
+        r = client.post("/v1/observations:batch", headers=H(AH),
+                        json=batch(BIDM3, dev=DEV_A_NB, start=0, end=5,
+                                   items=[obs("ed000000-0000-0000-0000-0000000000c1", 0, at="2026-10-17T08:00:00+00:00"),
+                                          obs("ed000000-0000-0000-0000-0000000000c2", 1, at="2026-10-17T08:00:00+00:00", floor_id="urn:uuid:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]))
+        j = r.json() if r.status_code == 202 else {}
+        record("M2(3) floor_id urn:uuid → 202 partial、該筆逐筆拒絕（修前 22P02 整批 400）",
+               r.status_code == 202 and j.get("status") == "partial" and j.get("accepted_count") == 1 and j.get("rejected_count") == 1,
+               "status=%s" % r.status_code)
+        # (4) 非嚴格 RFC3339 的 observed_at（偏移帶秒 +00:00:00；fromisoformat 可能寬容、PG timestamptz 不收）
+        #     ＋一筆有效 → 202 partial、該筆逐筆拒絕（Codex R1 Major：修前此類壞時間落 adapter→22007 整批 400）。
+        BIDM4 = "c1000000-0000-0000-0000-0000000000d4"
+        r = client.post("/v1/observations:batch", headers=H(AH),
+                        json=batch(BIDM4, dev=DEV_A_NB, start=0, end=5,
+                                   items=[obs("ed000000-0000-0000-0000-0000000000e1", 0, at="2026-10-18T08:00:00+00:00"),
+                                          obs("ed000000-0000-0000-0000-0000000000e2", 1, at="2026-10-18T08:00:00+00:00:00")]))
+        j = r.json() if r.status_code == 202 else {}
+        record("M2(4) 非嚴格 RFC3339 時間 → 202 partial、該筆逐筆拒絕（修前 22007 整批 400；嚴格正則把關）",
+               r.status_code == 202 and j.get("status") == "partial" and j.get("accepted_count") == 1 and j.get("rejected_count") == 1,
+               "status=%s body=%s" % (r.status_code, str(j)[:100]))
+        # (5) 時區偏移超 PG 上限（+16:00 > ±15:59 MAX_TZDISP；正則/fromisoformat 放行、PG 不收）＋一筆有效
+        #     → 202 partial、該筆逐筆拒絕（Codex R2 Major：修前此偏移落 adapter→22007 整批 400）。
+        BIDM5 = "c1000000-0000-0000-0000-0000000000d5"
+        r = client.post("/v1/observations:batch", headers=H(AH),
+                        json=batch(BIDM5, dev=DEV_A_NB, start=0, end=5,
+                                   items=[obs("ed000000-0000-0000-0000-0000000000f1", 0, at="2026-10-19T08:00:00+00:00"),
+                                          obs("ed000000-0000-0000-0000-0000000000f2", 1, at="2026-10-19T08:00:00+16:00")]))
+        j = r.json() if r.status_code == 202 else {}
+        record("M2(5) 時區偏移 +16:00 超 PG ±15:59 → 202 partial、該筆逐筆拒絕（修前 22007 整批 400；偏移幅度檢查）",
+               r.status_code == 202 and j.get("status") == "partial" and j.get("accepted_count") == 1 and j.get("rejected_count") == 1,
+               "status=%s body=%s" % (r.status_code, str(j)[:100]))
+        # (6) 時區偏移分鐘非法 +14:60（Python 正規化為 15:00 放行、PG 拒分鐘≥60）＋一筆有效 → 202 partial、該筆逐筆拒絕
+        #     （Codex R3 Major：正則收緊 MM 為 [0-5]\d 後逐筆拒、非整批 400）。
+        BIDM6 = "c1000000-0000-0000-0000-0000000000d6"
+        r = client.post("/v1/observations:batch", headers=H(AH),
+                        json=batch(BIDM6, dev=DEV_A_NB, start=0, end=5,
+                                   items=[obs("ed000000-0000-0000-0000-0000000000f3", 0, at="2026-10-20T08:00:00+00:00"),
+                                          obs("ed000000-0000-0000-0000-0000000000f4", 1, at="2026-10-20T08:00:00+14:60")]))
+        j = r.json() if r.status_code == 202 else {}
+        record("M2(6) 時區偏移分鐘 +14:60 非法 → 202 partial、該筆逐筆拒絕（修前整批 400；正則 MM [0-5]\\d）",
+               r.status_code == 202 and j.get("status") == "partial" and j.get("accepted_count") == 1 and j.get("rejected_count") == 1,
+               "status=%s body=%s" % (r.status_code, str(j)[:100]))
+
         ok = all(r[1] for r in results)
         summary = "\n".join("[%s] %s%s" % ("PASS" if o else "FAIL", n, (" :: " + d) if d else "")
                             for n, o, d in results)
