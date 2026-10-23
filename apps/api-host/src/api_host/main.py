@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
-from api_host import db, routes_bindings, routes_resources, security
+from api_host import db, routes_bindings, routes_observations, routes_positions, routes_resources, security
 from modules.identity.application import VerifiedPrincipal
 from modules.identity.domain import AUTH_TOKEN_INVALID, AuthError, DenyReason
 
@@ -101,6 +101,12 @@ def create_app(
 
     # PLATFORM-T06C：/v1/bindings（bind/terminate）。HMAC 金鑰未注入時路由自身 fail-closed（503）。
     routes_bindings.register_binding_routes(app, require_principal, app.state.bindings_hmac_key)
+
+    # PLATFORM-T07C：/v1/observations:batch（觀測匯入）。device 不在情境→403；engine 未設→503。
+    routes_observations.register_observation_routes(app, require_principal)
+
+    # PLATFORM-T08C：/v1/positions/latest（定位查詢）。site 不在情境→403；engine 未設→503。
+    routes_positions.register_position_routes(app, require_principal)
 
     return app
 
