@@ -11,8 +11,9 @@ const platformRoot = resolve(here, "..", "..");
 const suite = resolve(here, "suite.test.mjs");
 const buildings = resolve(here, "buildings_contract.test.mjs");
 const authorizationCatalog = resolve(here, "authorization_catalog_contract.test.mjs");
+const assetAuthorization = resolve(here, "asset_authorization_contract.test.mjs");
 
-const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", suite, buildings, authorizationCatalog], {
+const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", suite, buildings, authorizationCatalog, assetAuthorization], {
   stdio: "inherit",
   cwd: platformRoot,
 });

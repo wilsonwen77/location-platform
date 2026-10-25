@@ -50,13 +50,20 @@ INST = "11111111-1111-1111-1111-111111111111"
 TA = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 TB = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 PA = "a0000000-0000-0000-0000-0000000000a1"
+PR = "a0000000-0000-0000-0000-0000000000a2"
+PN = "a0000000-0000-0000-0000-0000000000a3"
 PB = "b0000000-0000-0000-0000-0000000000b1"
 SITE_A1 = "50000000-0000-0000-0000-0000000000a1"
 SITE_A2 = "50000000-0000-0000-0000-0000000000a2"
 SITE_B1 = "50000000-0000-0000-0000-0000000000b1"
 CTX_A_WIDE = "c0000000-0000-0000-0000-0000000a0001"   # PA, site NULL（租戶內全站）
 CTX_A_PIN = "c0000000-0000-0000-0000-0000000a0002"    # PA, site SITE_A1（只允許 A1）
+CTX_A_READ = "c0000000-0000-0000-0000-0000000a0003"   # PR, site SITE_A1（唯讀）
+CTX_A_NONE = "c0000000-0000-0000-0000-0000000a0004"   # PN, site NULL（沒有角色）
 CTX_B_WIDE = "c0000000-0000-0000-0000-0000000b0001"   # PB, site NULL
+ROLE_A_MANAGER = "d0000000-0000-0000-0000-0000000000a1"
+ROLE_A_READER = "d0000000-0000-0000-0000-0000000000a2"
+ROLE_B_MANAGER = "d0000000-0000-0000-0000-0000000000b1"
 
 results = []
 
@@ -64,6 +71,24 @@ results = []
 def record(name, ok, detail=""):
     results.append((name, ok, detail))
     print("[%s] %s%s" % ("PASS" if ok else "FAIL", name, (" :: " + detail) if detail else ""), flush=True)
+
+
+def finish():
+    ok = all(item[1] for item in results)
+    summary = "\n".join("[%s] %s%s" % ("PASS" if passed else "FAIL", name,
+                                         (" :: " + detail) if detail else "")
+                        for name, passed, detail in results)
+    summary += "\n==== 總結 %d/%d PASS ====\n" % (
+        sum(1 for item in results if item[1]), len(results))
+    out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-ASSET-RBAC" / "commands" / "verify-assets-http-summary.txt"
+    try:
+        out_f.parent.mkdir(parents=True, exist_ok=True)
+        out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001
+        print("WARN 無法寫 summary: %s" % exc, file=sys.stderr)
+        ok = False
+    print("\n" + summary, flush=True)
+    return 0 if ok else 1
 
 
 def sh(args, data=None, timeout=120):
@@ -96,6 +121,13 @@ def tok(issuer, sub, ctx, tenant):
 
 
 def main():
+    dependency = (MIG_DIR / "9999_missing_authorization_catalog.sql"
+                  if os.environ.get("LOC_ASSET_RBAC_DEPENDENCY_FIXTURE") == "1"
+                  else MIG_DIR / "0017_authorization_catalog.sql")
+    record("DEPENDENCY 權限目錄 migration 存在", dependency.is_file(), dependency.name)
+    if not dependency.is_file():
+        return finish()
+
     cn = "loc-t05-assets-http-%d" % int(time.time())
     rc, _, err = sh(["docker", "run", "-d", "--name", cn, "-p", "%d:5432" % HOST_PORT,
                      "-e", "POSTGRES_USER=%s" % PGUSER, "-e", "POSTGRES_PASSWORD=%s" % PGPW,
@@ -118,14 +150,17 @@ def main():
             if rc != 0:
                 print("INFRA-FAIL migration %s: %s" % (f.name, e[-200:]), file=sys.stderr)
                 return 2
-        record("migration 0001-0007 乾淨套用（含 T05A 0007）", True, "%d 檔" % len(files))
+        record("所有 migration 乾淨套用", True, "%d 檔" % len(files))
 
         rc, _, e = psql_script(cn, f"""
 INSERT INTO installations (id, code, display_name) VALUES ('{INST}','inst1','I1');
 INSERT INTO tenants (id, installation_id, code, display_name) VALUES
  ('{TA}','{INST}','tenantA','A'),('{TB}','{INST}','tenantB','B');
 INSERT INTO principals (id, installation_id, tenant_id, subject, display_name) VALUES
- ('{PA}','{INST}','{TA}','sub-A','Alice'),('{PB}','{INST}','{TB}','sub-B','Bob');
+ ('{PA}','{INST}','{TA}','sub-A','Alice Manager'),
+ ('{PR}','{INST}','{TA}','sub-R','Rita Reader'),
+ ('{PN}','{INST}','{TA}','sub-N','No Role'),
+ ('{PB}','{INST}','{TB}','sub-B','Bob Manager');
 INSERT INTO sites (id, installation_id, tenant_id, code, name) VALUES
  ('{SITE_A1}','{INST}','{TA}','siteA1','Site A1'),
  ('{SITE_A2}','{INST}','{TA}','siteA2','Site A2'),
@@ -133,9 +168,26 @@ INSERT INTO sites (id, installation_id, tenant_id, code, name) VALUES
 INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_id) VALUES
  ('{CTX_A_WIDE}','{INST}','{TA}','{PA}',NULL),
  ('{CTX_A_PIN}','{INST}','{TA}','{PA}','{SITE_A1}'),
+ ('{CTX_A_READ}','{INST}','{TA}','{PR}','{SITE_A1}'),
+ ('{CTX_A_NONE}','{INST}','{TA}','{PN}',NULL),
  ('{CTX_B_WIDE}','{INST}','{TB}','{PB}',NULL);
+INSERT INTO tenant_roles(id,installation_id,tenant_id,code,name) VALUES
+ ('{ROLE_A_MANAGER}','{INST}','{TA}','asset_manager','Asset Manager'),
+ ('{ROLE_A_READER}','{INST}','{TA}','asset_reader','Asset Reader'),
+ ('{ROLE_B_MANAGER}','{INST}','{TB}','asset_manager','Asset Manager');
+INSERT INTO role_capability_grants(installation_id,tenant_id,role_id,capability_code) VALUES
+ ('{INST}','{TA}','{ROLE_A_MANAGER}','assets.asset.read'),
+ ('{INST}','{TA}','{ROLE_A_MANAGER}','assets.asset.manage'),
+ ('{INST}','{TA}','{ROLE_A_READER}','assets.asset.read'),
+ ('{INST}','{TB}','{ROLE_B_MANAGER}','assets.asset.read'),
+ ('{INST}','{TB}','{ROLE_B_MANAGER}','assets.asset.manage');
+INSERT INTO role_assignments(installation_id,tenant_id,principal_id,role_id,site_id) VALUES
+ ('{INST}','{TA}','{PA}','{ROLE_A_MANAGER}',NULL),
+ ('{INST}','{TA}','{PR}','{ROLE_A_READER}','{SITE_A1}'),
+ ('{INST}','{TB}','{PB}','{ROLE_B_MANAGER}',NULL);
 """)
-        record("seed 兩租戶兩站點＋三情境", rc == 0, (e.strip().splitlines() or [""])[-1] if rc != 0 else "")
+        record("seed 兩租戶、角色、能力與五種登入情境", rc == 0,
+               (e.strip().splitlines() or [""])[-1] if rc != 0 else "")
 
         dsn = "postgresql+psycopg2://%s:%s@127.0.0.1:%d/%s" % (PGUSER, PGPW, HOST_PORT, PGDB)
         app = create_app(
@@ -162,10 +214,23 @@ INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_
 
         t_a = tok(issuer, PA, CTX_A_WIDE, TA)
         t_apin = tok(issuer, PA, CTX_A_PIN, TA)
+        t_read = tok(issuer, PR, CTX_A_READ, TA)
+        t_none = tok(issuer, PN, CTX_A_NONE, TA)
         t_b = tok(issuer, PB, CTX_B_WIDE, TB)
         AH = {"Authorization": "Bearer " + t_a}
         APINH = {"Authorization": "Bearer " + t_apin}
+        RH = {"Authorization": "Bearer " + t_read}
+        NH = {"Authorization": "Bearer " + t_none}
         BH = {"Authorization": "Bearer " + t_b}
+
+        if os.environ.get("LOC_ASSET_RBAC_MUTATION_FIXTURE") == "1":
+            import api_host.routes_resources as routes_resources
+            routes_resources.require_capability = lambda *args, **kwargs: None
+            r = client.get("/v1/assets?site_id=%s" % SITE_A1, headers=NH)
+            record("MUTATION 拿掉權限檢查後，無角色者仍應被拒絕",
+                   r.status_code == 403,
+                   "status=%s（故意預期此 fixture 失敗）" % r.status_code)
+            return finish()
 
         # ── /v1/sites（list）─────────────────────────────────────
         r = client.get("/v1/sites", headers=AH)
@@ -209,6 +274,43 @@ INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_
         record("create asset → 回 Location header",
                r.headers.get("location", "").endswith("/v1/assets/" + asset_id) if asset_id else False,
                "loc=%s" % r.headers.get("location"))
+
+        # ── 角色能力：無角色預設拒絕、唯讀角色不可寫入 ─────────────
+        r = client.get("/v1/assets?site_id=%s" % SITE_A1, headers=NH)
+        record("BLOCKED-VIOLATION 無角色者讀資產 → 403 PERMISSION_DENIED",
+               r.status_code == 403 and (r.json() or {}).get("code") == "PERMISSION_DENIED",
+               "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+
+        r = client.get("/v1/assets?site_id=%s" % SITE_A1, headers=RH)
+        record("ALLOW 唯讀角色讀資產 → 200",
+               r.status_code == 200 and asset_id in [x.get("id") for x in r.json().get("items", [])],
+               "status=%s" % r.status_code)
+
+        r = client.get("/v1/assets/%s" % asset_id, headers=RH)
+        record("ALLOW 唯讀角色看資產明細 → 200",
+               r.status_code == 200 and (r.json() or {}).get("id") == asset_id,
+               "status=%s" % r.status_code)
+
+        r = client.post("/v1/assets", headers=RH, json={
+            "site_id": SITE_A1, "asset_code": "AST-READ-DENY", "name": "Denied", "asset_type": "tool"})
+        record("DENY 唯讀角色新增資產 → 403 PERMISSION_DENIED",
+               r.status_code == 403 and (r.json() or {}).get("code") == "PERMISSION_DENIED",
+               "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+
+        r = client.patch("/v1/assets/%s" % asset_id,
+                         headers={**RH, "If-Match": '"1"'}, json={"name": "Denied"})
+        record("DENY 唯讀角色修改資產 → 403 PERMISSION_DENIED",
+               r.status_code == 403 and (r.json() or {}).get("code") == "PERMISSION_DENIED",
+               "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+
+        rc, _, e = psql_script(cn, f"""
+UPDATE role_assignments SET status='revoked', valid_until=now()
+ WHERE tenant_id='{TA}' AND principal_id='{PR}' AND role_id='{ROLE_A_READER}' AND status='active';
+""")
+        r = client.get("/v1/assets?site_id=%s" % SITE_A1, headers=RH)
+        record("DENY 唯讀角色撤銷後立即失去資產讀取權",
+               rc == 0 and r.status_code == 403 and (r.json() or {}).get("code") == "PERMISSION_DENIED",
+               "db=%s status=%s code=%s" % (rc, r.status_code, (r.json() or {}).get("code")))
 
         # ── /v1/assets（list）────────────────────────────────────
         r = client.get("/v1/assets?site_id=%s" % SITE_A1, headers=AH)
@@ -306,19 +408,7 @@ INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_
                r.status_code == 403 and (r.json() or {}).get("code") == "SITE_SCOPE_DENIED",
                "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
 
-        ok = all(r[1] for r in results)
-        summary = "\n".join("[%s] %s%s" % ("PASS" if o else "FAIL", n, (" :: " + d) if d else "")
-                            for n, o, d in results)
-        summary += "\n==== 總結 %d/%d PASS ====\n" % (sum(1 for x in results if x[1]), len(results))
-        out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-T05" / "commands" / "verify-assets-http-summary.txt"
-        try:
-            out_f.parent.mkdir(parents=True, exist_ok=True)
-            out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
-        except Exception as e:  # noqa: BLE001
-            print("WARN 無法寫 summary: %s" % e, file=sys.stderr)
-            ok = False
-        print("\n" + summary, flush=True)
-        return 0 if ok else 1
+        return finish()
     finally:
         sh(["docker", "rm", "-f", cn])
 

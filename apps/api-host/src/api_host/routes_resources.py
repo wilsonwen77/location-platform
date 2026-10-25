@@ -28,6 +28,7 @@ from modules.authorization import domain as authorization_domain
 from modules.authorization.application import require_capability
 from modules.authorization.adapters.sql import SqlCapabilityRepository
 from modules.assets import application as assets_app
+from modules.assets import domain as assets_domain
 from modules.assets.adapters.sql import SqlAssetRepository
 from modules.assets.domain import (
     STATUSES,
@@ -173,6 +174,9 @@ def register_resource_routes(app, require_principal) -> None:
             return _problem(400, "VALIDATION_FAILED", "limit 須 1..200")
         try:
             with db.request_context(app.state.engine, principal) as conn:
+                require_capability(
+                    SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                    capability_code="assets.asset.read", site_id=site_id)
                 return assets_app.list_assets(
                     SqlAssetRepository(conn), site_id=site_id, status=status,
                     cursor=cursor, limit=limit,
@@ -191,7 +195,11 @@ def register_resource_routes(app, require_principal) -> None:
         except Exception:  # noqa: BLE001
             return _problem(400, "VALIDATION_FAILED", "request body 非合法 JSON")
         try:
+            values = assets_domain.validate_create(body)
             with db.request_context(app.state.engine, principal) as conn:
+                require_capability(
+                    SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                    capability_code="assets.asset.manage", site_id=values.site_id)
                 asset = assets_app.create_asset(SqlAssetRepository(conn), body)
         except Exception as exc:  # noqa: BLE001
             mapped = _map_domain_error(exc)
@@ -207,7 +215,11 @@ def register_resource_routes(app, require_principal) -> None:
                   principal: VerifiedPrincipal = Depends(require_principal)):
         try:
             with db.request_context(app.state.engine, principal) as conn:
-                asset = assets_app.get_asset(SqlAssetRepository(conn), asset_id)
+                repository = SqlAssetRepository(conn)
+                asset = assets_app.get_asset(repository, asset_id)
+                require_capability(
+                    SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                    capability_code="assets.asset.read", site_id=asset.site_id)
         except Exception as exc:  # noqa: BLE001
             mapped = _map_domain_error(exc)
             if mapped is None:
@@ -225,8 +237,13 @@ def register_resource_routes(app, require_principal) -> None:
             body = None  # 缺 If-Match 會先 428；否則 domain 以 ValidationError 回 400
         try:
             with db.request_context(app.state.engine, principal) as conn:
+                repository = SqlAssetRepository(conn)
+                current = assets_app.get_asset(repository, asset_id)
+                require_capability(
+                    SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                    capability_code="assets.asset.manage", site_id=current.site_id)
                 asset = assets_app.update_asset(
-                    SqlAssetRepository(conn), asset_id, if_match, body)
+                    repository, asset_id, if_match, body)
         except Exception as exc:  # noqa: BLE001
             mapped = _map_domain_error(exc)
             if mapped is None:

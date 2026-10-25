@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** One maintained entry for the fast-factory and building backend checks. */
+/** One maintained entry for fast backend checks. */
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,12 +17,16 @@ const checks = [
   ["building contract", process.execPath, ["--test", "tests/contract/buildings_contract.test.mjs"]],
   ["authorization catalog contract", process.execPath,
     ["--test", "tests/contract/authorization_catalog_contract.test.mjs"]],
+  ["asset authorization contract", process.execPath,
+    ["--test", "tests/contract/asset_authorization_contract.test.mjs"]],
 ];
 if (withDb) {
   checks.push(["building HTTP + PostgreSQL", python,
     ["tests/integration/facilities/verify_buildings_http_db.py"]]);
   checks.push(["role management HTTP + PostgreSQL", python,
     ["tests/integration/authorization/verify_role_management_http_db.py"]]);
+  checks.push(["asset authorization HTTP + PostgreSQL", python,
+    ["tests/integration/assets/verify_assets_http.py"]]);
 }
 
 for (const [name, command, args] of checks) {
