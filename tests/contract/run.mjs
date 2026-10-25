@@ -10,8 +10,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const platformRoot = resolve(here, "..", "..");
 const suite = resolve(here, "suite.test.mjs");
 const buildings = resolve(here, "buildings_contract.test.mjs");
+const authorizationCatalog = resolve(here, "authorization_catalog_contract.test.mjs");
 
-const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", suite, buildings], {
+const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", suite, buildings, authorizationCatalog], {
   stdio: "inherit",
   cwd: platformRoot,
 });

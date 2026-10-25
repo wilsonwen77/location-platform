@@ -11,13 +11,18 @@ const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1" };
 
 const checks = [
   ["authorization", python, ["tests/unit/authorization/test_authorization.py"]],
+  ["role management", python, ["tests/unit/authorization/test_role_management.py"]],
   ["resource scaffold", python, ["tests/tooling/test_scaffold_resource.py"]],
   ["building unit", python, ["tests/unit/facilities/test_buildings.py"]],
   ["building contract", process.execPath, ["--test", "tests/contract/buildings_contract.test.mjs"]],
+  ["authorization catalog contract", process.execPath,
+    ["--test", "tests/contract/authorization_catalog_contract.test.mjs"]],
 ];
 if (withDb) {
   checks.push(["building HTTP + PostgreSQL", python,
     ["tests/integration/facilities/verify_buildings_http_db.py"]]);
+  checks.push(["role management HTTP + PostgreSQL", python,
+    ["tests/integration/authorization/verify_role_management_http_db.py"]]);
 }
 
 for (const [name, command, args] of checks) {

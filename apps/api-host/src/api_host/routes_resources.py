@@ -233,3 +233,7 @@ def register_resource_routes(app, require_principal) -> None:
                 raise
             return mapped
         return asset.to_contract()
+
+    # 角色管理保持獨立模組；這裡只利用既有已掛載入口接線，避免和其他 writer 同改 main.py。
+    from api_host.routes_authorization import register_authorization_routes
+    register_authorization_routes(app, require_principal)
