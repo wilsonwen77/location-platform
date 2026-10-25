@@ -64,6 +64,29 @@ class Base_Site(TypedDict):
     timezone: str
     status: str
 
+class Base_Building(TypedDict):
+    id: str
+    site_id: str
+    code: str
+    name: str
+    display_order: int
+    status: Literal["active", "inactive"]
+    row_version: int
+
+class Base_BuildingPage(TypedDict):
+    items: List["Base_Building"]
+
+class Base_CreateBuildingRequest(TypedDict):
+    site_id: str
+    code: str
+    name: str
+    display_order: int
+
+class Base_UpdateBuildingRequest(TypedDict):
+    name: NotRequired[str]
+    display_order: NotRequired[int]
+    status: NotRequired[Literal["active", "inactive"]]
+
 class Base_Asset(TypedDict):
     id: str
     site_id: str

@@ -44,6 +44,8 @@ class ErrorCode(str, Enum):
     CONFIG_MISSING = "CONFIG_MISSING"
     BINDING_CONFLICT = "BINDING_CONFLICT"
     ASSET_CODE_CONFLICT = "ASSET_CODE_CONFLICT"
+    PERMISSION_DENIED = "PERMISSION_DENIED"
+    BUILDING_CODE_CONFLICT = "BUILDING_CODE_CONFLICT"
 
 ERROR_HTTP_STATUS: Mapping[ErrorCode, int] = {
     ErrorCode.AUTH_TOKEN_MISSING: 401,
@@ -83,6 +85,8 @@ ERROR_HTTP_STATUS: Mapping[ErrorCode, int] = {
     ErrorCode.CONFIG_MISSING: 503,
     ErrorCode.BINDING_CONFLICT: 409,
     ErrorCode.ASSET_CODE_CONFLICT: 409,
+    ErrorCode.PERMISSION_DENIED: 403,
+    ErrorCode.BUILDING_CODE_CONFLICT: 409,
 }
 
 ERROR_CRITICAL: Mapping[ErrorCode, bool] = {
@@ -123,4 +127,6 @@ ERROR_CRITICAL: Mapping[ErrorCode, bool] = {
     ErrorCode.CONFIG_MISSING: False,
     ErrorCode.BINDING_CONFLICT: False,
     ErrorCode.ASSET_CODE_CONFLICT: False,
+    ErrorCode.PERMISSION_DENIED: False,
+    ErrorCode.BUILDING_CODE_CONFLICT: False,
 }

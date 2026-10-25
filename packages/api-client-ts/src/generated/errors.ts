@@ -40,6 +40,8 @@ export const ErrorCode = {
   CONFIG_MISSING: "CONFIG_MISSING",
   BINDING_CONFLICT: "BINDING_CONFLICT",
   ASSET_CODE_CONFLICT: "ASSET_CODE_CONFLICT",
+  PERMISSION_DENIED: "PERMISSION_DENIED",
+  BUILDING_CODE_CONFLICT: "BUILDING_CODE_CONFLICT",
 } as const;
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
 
@@ -81,6 +83,8 @@ export const ErrorHttpStatus: Record<ErrorCode, number> = {
   [ErrorCode.CONFIG_MISSING]: 503,
   [ErrorCode.BINDING_CONFLICT]: 409,
   [ErrorCode.ASSET_CODE_CONFLICT]: 409,
+  [ErrorCode.PERMISSION_DENIED]: 403,
+  [ErrorCode.BUILDING_CODE_CONFLICT]: 409,
 };
 
 export const ErrorCritical: Record<ErrorCode, boolean> = {
@@ -121,4 +125,6 @@ export const ErrorCritical: Record<ErrorCode, boolean> = {
   [ErrorCode.CONFIG_MISSING]: false,
   [ErrorCode.BINDING_CONFLICT]: false,
   [ErrorCode.ASSET_CODE_CONFLICT]: false,
+  [ErrorCode.PERMISSION_DENIED]: false,
+  [ErrorCode.BUILDING_CODE_CONFLICT]: false,
 };

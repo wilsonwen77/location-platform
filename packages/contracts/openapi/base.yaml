@@ -14,6 +14,7 @@ tags:
 - name: System
 - name: Identity
 - name: Sites
+- name: Buildings
 - name: Assets
 - name: Bindings
 - name: Ingestion
@@ -88,6 +89,100 @@ paths:
                       $ref: '#/components/schemas/Site'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /v1/buildings:
+    get:
+      tags:
+      - Buildings
+      operationId: listBuildings
+      description: List buildings visible in the requested site. Tenant and allowed site scope come from the verified access token.
+      parameters:
+      - $ref: '#/components/parameters/SiteIdQuery'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+      responses:
+        '200':
+          description: Buildings in display order, then code order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildingPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Buildings
+      operationId: createBuilding
+      description: Create a building in an allowed site. Tenant comes only from the verified access token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBuildingRequest'
+      responses:
+        '201':
+          description: Building created.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Building'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/buildings/{buildingId}:
+    parameters:
+    - $ref: '#/components/parameters/BuildingId'
+    patch:
+      tags:
+      - Buildings
+      operationId: updateBuilding
+      description: Update or disable a building. site_id binds capability scope to the target building.
+      parameters:
+      - $ref: '#/components/parameters/SiteIdQuery'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/UpdateBuildingRequest'
+      responses:
+        '200':
+          description: Building updated and row_version incremented.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Building'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
   /v1/assets:
     get:
       tags:
@@ -736,6 +831,13 @@ components:
       schema:
         type: string
         format: uuid
+    BuildingId:
+      name: buildingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     BindingId:
       name: bindingId
       in: path
@@ -955,6 +1057,96 @@ components:
           type: string
         status:
           type: string
+    Building:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - site_id
+      - code
+      - name
+      - display_order
+      - status
+      - row_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        site_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        display_order:
+          type: integer
+          minimum: -32768
+          maximum: 32767
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+        row_version:
+          type: integer
+          minimum: 1
+    BuildingPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Building'
+    CreateBuildingRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - site_id
+      - code
+      - name
+      - display_order
+      properties:
+        site_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        display_order:
+          type: integer
+          minimum: -32768
+          maximum: 32767
+    UpdateBuildingRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        display_order:
+          type: integer
+          minimum: -32768
+          maximum: 32767
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
     Asset:
       type: object
       required:

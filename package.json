@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "智慧定位平台 monorepo（PLATFORM-T01 骨架，尚無業務功能）",
+  "description": "智慧定位平台 monorepo（模組化後端、契約、定位、安全與管理功能持續施工中）",
   "scripts": {
     "bootstrap": "pnpm install && node scripts/check-toolchain.mjs",
     "toolchain:check": "node scripts/check-toolchain.mjs",
@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node scripts/run-tests.mjs",
     "test:contract": "node tests/contract/run.mjs",
+    "test:fast-factory": "node scripts/verify-fast-factory.mjs",
+    "test:fast-factory:db": "node scripts/verify-fast-factory.mjs --with-db",
+    "resource:scaffold": "python scripts/scaffold-resource.py",
     "test:e2e": "node scripts/require-dependency.mjs e2e",
     "app:android": "node scripts/require-dependency.mjs android",
     "db:migrate": "node scripts/require-dependency.mjs database",

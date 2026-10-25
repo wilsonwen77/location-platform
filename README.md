@@ -3,17 +3,28 @@
 由我方總控、各客戶可用自己的帳號獨立營運，也能選配白牌 App 或獨立部署的智慧定位平台。
 產品以 Web 平台 ＋ React Native App 為主。
 
-## 現在的狀態：只完成 PLATFORM-T01 地基
+## 現在的狀態：後端施工版，尚非正式產品
 
-這個 repo 目前**只有骨架，沒有任何業務功能**。
+這個 repo 已不再只是空殼，已有可執行、可測試的後端模組，但尚未完成正式產品。
 
-- 已完成：Git repo（無 remote）、模組化資料夾骨架、工具版本鎖定與漂移檢查、根命令入口、
-  可建置的空 shell、allow／deny／dependency／mutation 測試、任務證據。
-- 尚未完成：登入／RLS、資料庫 schema、定位、SOS、安全事件、3D、建模、ERP／HIS、醫療與長照。
+- 已完成並接線：登入驗證、ActiveContext、租戶與站點 RLS、契約產生、站點／資產／綁定／觀測／定位等施工切片。
+- 高速模組工廠已接線：JSON 規格可產生 domain、application、repository、SQL、route、契約與測試骨架。
+- 大樓後端已完成：查詢、新增、修改、停用、角色 capability、站點隔離與 If-Match 版本保護。
+- Safety、清點交接與稽核等模組已有分階段成果；是否可交付須看各自 manifest，不可只看資料夾存在。
+- 尚未完成：完整角色管理後台、全部 Web／App 畫面、3D 現場、ERP／HIS 正式整合及完整硬體韌體。
 - 尚未完成：實體手機測試、真實硬體、正式主機、正式客戶資料、部署與上架。
 
-Phase 1、正式產品都**還沒完成**。後續任務卡 `PLATFORM-T02`～`PLATFORM-T17` 與
-`MODEL-T28`～`MODEL-T34` 由 Codex root controller 逐張下發。
+正式產品仍未完成；每項能力以對應 manifest、測試證據及 final gate 為準。
+
+## 高速模組工廠
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run test:fast-factory` | 一次驗證權限核心、產生器、大樓單元與契約，不啟動資料庫 |
+| `npm run test:fast-factory:db` | 在上述驗證後，再跑真 PostgreSQL＋HTTP 整合測試 |
+| `npm run resource:scaffold -- --spec resource-specs/buildings.json --out-dir <目錄>` | 從安全 JSON 規格產生完整 CRUD 模組骨架 |
+
+產生器輸出必須經人工／AI 審查與該資源的真資料庫測試後才能接入系統，不能因為是自動產生就直接視為完成。
 
 ## 目錄
 
@@ -37,7 +48,9 @@ qf/          intent / manifest / evidence / handoff
 | `pnpm lint` | 可跑 |
 | `pnpm typecheck` | 可跑 |
 | `pnpm test` | 可跑 |
-| `pnpm test:contract` | `BLOCKED_UPSTREAM-CONTRACT-001`（等 PLATFORM-T02） |
+| `pnpm test:contract` | 可跑；包含共用契約與 building 契約 |
+| `npm run test:fast-factory` | 可跑；快速驗證高速模組工廠與大樓後端 |
+| `npm run test:fast-factory:db` | 可跑；需要 Docker，會建立並清除隔離 PostgreSQL 測試容器 |
 | `pnpm test:e2e` | `BLOCKED_UPSTREAM-E2E-001`（等 PLATFORM-T16） |
 | `pnpm app:android` | `BLOCKED_DEPENDENCY-ANDROID-001`（缺 JDK／Android SDK） |
 | `pnpm db:migrate` | `BLOCKED_DEPENDENCY-POSTGRES-001`（缺 PostgreSQL） |

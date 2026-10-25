@@ -1,12 +1,12 @@
 {
   "schemaVersion": "location-contracts-provenance.v1",
-  "taskId": "PLATFORM-T02-CONTRACTS-20261012",
+  "taskId": "PLATFORM-FAST-FACTORY-BUILDINGS-CRUD-20261025",
   "generatorVersion": "0.1.0",
   "sources": [
     {
       "id": "base-openapi",
       "path": "execution-spec/03_openapi.yaml",
-      "sha256": "2ffbd1038a5f26281d0d0af3cef97007108b88f5fd88d42e0c7d247f7c1bec0e",
+      "sha256": "26b340f2c77f37a8db8b438349439c6945803da0e37410ab6bee092063c44b48",
       "role": "Authoritative base HTTP contract; injected into packages/contracts/openapi/base.yaml."
     },
     {

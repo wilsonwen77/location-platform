@@ -1,0 +1,20 @@
+{
+  "module": "buildings",
+  "entity": "Building",
+  "table": "buildings",
+  "scope_field": "site_id",
+  "code_field": "code",
+  "capabilities": {
+    "read": "facilities.building.read",
+    "manage": "facilities.building.manage"
+  },
+  "fields": [
+    {"name": "id", "type": "uuid", "create": false, "mutable": false},
+    {"name": "site_id", "type": "uuid", "create": true, "mutable": false},
+    {"name": "code", "type": "string", "create": true, "mutable": false, "min_length": 1, "max_length": 32},
+    {"name": "name", "type": "string", "create": true, "mutable": true, "min_length": 1, "max_length": 80},
+    {"name": "display_order", "type": "integer", "create": true, "mutable": true, "minimum": -32768, "maximum": 32767},
+    {"name": "status", "type": "string", "create": false, "mutable": true, "enum": ["active", "inactive"]},
+    {"name": "row_version", "type": "integer", "create": false, "mutable": false}
+  ]
+}

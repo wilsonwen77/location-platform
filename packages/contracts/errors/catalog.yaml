@@ -190,3 +190,13 @@ codes:
     critical: false
     client_action: 改用不同 asset_code
     description: 資產代碼於站點內重複。
+  PERMISSION_DENIED:
+    http_status: 403
+    critical: false
+    client_action: 由管理員授予所需功能權限，或改用有權限的帳號
+    description: 已登入，但角色沒有執行此功能的 capability。
+  BUILDING_CODE_CONFLICT:
+    http_status: 409
+    critical: false
+    client_action: 在同一站點改用不同的大樓代碼
+    description: 大樓代碼於同一站點內重複。

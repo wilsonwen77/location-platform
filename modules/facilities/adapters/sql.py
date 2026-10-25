@@ -6,14 +6,27 @@ tenant 隔離交給 T03 FORCE RLS；site scope 以 0001 既有的 app.current_si
 """
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DataError, IntegrityError
 
-from ..domain import Site
+from ..domain import Building, BuildingCodeConflict, ScopeDenied, Site, ValidationError
 
 _SELECT_COLS = "id, code, name, site_type, timezone, status"
+_BUILDING_COLS = "id, site_id, code, name, display_order, status, row_version"
+
+
+def _building(row) -> Building:
+    return Building(
+        id=str(row[0]), site_id=str(row[1]), code=row[2], name=row[3],
+        display_order=row[4], status=row[5], row_version=row[6],
+    )
+
+
+def _sqlstate(exc: IntegrityError) -> Optional[str]:
+    return getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
 
 
 class SqlSiteRepository:
@@ -35,3 +48,76 @@ class SqlSiteRepository:
             Site(id=str(r[0]), code=r[1], name=r[2], site_type=r[3], timezone=r[4], status=r[5])
             for r in rows
         ]
+
+
+class SqlBuildingRepository:
+    def __init__(self, conn: Connection) -> None:
+        self._conn = conn
+
+    def site_in_scope(self, site_id: str) -> bool:
+        # sites 自身也受 FORCE RLS 保護；因此跨租戶 UUID 不會被當成可見站點。
+        return bool(self._conn.execute(
+            text(
+                "SELECT EXISTS(SELECT 1 FROM sites WHERE id = CAST(:site_id AS uuid) "
+                "AND (app.current_site_ids() IS NULL OR id = ANY(app.current_site_ids())))"
+            ),
+            {"site_id": site_id},
+        ).scalar())
+
+    def list_buildings(self, site_id: str, status: Optional[str]) -> List[Building]:
+        sql = "SELECT " + _BUILDING_COLS + " FROM buildings WHERE site_id = CAST(:site_id AS uuid)"
+        params = {"site_id": site_id}
+        if status is not None:
+            sql += " AND status = :status"
+            params["status"] = status
+        sql += " ORDER BY display_order, code"
+        rows = self._conn.execute(text(sql), params).fetchall()
+        return [_building(row) for row in rows]
+
+    def create_building(self, values: Dict[str, Any]) -> Building:
+        try:
+            row = self._conn.execute(text(
+                "INSERT INTO buildings "
+                "(installation_id, tenant_id, site_id, code, name, display_order) "
+                "VALUES (app.current_installation(), app.current_tenant(), "
+                "CAST(:site_id AS uuid), :code, :name, :display_order) "
+                "RETURNING " + _BUILDING_COLS
+            ), values).one()
+        except IntegrityError as exc:
+            if _sqlstate(exc) == "23505":
+                raise BuildingCodeConflict() from exc
+            if _sqlstate(exc) == "23503":
+                raise ScopeDenied() from exc
+            raise
+        except DataError as exc:
+            raise ValidationError("資料庫拒絕欄位格式") from exc
+        return _building(row)
+
+    def update_building(self, building_id: str, site_id: str, expected_version: int,
+                        changes: Dict[str, Any]) -> Tuple[str, Optional[Building]]:
+        setters = {
+            "name": "name = :name",
+            "display_order": "display_order = :display_order",
+            "status": "status = :status",
+        }
+        set_sql = ", ".join(setters[name] for name in changes)
+        params = dict(changes, building_id=building_id, site_id=site_id,
+                      expected_version=expected_version)
+        try:
+            row = self._conn.execute(text(
+                "UPDATE buildings SET " + set_sql +
+                ", row_version = row_version + 1, updated_at = now() "
+                "WHERE id = CAST(:building_id AS uuid) "
+                "AND site_id = CAST(:site_id AS uuid) "
+                "AND row_version = :expected_version RETURNING " + _BUILDING_COLS
+            ), params).fetchone()
+        except DataError as exc:
+            raise ValidationError("資料庫拒絕欄位格式") from exc
+        if row is not None:
+            return "updated", _building(row)
+        exists = self._conn.execute(text(
+            "SELECT EXISTS(SELECT 1 FROM buildings "
+            "WHERE id = CAST(:building_id AS uuid) "
+            "AND site_id = CAST(:site_id AS uuid))"
+        ), {"building_id": building_id, "site_id": site_id}).scalar()
+        return ("version_conflict", None) if exists else ("not_found", None)

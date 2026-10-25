@@ -67,6 +67,33 @@ export interface Base_Site {
   status: string;
 }
 
+export interface Base_Building {
+  id: string;
+  site_id: string;
+  code: string;
+  name: string;
+  display_order: number;
+  status: "active" | "inactive";
+  row_version: number;
+}
+
+export interface Base_BuildingPage {
+  items: Array<Base_Building>;
+}
+
+export interface Base_CreateBuildingRequest {
+  site_id: string;
+  code: string;
+  name: string;
+  display_order: number;
+}
+
+export interface Base_UpdateBuildingRequest {
+  name?: string;
+  display_order?: number;
+  status?: "active" | "inactive";
+}
+
 export interface Base_Asset {
   id: string;
   site_id: string;
