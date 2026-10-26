@@ -1,1 +1,165 @@
-"""safety 應用層用例。本輪為空 shell；跨模組只能經此層或 outbox event。"""
+"""safety 應用層用例（PLATFORM-T09B slice 2/3）。
+
+對外三用例（經 api-host routes_safety 掛載）：
+1. create_sos_event：收 CreateSosRequest → domain.build_event('sos',…, status=open, v1) → store.insert_open_event
+   → 回 SosServerReceipt（server_receipt_id 記憶體生成、human_acknowledged 恆 false）。
+   **只建立一筆 open 事件**；絕不觸發對外發送（sos_transmissions）、升級通知（safety_escalation_steps）或任何狀態轉移（紅線，另卡）。
+2. list_safety_events：列出當前情境（RLS）內事件。
+3. get_safety_event：單一事件詳情。
+
+授權與承重：tenant/site 隔離＝0005 FORCE RLS（真機 adapter 在已注入情境連線執行）。本層不接受、不讀取任何租戶識別；一切經情境與 RLS。
+event_id＝client_event_id（§9.3 穩定事件 ID 由觸發端給；domain 確定性），dedupe_key 亦用 client_event_id。
+SOS 冪等（blueprint/08 SAFE-SOS-001/002）：同 client_event_id＋**同** payload_hash 重送→回原 server receipt（冪等重放、非 409、DB 不新增列）；
+同 client_event_id＋**異** payload_hash→409 SOS_IDEMPOTENCY_CONFLICT。payload_hash/server_receipt_id 存 evidence_summary 以供比對。
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from . import api
+from .domain import ValidationError, build_event, is_uuid
+from .ports import SafetyEventStore
+
+# SOS 由觸發端直接送、無 rule profile 評估：給確定性常數規則版本（schema varchar(32)）。
+SOS_RULE_VERSION = "sos-manual-v1"
+_HASH64 = "^[a-f0-9]{64}$"
+
+
+@dataclass(frozen=True)
+class SosServerReceipt:
+    sos_event_id: str
+    server_receipt_id: str
+    server_received_at: str
+    aggregate_version: int
+    human_acknowledged: bool = False
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "sos_event_id": self.sos_event_id,
+            "server_receipt_id": self.server_receipt_id,
+            "server_received_at": self.server_received_at,
+            "human_acknowledged": self.human_acknowledged,
+            "aggregate_version": self.aggregate_version,
+        }
+
+
+def _validate_payload_hash(value: Any) -> None:
+    import re
+    # fullmatch（非 match）：match+$ 會放行「64 hex＋尾換行」/65 字元（Codex R4 Minor#1）；fullmatch 嚴格全等。
+    if not isinstance(value, str) or re.fullmatch("[a-f0-9]{64}", value) is None:
+        raise ValidationError("payload_hash 須為 64 位小寫 hex")
+
+
+def create_sos_event(store: SafetyEventStore, body: Dict[str, Any]) -> SosServerReceipt:
+    """建立一筆 open SOS 事件。非法輸入→ValidationError（400）；device/asset 不在 site 情境→SiteScopeDenied（403，
+    application 邊界不變量、內部直呼亦擋）；SAFE-SOS 冪等（同 hash 重放回原 receipt／異 hash 409）。
+    只 INSERT 一列、不觸發任何對外/升級/轉移。"""
+    if not isinstance(body, dict):
+        raise ValidationError("request body 必須是物件")
+    allowed = {"client_event_id", "device_id", "asset_id", "trigger_source",
+               "triggered_at", "position_snapshot", "payload_hash", "simulated"}
+    extra = set(body.keys()) - allowed
+    if extra:
+        raise ValidationError("不允許的欄位: %s" % ",".join(sorted(extra)))
+    client_event_id = body.get("client_event_id")
+    device_id = body.get("device_id")
+    trigger_source = body.get("trigger_source")
+    triggered_at = body.get("triggered_at")
+    payload_hash = body.get("payload_hash")
+    asset_id = body.get("asset_id")
+    simulated = body.get("simulated", False)
+    if not is_uuid(client_event_id):
+        raise ValidationError("client_event_id 必填且須為 UUID")
+    if not isinstance(simulated, bool):
+        raise ValidationError("simulated 必須是 boolean")
+    _validate_payload_hash(payload_hash)
+    # position_snapshot：契約為 object|null；非法型別→400（Codex R3 Minor：不得驗型後靜默吞）。本 slice 不落庫快照內容。
+    position_snapshot = body.get("position_snapshot")
+    if position_snapshot is not None and not isinstance(position_snapshot, dict):
+        raise ValidationError("position_snapshot 必須是物件或 null")
+    # domain 驗 device_id/asset_id/trigger_source(API 值)/triggered_at（uuid/列舉/時間→400）；auto_fall→auto_rule；
+    # event_id=dedupe_key=client_event_id（確定性）。SOS 無證據覆蓋要求。
+    event = build_event(
+        "sos", trigger_source, device_id, dedupe_key=client_event_id,
+        detected_at=triggered_at, rule_version=SOS_RULE_VERSION,
+        event_id=client_event_id, asset_id=asset_id,
+    )
+    # device/asset site-scope 不變量（Codex R3 asset／R4 device）：下沉至 application 邊界、route 不再單獨把關；
+    # 內部直呼亦擋跨站 device/asset（RLS 只隔租戶）。build_event 已驗 uuid（400）；此處純 scope（403）。
+    if not store.device_in_scope(event.device_id):
+        raise api.SiteScopeDenied("device 不在當前情境")
+    if event.asset_id is not None and not store.asset_in_scope(event.asset_id):
+        raise api.SiteScopeDenied("asset 不在當前 site 情境")
+    # evidence_summary 保存 simulated＋payload_hash＋server_receipt_id（0005 無專欄；供冪等比對與詳情可辨）。
+    server_receipt_id = str(uuid.uuid4())
+    esum = {"simulated": bool(simulated), "payload_hash": payload_hash, "server_receipt_id": server_receipt_id}
+    # SAFE-SOS 冪等（blueprint/08 SAFE-SOS-001/002）：先查同 (sos, client_event_id) 未結事件。
+    #   同 payload_hash→回原 receipt（冪等重放，非 409）；不同 payload_hash→409 SOS_IDEMPOTENCY_CONFLICT。
+    existing = store.find_open_by_dedupe("sos", client_event_id)
+    if existing is not None:
+        return _replay_or_conflict(existing, payload_hash)
+    try:
+        persisted = store.insert_open_event(event, evidence_summary=esum)
+    except api.DuplicateOpenEvent:
+        # 競態：find 與 insert 之間有並發建立→以同交易內 savepoint 回滾後重查比對（冪等/衝突）。
+        existing = store.find_open_by_dedupe("sos", client_event_id)
+        if existing is None:
+            raise
+        return _replay_or_conflict(existing, payload_hash)
+    return SosServerReceipt(
+        sos_event_id=event.id, server_receipt_id=server_receipt_id,
+        server_received_at=persisted.get("server_received_at") or datetime.now(timezone.utc).isoformat(),
+        aggregate_version=int(persisted.get("aggregate_version", 1)),
+    )
+
+
+def _replay_or_conflict(existing: Dict[str, Any], payload_hash: str) -> SosServerReceipt:
+    """SAFE-SOS-001：同 payload_hash→回原 server receipt（冪等重放）；SAFE-SOS-002：不同→409。"""
+    es = existing.get("evidence_summary") or {}
+    if es.get("payload_hash") == payload_hash:
+        stored_receipt_id = es.get("server_receipt_id")
+        # fail-closed（Codex R4 Minor#3）：缺存 server_receipt_id＝無法保證同一張 receipt，不得隨機生（否則每次重放回不同值）。
+        # 現況本切片建立必寫 server_receipt_id；缺值＝legacy/異常資料→以衝突回報，不偽造冪等保證。
+        if not is_uuid(stored_receipt_id):
+            raise api.DuplicateOpenEvent(
+                "既有未結事件缺 server_receipt_id、無法確保冪等重放一致（fail-closed）→ 視為衝突")
+        return SosServerReceipt(
+            sos_event_id=existing["id"],
+            server_receipt_id=stored_receipt_id,
+            server_received_at=existing["server_received_at"],
+            aggregate_version=int(existing.get("aggregate_version", 1)),
+        )
+    raise api.DuplicateOpenEvent("同 client_event_id 不同 payload_hash（SAFE-SOS-002）→ 衝突")
+
+
+def list_safety_events(store: SafetyEventStore, *, site_id: Optional[str] = None,
+                       event_type: Optional[str] = None, status: Optional[str] = None,
+                       cursor: Optional[str] = None) -> Dict[str, Any]:
+    """列出當前情境事件（RLS＋site-scope）。回 {items, next_cursor}。
+
+    event_type/status 以契約列舉驗證（非法→400、不靜默回 200）；cursor keyset 分頁，每頁 api.PAGE_SIZE 筆；
+    尚有下一頁時回 next_cursor（base64url 編 (server_received_at,id)），否則 None。
+    """
+    if site_id is not None and not is_uuid(site_id):
+        raise ValidationError("site_id 須為 UUID")
+    etype = api.validate_event_type(event_type)
+    st = api.validate_status(status)
+    cur = api.decode_cursor(cursor)
+    page = api.PAGE_SIZE
+    rows = store.list_events(site_id=site_id, event_type=etype, status=st, cursor=cur, page_size=page)
+    next_cursor = None
+    if len(rows) > page:
+        rows = rows[:page]
+        last = rows[-1]
+        next_cursor = api.encode_cursor(last["server_received_at"], last["id"])
+    return {"items": rows, "next_cursor": next_cursor}
+
+
+def get_safety_event(store: SafetyEventStore, event_id: str) -> Optional[Dict[str, Any]]:
+    """單一事件詳情（RLS）；不存在/不在情境→None（route 回 404）。"""
+    if not is_uuid(event_id):
+        raise ValidationError("eventId 須為 UUID")
+    return store.get_event(event_id)

@@ -1,0 +1,188 @@
+"""安全事件的 SQLAlchemy 真機 adapter（PLATFORM-T09B slice 2/3）。實作 safety ports：
+device/site 情境判定＋建立一筆 open 安全事件（INSERT safety_events）＋列出/詳情查詢。
+
+在「已由 apps/api-host/db.request_context 注入情境（SET LOCAL ROLE app_api + app.*）」的連線上執行。
+承重鐵則（對齊 0005 schema、承接 T09B slice 1 已承重之不變量）：
+- installation_id/tenant_id 一律取 app.current_installation()/app.current_tenant()，不取 body。
+- 只 INSERT safety_events 一列（status 由 domain 恆為 open、aggregate_version=1）；
+  **不寫 sos_transmissions / safety_escalation_steps，不做任何狀態轉移**（紅線，另卡）。
+- DB 完整性錯誤轉領域例外：23505（open-dedupe）→DuplicateOpenEvent（由 application 依 SAFE-SOS-001/002 判冪等重放或 409）；
+  23503/23514/23502→ValidationError（→400）；42501（RLS/無情境）→ValidationError（route 已先以 device_in_scope 擋 403）。
+"""
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional, Tuple
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
+
+from ..api import ContextScopeDenied, DuplicateOpenEvent
+from ..domain import SafetyEvent, ValidationError, is_uuid
+
+# 事件之 device 須在當前 site 情境內（RLS 只隔離 tenant；site scope 另以 app.current_site_ids() 限制，
+# 否則同租戶跨 site 可互讀——Codex 模組複審 Major#1）。current_site_ids() 為 NULL＝全租戶 site 皆在情境。
+_SITE_SCOPE_SQL = ("device_id IN (SELECT id FROM devices WHERE "
+                   "app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))")
+
+_VIEW_COLS = ("id, event_type, trigger_source, severity, status, first_detected_at, "
+              "server_received_at, aggregate_version, engineering_score, acknowledged_at, evidence_summary")
+
+
+def _pgcode(exc: Exception) -> str:
+    orig = getattr(exc, "orig", None)
+    return getattr(orig, "pgcode", "") or ""
+
+
+def _iso(v: Any) -> Optional[str]:
+    return v.isoformat() if v is not None and hasattr(v, "isoformat") else v
+
+
+def _row_to_event(r) -> Dict[str, Any]:
+    return {
+        "id": str(r[0]), "event_type": r[1], "trigger_source": r[2], "severity": r[3], "status": r[4],
+        "first_detected_at": _iso(r[5]), "server_received_at": _iso(r[6]),
+        "aggregate_version": int(r[7]),
+        "engineering_score": (float(r[8]) if r[8] is not None else None),
+        "acknowledged_at": _iso(r[9]),
+        "evidence_summary": (r[10] if r[10] is not None else {}),
+    }
+
+
+class SqlSafetyStore:
+    def __init__(self, conn: Connection) -> None:
+        self._conn = conn
+
+    def device_in_scope(self, device_id: str) -> bool:
+        if not is_uuid(device_id):
+            return False
+        row = self._conn.execute(
+            text("SELECT 1 FROM devices WHERE id = CAST(:d AS uuid) "
+                 "AND (app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))"),
+            {"d": device_id},
+        ).first()
+        return row is not None
+
+    def site_in_scope(self, site_id: str) -> bool:
+        if not is_uuid(site_id):
+            return False
+        row = self._conn.execute(
+            text("SELECT 1 FROM sites WHERE id = CAST(:s AS uuid) "
+                 "AND (app.current_site_ids() IS NULL OR id = ANY(app.current_site_ids()))"),
+            {"s": site_id},
+        ).first()
+        return row is not None
+
+    def asset_in_scope(self, asset_id: str) -> bool:
+        """asset 之 site 是否在當前 site 情境內（Codex R2 Major#1：建立事件時 asset 須與 device 同受 site-scope，
+        否則同租戶跨 site 資產可被關聯）。current_site_ids() 為 NULL＝全租戶 site 皆在情境。"""
+        if not is_uuid(asset_id):
+            return False
+        row = self._conn.execute(
+            text("SELECT 1 FROM assets WHERE id = CAST(:a AS uuid) "
+                 "AND (app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))"),
+            {"a": asset_id},
+        ).first()
+        return row is not None
+
+    def insert_open_event(self, event: SafetyEvent, *, evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """INSERT 一筆 open 事件；租戶欄取 app.current_*()（不採信 body）。回落地列（含 server_received_at）。
+
+        evidence_summary（jsonb）承載本 slice 的 simulated 旗標等（Codex R2 Minor：simulated 不得驗型後靜默丟棄；
+        0005 safety_events 無 simulated 欄，故落入既有 evidence_summary jsonb 以保留並於詳情可辨）。
+        """
+        params: Dict[str, Any] = {
+            "id": event.id, "device": event.device_id, "asset": event.asset_id,
+            "etype": event.event_type, "trig": event.trigger_source, "sev": event.severity,
+            "status": event.status, "dk": event.dedupe_key,
+            "fda": event.first_detected_at, "lda": event.last_detected_at,
+            "rv": event.rule_version, "escore": event.engineering_score,
+            "agg": event.aggregate_version,
+            "esum": json.dumps(evidence_summary or {}, ensure_ascii=False),
+        }
+        row = None
+        try:
+            # savepoint：23505（open-dedupe）等約束違反只回滾本 INSERT，不中止外層請求交易，
+            # 使上層得以在同交易內 find_open_by_dedupe 做 SAFE-SOS-001/002 冪等比對（否則交易中止→500）。
+            with self._conn.begin_nested():
+                row = self._conn.execute(
+                    text(
+                        "INSERT INTO safety_events "
+                        "(id, installation_id, tenant_id, device_id, asset_id, event_type, trigger_source, "
+                        " severity, status, dedupe_key, first_detected_at, last_detected_at, rule_version, "
+                        " engineering_score, aggregate_version, evidence_summary) "
+                        "VALUES (CAST(:id AS uuid), app.current_installation(), app.current_tenant(), "
+                        " CAST(:device AS uuid), CAST(:asset AS uuid), :etype, :trig, :sev, :status, :dk, "
+                        " CAST(:fda AS timestamptz), CAST(:lda AS timestamptz), :rv, :escore, :agg, CAST(:esum AS jsonb)) "
+                        "RETURNING " + _VIEW_COLS
+                    ),
+                    params,
+                ).first()
+        except IntegrityError as exc:
+            code = _pgcode(exc)
+            if code == "23505":
+                raise DuplicateOpenEvent(
+                    "同 (tenant,event_type,dedupe_key) 已有未結事件（open-dedupe）") from exc
+            if code in ("23503", "23514", "23502"):
+                raise ValidationError("資料違反資料庫約束 (%s)" % code) from exc
+            raise
+        except ProgrammingError as exc:
+            # 42501 insufficient_privilege（RLS WITH CHECK 拒／無情境）＝psycopg2 ProgrammingError，
+            # 非 IntegrityError（Codex 模組複審 Major#2：原僅捕 IntegrityError→漏接→500）。映射 403。
+            if _pgcode(exc) == "42501":
+                raise ContextScopeDenied("情境/權限不足，無法落庫 (42501)") from exc
+            raise
+        except DataError as exc:
+            raise ValidationError("資料格式不符 (%s)" % _pgcode(exc)) from exc
+        return _row_to_event(row)
+
+    def list_events(self, *, site_id: Optional[str], event_type: Optional[str],
+                    status: Optional[str], cursor: Optional[Tuple[str, str]],
+                    page_size: int) -> List[Dict[str, Any]]:
+        """回最多 page_size+1 列（多出的一列供上層判定『還有下一頁』並組游標）。
+
+        site-scope 一律套用（Major#1）；keyset 游標以 (server_received_at, id) 嚴格遞減分頁（穩定、無 OFFSET 漂移）。
+        """
+        clauses: List[str] = [_SITE_SCOPE_SQL]
+        params: Dict[str, Any] = {"lim": max(1, int(page_size)) + 1}
+        if event_type is not None:
+            clauses.append("event_type = :etype")
+            params["etype"] = event_type
+        if status is not None:
+            clauses.append("status = :status")
+            params["status"] = status
+        if site_id is not None:
+            clauses.append("device_id IN (SELECT id FROM devices WHERE site_id = CAST(:site AS uuid))")
+            params["site"] = site_id
+        if cursor is not None:
+            cts, cid = cursor
+            clauses.append("(server_received_at < CAST(:cts AS timestamptz) "
+                           "OR (server_received_at = CAST(:cts AS timestamptz) AND id < CAST(:cid AS uuid)))")
+            params["cts"] = cts
+            params["cid"] = cid
+        rows = self._conn.execute(
+            text("SELECT " + _VIEW_COLS + " FROM safety_events WHERE " + " AND ".join(clauses) +
+                 " ORDER BY server_received_at DESC, id DESC LIMIT :lim"),
+            params,
+        ).fetchall()
+        return [_row_to_event(r) for r in rows]
+
+    def get_event(self, event_id: str) -> Optional[Dict[str, Any]]:
+        # site-scope 一律套用（Major#1）：事件之 device 須在當前 site 情境內，否則視為不存在（404、不洩漏）。
+        row = self._conn.execute(
+            text("SELECT " + _VIEW_COLS + " FROM safety_events WHERE id = CAST(:id AS uuid) AND " + _SITE_SCOPE_SQL),
+            {"id": event_id},
+        ).first()
+        return _row_to_event(row) if row is not None else None
+
+    def find_open_by_dedupe(self, event_type: str, dedupe_key: str) -> Optional[Dict[str, Any]]:
+        # 同 (event_type, dedupe_key) 之未結事件（open-dedupe 唯一範圍）；供 SOS 冪等比對。RLS＋site-scope 內。
+        row = self._conn.execute(
+            text("SELECT " + _VIEW_COLS + " FROM safety_events "
+                 "WHERE event_type = :et AND dedupe_key = :dk "
+                 "AND status IN ('open','acknowledged','in_progress') AND " + _SITE_SCOPE_SQL +
+                 " ORDER BY server_received_at DESC LIMIT 1"),
+            {"et": event_type, "dk": dedupe_key},
+        ).first()
+        return _row_to_event(row) if row is not None else None

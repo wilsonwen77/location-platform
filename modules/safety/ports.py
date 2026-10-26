@@ -1,1 +1,55 @@
-"""safety 對外 port 介面。本輪為空 shell；禁止跨模組直接改別人的表。"""
+"""safety 對外 port 介面（PLATFORM-T09B slice 2/3）。
+
+跨模組一律經此 port；不直接讀別模組的表。tenant/site 由情境＋RLS 決定（真機於 adapters/sql）。
+本 slice 只含「建立一筆 open SOS 事件＋列出/詳情查詢＋情境範圍判定」；不含狀態轉移、對外發送、升級通知（紅線，另卡）。
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Protocol, Tuple
+
+from .domain import SafetyEvent
+
+
+class SafetyEventStore(Protocol):
+    def device_in_scope(self, device_id: str) -> bool:
+        """device 是否在當前 RLS 情境（租戶＋site scope）內；否→route 回 403（契約 Forbidden）。"""
+        ...
+
+    def site_in_scope(self, site_id: str) -> bool:
+        """site 是否在當前 RLS 情境內；列表以 site_id 過濾時用；否→403。"""
+        ...
+
+    def asset_in_scope(self, asset_id: str) -> bool:
+        """asset 之 site 是否在當前 site 情境內；建立事件時與 device 同受 site-scope；否→403。"""
+        ...
+
+    def insert_open_event(self, event: SafetyEvent, *,
+                          evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """落庫一筆 open 安全事件（INSERT safety_events；status 由 schema 預設 open）。
+
+        installation_id/tenant_id 一律取 app.current_installation()/current_tenant()，不採信 body。
+        evidence_summary（jsonb）承載 simulated 等旗標（0005 無 simulated 欄）。
+        回落地後的列（含 server_received_at、aggregate_version）。open-dedupe（23505）命中→領域衝突例外，
+        由 application 依 SAFE-SOS-001/002 決定冪等重放（同 payload_hash 回原 receipt）或 409（異 payload_hash）。
+        """
+        ...
+
+    def list_events(self, *, site_id: Optional[str], event_type: Optional[str],
+                    status: Optional[str], cursor: Optional[Tuple[str, str]],
+                    page_size: int) -> List[Dict[str, Any]]:
+        """列出當前情境（RLS＋site-scope）內的安全事件，新到舊；可選 site_id/event_type/status 過濾、keyset 游標。
+
+        回最多 page_size+1 列（多出一列供上層判定是否還有下一頁）。cursor＝(server_received_at, id)。
+        """
+        ...
+
+    def get_event(self, event_id: str) -> Optional[Dict[str, Any]]:
+        """取單一事件詳情（RLS 內）；不存在或不在情境→None（route 回 404）。回含 evidence_summary 的 dict。"""
+        ...
+
+    def find_open_by_dedupe(self, event_type: str, dedupe_key: str) -> Optional[Dict[str, Any]]:
+        """找當前情境（RLS＋site-scope）內同 (event_type, dedupe_key) 之未結事件（open/ack/in_progress）。
+
+        供 SOS 冪等比對（SAFE-SOS-001/002）：回含 evidence_summary（存 payload_hash/server_receipt_id/simulated）的
+        dict，或 None。"""
+        ...

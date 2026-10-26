@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety Console (dev)</title>
+<style>
+  :root { --bg:#f6f7f9; --fg:#1b1f24; --muted:#6b7280; --line:#d9dee5; --accent:#b4231f; --ok:#167a3a; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171a; --fg:#e6e9ee; --muted:#9aa4b2; --line:#2a3038; --accent:#ff6b63; --ok:#4cc77e; --card:#1c2024; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 system-ui,"Segoe UI",sans-serif; background:var(--bg); color:var(--fg); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  label { display:block; font-weight:600; margin:8px 0 2px; }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); }
+  textarea { resize: vertical; min-height: 52px; }
+  button { cursor:pointer; padding:8px 14px; border:1px solid var(--line); border-radius:7px; background:var(--accent); color:#fff; font-weight:600; }
+  button.ghost { background:transparent; color:var(--fg); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > div { flex:1 1 180px; }
+  table { width:100%; border-collapse:collapse; margin-top:6px; }
+  th,td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); font-size:13px; }
+  tr.ev { cursor:pointer; }
+  tr.ev:hover { background:rgba(127,127,127,.08); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); }
+  .msg { margin-top:8px; font-size:13px; white-space:pre-wrap; }
+  .msg.ok { color:var(--ok); } .msg.err { color:var(--accent); }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:10px; overflow:auto; font-size:12px; }
+  .muted { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Safety Console <span class="muted" style="font-size:12px;">(dev-only)</span></h1>
+  <p class="sub">建立一筆 SOS 事件 → 列表看到 → 點進詳情。server receipt 不等於人工確認；此頁僅供本機/測試環境操作。</p>
+
+  <div class="card">
+    <label for="tok">Bearer Token（由 dev bootstrap 印出後貼入）</label>
+    <textarea id="tok" placeholder="eyJ..."></textarea>
+  </div>
+
+  <div class="card">
+    <strong>建立 SOS 事件</strong>
+    <div class="row">
+      <div>
+        <label for="dev">device_id (UUID)</label>
+        <input id="dev" placeholder="d9000000-0000-0000-0000-0000000000a1">
+      </div>
+      <div>
+        <label for="trig">trigger_source</label>
+        <select id="trig">
+          <option>app_button</option>
+          <option>hardware_button</option>
+          <option>auto_fall</option>
+          <option>caregiver</option>
+          <option>api_integration</option>
+          <option>simulator</option>
+        </select>
+      </div>
+      <div style="flex:0 0 auto;">
+        <label>&nbsp;</label>
+        <button id="btnCreate">建立 SOS</button>
+      </div>
+    </div>
+    <div id="createMsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <strong>安全事件列表</strong>
+      <button class="ghost" id="btnRefresh">重新整理</button>
+    </div>
+    <table>
+      <thead><tr><th>time</th><th>type</th><th>severity</th><th>status</th><th>trigger</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="muted">尚未載入</td></tr></tbody>
+    </table>
+    <div id="listMsg" class="msg"></div>
+  </div>
+
+  <div class="card" id="detailCard" style="display:none;">
+    <strong>事件詳情</strong>
+    <pre id="detail"></pre>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function token() { return ($("tok").value || "").trim(); }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = (Math.random() * 16) | 0, v = c === "x" ? r : (r & 0x3) | 0x8; return v.toString(16);
+    });
+  }
+  function hash64() { var s = ""; for (var i = 0; i < 64; i++) s += "0123456789abcdef"[(Math.random() * 16) | 0]; return s; }
+  function hdrs(extra) {
+    var h = { "Authorization": "Bearer " + token() };
+    if (extra) for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  function setMsg(el, text, ok) { el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+
+  async function createSos() {
+    var m = $("createMsg");
+    if (!token()) { setMsg(m, "請先貼入 Bearer Token", false); return; }
+    var body = {
+      client_event_id: uuid(), device_id: ($("dev").value || "").trim(),
+      trigger_source: $("trig").value, triggered_at: new Date().toISOString(), payload_hash: hash64()
+    };
+    try {
+      var r = await fetch("/v1/sos-events", {
+        method: "POST", headers: hdrs({ "Content-Type": "application/json", "Idempotency-Key": uuid() }),
+        body: JSON.stringify(body)
+      });
+      var j = await r.json().catch(function () { return {}; });
+      if (r.status === 201) { setMsg(m, "201 建立成功：sos_event_id=" + j.sos_event_id + " v" + j.aggregate_version, true); loadList(); }
+      else { setMsg(m, r.status + " " + (j.code || "") + " " + (j.detail || ""), false); }
+    } catch (e) { setMsg(m, "網路錯誤：" + e, false); }
+  }
+
+  async function loadList() {
+    var m = $("listMsg"), tb = $("rows");
+    if (!token()) { setMsg(m, "請先貼入 Bearer Token", false); return; }
+    try {
+      var r = await fetch("/v1/safety-events", { headers: hdrs() });
+      var j = await r.json().catch(function () { return {}; });
+      if (r.status !== 200) { setMsg(m, r.status + " " + (j.code || ""), false); return; }
+      var items = j.items || [];
+      if (!items.length) { tb.innerHTML = '<tr><td colspan="5" class="muted">（無事件）</td></tr>'; setMsg(m, "0 筆", true); return; }
+      tb.innerHTML = "";
+      items.forEach(function (it) {
+        var tr = document.createElement("tr");
+        tr.className = "ev";
+        tr.innerHTML = "<td>" + (it.server_received_at || "") + "</td><td>" + it.event_type +
+          "</td><td>" + it.severity + "</td><td><span class='pill'>" + it.status + "</span></td><td>" + it.trigger_source + "</td>";
+        tr.addEventListener("click", function () { loadDetail(it.id); });
+        tb.appendChild(tr);
+      });
+      setMsg(m, items.length + " 筆（點一列看詳情）", true);
+    } catch (e) { setMsg(m, "網路錯誤：" + e, false); }
+  }
+
+  async function loadDetail(id) {
+    try {
+      var r = await fetch("/v1/safety-events/" + encodeURIComponent(id), { headers: hdrs() });
+      var j = await r.json().catch(function () { return {}; });
+      $("detailCard").style.display = "block";
+      $("detail").textContent = JSON.stringify(j, null, 2);
+      $("detailCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (e) { $("detail").textContent = "網路錯誤：" + e; $("detailCard").style.display = "block"; }
+  }
+
+  $("btnCreate").addEventListener("click", createSos);
+  $("btnRefresh").addEventListener("click", loadList);
+})();
+</script>
+</body>
+</html>
