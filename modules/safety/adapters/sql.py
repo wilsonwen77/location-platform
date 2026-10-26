@@ -54,6 +54,52 @@ class SqlSafetyStore:
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
 
+    def sos_trigger_authorized(self, principal_id: str, device_id: str, trigger_source: str) -> bool:
+        """Fail-closed SOS 授權：RBAC＋用途限定的人裝 grant＋來源所需裝置能力。"""
+        if not is_uuid(principal_id) or not is_uuid(device_id):
+            return False
+        required_device_capability = {
+            "hardware_button": "input.sos_button",
+            "auto_fall": "motion.accelerometer",
+        }.get(trigger_source)
+        value = self._conn.execute(
+            text(
+                "SELECT EXISTS ("
+                " SELECT 1 FROM devices d"
+                " JOIN sos_principal_device_grants g"
+                "   ON g.tenant_id = d.tenant_id AND g.device_id = d.id"
+                " WHERE d.id = CAST(:device_id AS uuid)"
+                "   AND g.principal_id = CAST(:principal_id AS uuid)"
+                "   AND g.principal_id = app.current_user_id()"
+                "   AND g.status = 'active' AND g.valid_from <= CURRENT_TIMESTAMP"
+                "   AND (g.valid_until IS NULL OR g.valid_until > CURRENT_TIMESTAMP)"
+                "   AND (app.current_site_ids() IS NULL OR d.site_id = ANY(app.current_site_ids()))"
+                "   AND EXISTS ("
+                "     SELECT 1 FROM role_assignments ra"
+                "     JOIN tenant_roles tr ON tr.tenant_id = ra.tenant_id AND tr.id = ra.role_id"
+                "     JOIN role_capability_grants rcg ON rcg.tenant_id = tr.tenant_id AND rcg.role_id = tr.id"
+                "     JOIN permission_capabilities pc ON pc.code = rcg.capability_code"
+                "     WHERE ra.principal_id = g.principal_id"
+                "       AND rcg.capability_code = 'safety.sos.trigger_self'"
+                "       AND ra.status = 'active' AND tr.status = 'active' AND pc.status = 'active'"
+                "       AND ra.valid_from <= CURRENT_TIMESTAMP"
+                "       AND (ra.valid_until IS NULL OR ra.valid_until > CURRENT_TIMESTAMP)"
+                "       AND (ra.site_id IS NULL OR ra.site_id = d.site_id)"
+                "   )"
+                "   AND (CAST(:required_cap AS varchar) IS NULL OR EXISTS ("
+                "     SELECT 1 FROM device_capabilities dc"
+                "     WHERE dc.tenant_id = d.tenant_id AND dc.device_id = d.id"
+                "       AND dc.capability_code = CAST(:required_cap AS varchar)"
+                "       AND dc.status = 'verified' AND dc.valid_from <= CURRENT_TIMESTAMP"
+                "       AND (dc.valid_to IS NULL OR dc.valid_to > CURRENT_TIMESTAMP)"
+                "   ))"
+                ")"
+            ),
+            {"principal_id": principal_id, "device_id": device_id,
+             "required_cap": required_device_capability},
+        ).scalar()
+        return bool(value)
+
     def device_in_scope(self, device_id: str) -> bool:
         if not is_uuid(device_id):
             return False

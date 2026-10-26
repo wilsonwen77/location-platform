@@ -11,6 +11,10 @@ from .domain import SafetyEvent
 
 
 class SafetyEventStore(Protocol):
+    def sos_trigger_authorized(self, principal_id: str, device_id: str, trigger_source: str) -> bool:
+        """人員是否同時具有 SOS 能力、有效人裝授權與來源所需的 verified 裝置能力。"""
+        ...
+
     def device_in_scope(self, device_id: str) -> bool:
         """device 是否在當前 RLS 情境（租戶＋site scope）內；否→route 回 403（契約 Forbidden）。"""
         ...

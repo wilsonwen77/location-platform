@@ -120,6 +120,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SosServerReceipt'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -479,6 +481,7 @@ components:
   responses:
     Forbidden:
       x-error-codes:
+      - PERMISSION_DENIED
       - TENANT_SCOPE_DENIED
       - SITE_SCOPE_DENIED
       - DEVICE_NOT_PROVISIONED

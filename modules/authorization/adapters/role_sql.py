@@ -70,7 +70,10 @@ class SqlRoleRepository:
             "FILTER (WHERE c.capability_code IS NOT NULL), ARRAY[]::varchar[]) capabilities "
             "FROM role_template_versions t LEFT JOIN role_template_capabilities c "
             "ON c.template_code=t.code AND c.template_version=t.version "
-            "WHERE t.status='active' GROUP BY t.code,t.version,t.name,t.plain_description,t.limitations "
+            "WHERE t.status='active' AND NOT EXISTS ("
+            " SELECT 1 FROM role_template_versions newer"
+            " WHERE newer.code=t.code AND newer.status='active' AND newer.version>t.version) "
+            "GROUP BY t.code,t.version,t.name,t.plain_description,t.limitations "
             "ORDER BY t.code"
         )).all()
         return [{"code": r.code, "version": r.version, "name": r.name,

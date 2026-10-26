@@ -47,6 +47,7 @@ from api_host import db  # noqa: E402
 from api_host.main import create_app  # noqa: E402
 from api_host.security import AuthConfig, NoRevocation, SingleKeySecrets, StaticAuthz, SystemClock  # noqa: E402
 from modules.identity.issuer import IssuerConfig, LocalTestIssuer  # noqa: E402
+from modules.authorization.domain import PermissionDenied  # noqa: E402
 from modules.safety.adapters.sql import SqlSafetyStore  # noqa: E402
 from modules.safety.api import ContextScopeDenied, DuplicateOpenEvent, SiteScopeDenied  # noqa: E402
 from modules.safety.application import create_sos_event, _replay_or_conflict  # noqa: E402
@@ -79,6 +80,10 @@ CTX_B = "c0000000-0000-0000-0000-0000000b0001"
 # site-scoped 情境（principal A2，active_context 綁 SITE_A1）：只應看見 SITE_A1，看不到 SITE_A2（Major#1 負向）。
 PA2 = "a0000000-0000-0000-0000-0000000000a2"
 CTX_A2 = "c0000000-0000-0000-0000-0000000a0002"
+PA3 = "a0000000-0000-0000-0000-0000000000a3"  # 有人裝 grant、但無角色能力
+CTX_A3 = "c0000000-0000-0000-0000-0000000a0003"
+ROLE_A = "e1000000-0000-0000-0000-0000000000a1"
+ROLE_B = "e1000000-0000-0000-0000-0000000000b1"
 ASSET_A1 = "a7000000-0000-0000-0000-0000000000a1"  # 租戶 A、SITE_A1（在 A2 情境）
 ASSET_A2 = "a7000000-0000-0000-0000-0000000000a2"  # 租戶 A、SITE_A2（A2 情境外，跨 site asset 負向）
 
@@ -137,6 +142,9 @@ def sos_body(device_id, *, client_event_id=None, trigger="app_button"):
 
 
 def main():
+    mutation_authorize_all = "--mutation-authorize-all" in sys.argv
+    dependency_without_0018 = "--dependency-without-0018" in sys.argv
+    upgrade_bootstrap = "--upgrade-bootstrap" in sys.argv
     cn = "loc-t09b-http-%d" % int(time.time())
     rc, _, err = sh(["docker", "run", "-d", "--name", cn, "-p", "%d:5432" % HOST_PORT,
                      "-e", "POSTGRES_USER=%s" % PGUSER, "-e", "POSTGRES_PASSWORD=%s" % PGPW,
@@ -153,21 +161,69 @@ def main():
         record("digest 綁定", PINNED_DIGEST in rd, rd.strip()[:60])
 
         files = sorted(MIG_DIR.glob("0*.sql"))
+        if upgrade_bootstrap:
+            before_0018 = [f for f in files if f.name != "0018_safety_trigger_authorization.sql"]
+            for f in before_0018:
+                rc, _, e = psql_script(cn, f.read_text(encoding="utf-8"))
+                if rc != 0:
+                    print("INFRA-FAIL upgrade migration %s: %s" % (f.name, e[-200:]), file=sys.stderr)
+                    return 2
+            rc_seed, _, e_seed = psql_script(cn, f"""
+INSERT INTO installations (id, code, display_name) VALUES ('{INST}','upgrade-inst','Upgrade');
+INSERT INTO tenants (id, installation_id, code, display_name) VALUES ('{TA}','{INST}','upgrade-a','Upgrade A');
+INSERT INTO principals (id, installation_id, tenant_id, subject, display_name) VALUES ('{PA}','{INST}','{TA}','upgrade-admin','Upgrade Admin');
+INSERT INTO tenant_roles (id, installation_id, tenant_id, code, name) VALUES ('{ROLE_A}','{INST}','{TA}','tenant_admin','Existing Tenant Admin');
+""")
+            if rc_seed != 0:
+                print("INFRA-FAIL upgrade seed: %s" % e_seed[-200:], file=sys.stderr)
+                return 2
+            migration_0018 = next(f for f in files if f.name == "0018_safety_trigger_authorization.sql")
+            rc_up, _, e_up = psql_script(cn, migration_0018.read_text(encoding="utf-8"))
+            if rc_up != 0:
+                print("INFRA-FAIL 0018 upgrade: %s" % e_up[-300:], file=sys.stderr)
+                return 2
+            rc_q, out_q, e_q = psql_script(cn, f"""
+SELECT count(*) FROM role_capability_grants
+ WHERE tenant_id='{TA}' AND role_id='{ROLE_A}' AND capability_code='safety.sos.trigger_self';
+SELECT count(*) FROM role_template_versions WHERE version=2;
+""")
+            values = [x.strip() for x in out_q.splitlines() if x.strip().isdigit()]
+            ok_upgrade = rc_q == 0 and values[-2:] == ["1", "6"]
+            print("UPGRADE_BOOTSTRAP=%s grant=%s templates_v2=%s %s" %
+                  ("PASS" if ok_upgrade else "FAIL", values[-2] if len(values) >= 2 else "?",
+                   values[-1] if values else "?", e_q[-120:]), flush=True)
+            return 0 if ok_upgrade else 1
+        if dependency_without_0018:
+            files = [f for f in files if f.name != "0018_safety_trigger_authorization.sql"]
         for f in files:
             rc, _, e = psql_script(cn, f.read_text(encoding="utf-8"))
             if rc != 0:
                 print("INFRA-FAIL migration %s: %s" % (f.name, e[-200:]), file=sys.stderr)
                 return 2
         record("migration 全套乾淨套用", True, "%d 檔" % len(files))
+        if dependency_without_0018:
+            rc_dep, out_dep, _ = psql_script(cn, "SELECT to_regclass('public.sos_principal_device_grants');")
+            missing = rc_dep == 0 and "sos_principal_device_grants" not in out_dep
+            print("DEPENDENCY_FIXTURE=EXPECTED_FAIL missing_0018=%s" % missing, flush=True)
+            return 21 if missing else 1
 
         rc, _, e = psql_script(cn, f"""
 INSERT INTO installations (id, code, display_name) VALUES ('{INST}','inst1','I1');
 INSERT INTO tenants (id, installation_id, code, display_name) VALUES ('{TA}','{INST}','tA','A'),('{TB}','{INST}','tB','B');
-INSERT INTO principals (id, installation_id, tenant_id, subject, display_name) VALUES ('{PA}','{INST}','{TA}','sub-A','Alice'),('{PB}','{INST}','{TB}','sub-B','Bob'),('{PA2}','{INST}','{TA}','sub-A2','Alice2');
+INSERT INTO principals (id, installation_id, tenant_id, subject, display_name) VALUES ('{PA}','{INST}','{TA}','sub-A','Alice'),('{PB}','{INST}','{TB}','sub-B','Bob'),('{PA2}','{INST}','{TA}','sub-A2','Alice2'),('{PA3}','{INST}','{TA}','sub-A3','Alice3');
 INSERT INTO sites (id, installation_id, tenant_id, code, name) VALUES ('{SITE_A1}','{INST}','{TA}','sA1','SA1'),('{SITE_A2}','{INST}','{TA}','sA2','SA2'),('{SITE_B1}','{INST}','{TB}','sB1','SB1');
-INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_id) VALUES ('{CTX_A}','{INST}','{TA}','{PA}',NULL),('{CTX_B}','{INST}','{TB}','{PB}',NULL),('{CTX_A2}','{INST}','{TA}','{PA2}','{SITE_A1}');
+INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_id) VALUES ('{CTX_A}','{INST}','{TA}','{PA}',NULL),('{CTX_B}','{INST}','{TB}','{PB}',NULL),('{CTX_A2}','{INST}','{TA}','{PA2}','{SITE_A1}'),('{CTX_A3}','{INST}','{TA}','{PA3}','{SITE_A1}');
 INSERT INTO devices (id, installation_id, tenant_id, site_id, device_code) VALUES ('{DEV_A}','{INST}','{TA}','{SITE_A1}','SN-A'),('{DEV_A2}','{INST}','{TA}','{SITE_A2}','SN-A2'),('{DEV_B}','{INST}','{TB}','{SITE_B1}','SN-B');
 INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, asset_type) VALUES ('{ASSET_A1}','{INST}','{TA}','{SITE_A1}','AA1','AA1','equipment'),('{ASSET_A2}','{INST}','{TA}','{SITE_A2}','AA2','AA2','equipment');
+INSERT INTO tenant_roles (id, installation_id, tenant_id, code, name) VALUES ('{ROLE_A}','{INST}','{TA}','sos-self','SOS Self'),('{ROLE_B}','{INST}','{TB}','sos-self','SOS Self');
+INSERT INTO role_capability_grants (installation_id, tenant_id, role_id, capability_code) VALUES ('{INST}','{TA}','{ROLE_A}','safety.sos.trigger_self'),('{INST}','{TB}','{ROLE_B}','safety.sos.trigger_self');
+INSERT INTO role_assignments (installation_id, tenant_id, principal_id, role_id, site_id) VALUES
+  ('{INST}','{TA}','{PA}','{ROLE_A}',NULL),('{INST}','{TA}','{PA2}','{ROLE_A}','{SITE_A1}'),('{INST}','{TB}','{PB}','{ROLE_B}',NULL);
+INSERT INTO sos_principal_device_grants (installation_id, tenant_id, principal_id, device_id, created_by, reason) VALUES
+  ('{INST}','{TA}','{PA}','{DEV_A}','{PA}','本人使用'),('{INST}','{TA}','{PA}','{DEV_A2}','{PA}','本人使用'),
+  ('{INST}','{TB}','{PB}','{DEV_B}','{PB}','本人使用'),('{INST}','{TA}','{PA3}','{DEV_A}','{PA}','測試：有 grant 無角色');
+INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capability_code, status, source, verified_at, verified_by)
+  VALUES ('{INST}','{TA}','{DEV_A}','motion.accelerometer','verified','provisioning',now(),'{PA}');
 """)
         record("seed 兩租戶 sites/principals/active_contexts/devices", rc == 0, (e.strip().splitlines() or [""])[-1] if rc != 0 else "")
 
@@ -176,12 +232,16 @@ INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, a
                       secrets=SingleKeySecrets(SECRET, KID), revocation=NoRevocation(), authz=StaticAuthz(AUTHZ))
         # main.py 已於 create_app 內掛載 safety 路由（PLATFORM-T09B slice 2/3 正式接線）；此處走正式路徑、不自行重掛。
         app = create_app(dsn=dsn, **common)
+        if mutation_authorize_all:
+            # 故意拔掉核心守衛：本模式必須讓安全負向案例失敗，證明測試真的承重。
+            SqlSafetyStore.sos_trigger_authorized = lambda self, principal_id, device_id, trigger_source: True
         assert any(getattr(r, "path", "") == "/v1/sos-events" for r in app.routes), "safety 路由未由 main.py 掛載"
 
         issuer = LocalTestIssuer(IssuerConfig(iss=ISS, aud=AUD, secret=SECRET, kid=KID), now_epoch=SystemClock().now_epoch)
         client = TestClient(app, raise_server_exceptions=False)
         AH = {"Authorization": "Bearer " + tok(issuer, PA, CTX_A, TA)}
         BH = {"Authorization": "Bearer " + tok(issuer, PB, CTX_B, TB)}
+        A3H = {"Authorization": "Bearer " + tok(issuer, PA3, CTX_A3, TA)}
         IK = {"Idempotency-Key": "idem-" + uuid.uuid4().hex}
 
         def cnt(where, tenant=TA):
@@ -351,9 +411,9 @@ INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, a
         r = client.post("/v1/sos-events", headers={**A2H, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
                         json={**sos_body(DEV_A), "asset_id": ASSET_A2})
         record("Major#1：site-scoped 以跨站 asset(SITE_A2) 建事件 → 403（asset site-scope 承重）", r.status_code == 403, "status=%s" % r.status_code)
-        r = client.post("/v1/sos-events", headers={**A2H, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+        r = client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
                         json={**sos_body(DEV_A), "asset_id": ASSET_A1})
-        record("對照：同站 asset(SITE_A1) 建事件 → 201（正例）", r.status_code == 201, "status=%s" % r.status_code)
+        record("對照：已授權人員以同站 asset(SITE_A1) 建事件 → 201（正例）", r.status_code == 201, "status=%s" % r.status_code)
 
         # ── Codex R2 Minor#1：可 base64 解但內容壞的 cursor → 400（非 500）──
         bad_cursor = base64.urlsafe_b64encode(b"notatime|notauuid").decode("ascii")
@@ -386,7 +446,8 @@ INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, a
             try:
                 create_sos_event(SqlSafetyStore(conn2), {
                     "client_event_id": str(uuid.uuid4()), "device_id": DEV_A, "trigger_source": "app_button",
-                    "triggered_at": "2026-10-24T09:00:00+00:00", "payload_hash": "a" * 64, "asset_id": ASSET_A2})
+                    "triggered_at": "2026-10-24T09:00:00+00:00", "payload_hash": "a" * 64, "asset_id": ASSET_A2},
+                    principal_id=PA2)
             except SiteScopeDenied:
                 asset_invariant = True
             except Exception:  # noqa: BLE001
@@ -408,7 +469,8 @@ INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, a
             try:
                 create_sos_event(SqlSafetyStore(conn3), {
                     "client_event_id": str(uuid.uuid4()), "device_id": DEV_A2, "trigger_source": "app_button",
-                    "triggered_at": "2026-10-24T09:00:00+00:00", "payload_hash": "a" * 64})  # DEV_A2 在 SITE_A2、情境外
+                    "triggered_at": "2026-10-24T09:00:00+00:00", "payload_hash": "a" * 64},
+                    principal_id=PA2)  # DEV_A2 在 SITE_A2、情境外
             except SiteScopeDenied:
                 device_invariant = True
             except Exception:  # noqa: BLE001
@@ -440,10 +502,135 @@ INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, a
             failclosed = False
         record("R5 Minor：既有事件缺 server_receipt_id → fail-closed（DuplicateOpenEvent、不隨機生 UUID）", failclosed)
 
+        # ── SECURITY RED：跨租戶 ID 探測＋同站未授權人員 ──
+        # 同一 client_event_id 在不同租戶應各自成立；不能用 409/201 差異猜到別家是否已有該 ID。
+        shared_client_id = str(uuid.uuid4())
+        rb = client.post("/v1/sos-events", headers={**BH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                         json=sos_body(DEV_B, client_event_id=shared_client_id))
+        ra = client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                         json=sos_body(DEV_A, client_event_id=shared_client_id))
+        record("SECURITY：A/B 可各自使用相同 client_event_id 建立，不能探測別租戶事件存在性",
+               rb.status_code == 201 and ra.status_code == 201,
+               "B=%s A=%s" % (rb.status_code, ra.status_code))
+
+        # 相同 event UUID 進到下游 evidence/escalation 也必須 tenant-safe，不能把 oracle 延後到子表。
+        child_evidence_id = str(uuid.uuid4())
+        child_sql = f"""
+INSERT INTO safety_event_evidence (installation_id,tenant_id,event_id,evidence_type,evidence_id,role,summary_hash)
+VALUES ('{INST}','{TA}','{shared_client_id}','user_input','{child_evidence_id}','supporting','{'c' * 64}'),
+       ('{INST}','{TB}','{shared_client_id}','user_input','{child_evidence_id}','supporting','{'c' * 64}');
+INSERT INTO safety_escalation_steps (installation_id,tenant_id,safety_event_id,step_no,target_type,target_ref,channel)
+VALUES ('{INST}','{TA}','{shared_client_id}',1,'test','same-target','test-channel'),
+       ('{INST}','{TB}','{shared_client_id}',1,'test','same-target','test-channel');
+"""
+        rc_child, _, err_child = psql_script(cn, child_sql)
+        record("SECURITY：A/B 相同 event UUID 的 evidence/escalation 唯一鍵仍各自獨立",
+               rc_child == 0, "rc=%s %s" % (rc_child, err_child[-120:]))
+
+        # PA2 與 DEV_A 雖同 tenant/site，但沒有明確的人員－裝置 SOS 授權，必須拒絕且零寫入。
+        unauthorized_id = str(uuid.uuid4())
+        before_unauthorized = cnt("safety_events WHERE id='%s'" % unauthorized_id)
+        ru = client.post("/v1/sos-events", headers={**A2H, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                         json=sos_body(DEV_A, client_event_id=unauthorized_id))
+        after_unauthorized = cnt("safety_events WHERE id='%s'" % unauthorized_id)
+        record("SECURITY：同站但未獲人員－裝置授權者發起 SOS → 403、零寫入",
+               ru.status_code == 403 and before_unauthorized == after_unauthorized == "0",
+               "status=%s before=%s after=%s" % (ru.status_code, before_unauthorized, after_unauthorized))
+
+        # 有人裝 grant 但沒有角色能力，仍要 fail-closed。
+        no_role_id = str(uuid.uuid4())
+        rr = client.post("/v1/sos-events", headers={**A3H, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                         json=sos_body(DEV_A, client_event_id=no_role_id))
+        record("SECURITY：有人裝 grant 但無 safety.sos.trigger_self 能力 → 403、零寫入",
+               rr.status_code == 403 and cnt("safety_events WHERE id='%s'" % no_role_id) == "0",
+               "status=%s" % rr.status_code)
+
+        # hardware_button 必須是裝置已驗證能力；先拒絕，再補 verified capability 後允許。
+        hw_denied = client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                                json=sos_body(DEV_A, trigger="hardware_button"))
+        rc_hw, _, err_hw = psql_script(cn, f"""
+INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capability_code, status, source, verified_at, verified_by)
+VALUES ('{INST}','{TA}','{DEV_A}','input.sos_button','verified','provisioning',now(),'{PA}');
+""")
+        hw_allowed = client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                                 json=sos_body(DEV_A, trigger="hardware_button")) if rc_hw == 0 else None
+        record("SECURITY：hardware_button 缺 verified input.sos_button → 403；補能力後 → 201",
+               hw_denied.status_code == 403 and rc_hw == 0 and hw_allowed is not None and hw_allowed.status_code == 201,
+               "deny=%s seed=%s allow=%s %s" % (hw_denied.status_code, rc_hw,
+                                                  getattr(hw_allowed, "status_code", None), err_hw[-80:]))
+
+        # auto_fall 必須具備 verified motion.accelerometer；DEV_A2 尚未配置，先拒絕，配置後允許。
+        af_denied = client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                                json=sos_body(DEV_A2, trigger="auto_fall"))
+        rc_af, _, err_af = psql_script(cn, f"""
+INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capability_code, status, source, verified_at, verified_by)
+VALUES ('{INST}','{TA}','{DEV_A2}','motion.accelerometer','verified','provisioning',now(),'{PA}');
+""")
+        af_allowed = client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                                 json=sos_body(DEV_A2, trigger="auto_fall")) if rc_af == 0 else None
+        record("SECURITY：auto_fall 缺 verified motion.accelerometer → 403；補能力後 → 201",
+               af_denied.status_code == 403 and rc_af == 0 and af_allowed is not None and af_allowed.status_code == 201,
+               "deny=%s seed=%s allow=%s %s" % (af_denied.status_code, rc_af,
+                                                  getattr(af_allowed, "status_code", None), err_af[-80:]))
+
+        # 撤銷／過期必須立即生效，不能因舊 token 或舊 grant 繼續放行。
+        def post_app():
+            return client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                               json=sos_body(DEV_A))
+
+        psql_script(cn, f"UPDATE sos_principal_device_grants SET status='revoked' WHERE tenant_id='{TA}' AND principal_id='{PA}' AND device_id='{DEV_A}';")
+        revoked_grant = post_app()
+        psql_script(cn, f"UPDATE sos_principal_device_grants SET status='active' WHERE tenant_id='{TA}' AND principal_id='{PA}' AND device_id='{DEV_A}';")
+        record("SECURITY：人裝授權撤銷後立即 403", revoked_grant.status_code == 403, "status=%s" % revoked_grant.status_code)
+
+        psql_script(cn, f"UPDATE sos_principal_device_grants SET valid_from=now()-interval '2 hours', valid_until=now()-interval '1 hour' WHERE tenant_id='{TA}' AND principal_id='{PA}' AND device_id='{DEV_A}';")
+        expired_grant = post_app()
+        psql_script(cn, f"UPDATE sos_principal_device_grants SET valid_from=now(), valid_until=NULL WHERE tenant_id='{TA}' AND principal_id='{PA}' AND device_id='{DEV_A}';")
+        record("SECURITY：人裝授權過期後 403", expired_grant.status_code == 403, "status=%s" % expired_grant.status_code)
+
+        psql_script(cn, f"UPDATE role_assignments SET status='revoked' WHERE tenant_id='{TA}' AND principal_id='{PA}' AND role_id='{ROLE_A}';")
+        revoked_role = post_app()
+        psql_script(cn, f"UPDATE role_assignments SET status='active' WHERE tenant_id='{TA}' AND principal_id='{PA}' AND role_id='{ROLE_A}';")
+        record("SECURITY：角色撤銷後立即 403", revoked_role.status_code == 403, "status=%s" % revoked_role.status_code)
+
+        psql_script(cn, f"UPDATE role_assignments SET valid_from=now()-interval '2 hours', valid_until=now()-interval '1 hour' WHERE tenant_id='{TA}' AND principal_id='{PA}' AND role_id='{ROLE_A}';")
+        expired_role = post_app()
+        psql_script(cn, f"UPDATE role_assignments SET valid_from=now(), valid_until=NULL WHERE tenant_id='{TA}' AND principal_id='{PA}' AND role_id='{ROLE_A}';")
+        record("SECURITY：角色指派過期後 403", expired_role.status_code == 403, "status=%s" % expired_role.status_code)
+
+        # application 內部 caller 不得在 PA2 的 DB 情境冒用已授權 PA。
+        actor_mismatch_denied = False
+        conn4 = app.state.engine.connect()
+        try:
+            tx4 = conn4.begin()
+            conn4.execute(text("SET LOCAL ROLE app_api"))
+            conn4.execute(text("SET LOCAL app.installation_id = '%s'" % INST))
+            conn4.execute(text("SET LOCAL app.tenant_id = '%s'" % TA))
+            conn4.execute(text("SET LOCAL app.user_id = '%s'" % PA2))
+            conn4.execute(text("SET LOCAL app.site_ids = '%s'" % SITE_A1))
+            try:
+                create_sos_event(SqlSafetyStore(conn4), sos_body(DEV_A), principal_id=PA)
+            except PermissionDenied:
+                actor_mismatch_denied = True
+            tx4.rollback()
+        finally:
+            conn4.close()
+        record("SECURITY：PA2 情境冒用 PA principal_id 的內部呼叫 → PermissionDenied", actor_mismatch_denied)
+
+        # 故意違規：site-scoped APP role 不得替另一站裝置建立人裝 grant。
+        cross_site_ctx = ("SET LOCAL app.installation_id='%s'; SET LOCAL app.tenant_id='%s'; "
+                          "SET LOCAL app.user_id='%s'; SET LOCAL app.site_ids='%s';") % (INST, TA, PA2, SITE_A1)
+        rc_cross, _, err_cross = run_as_api(cn, cross_site_ctx,
+            "INSERT INTO sos_principal_device_grants (installation_id,tenant_id,principal_id,device_id,created_by,reason) "
+            "VALUES ('%s','%s','%s','%s','%s','blocked cross-site');" % (INST, TA, PA2, DEV_A2, PA2))
+        record("BLOCKED：SITE_A1 情境建立 SITE_A2 裝置 SOS grant → DB 拒絕",
+               rc_cross != 0 and ("42501" in err_cross or "row-level security" in err_cross.lower()),
+               "rc=%s err=%s" % (rc_cross, err_cross[-140:]))
+
         ok = all(r[1] for r in results)
         summary = "\n".join("[%s] %s%s" % ("PASS" if o else "FAIL", n, (" :: " + d) if d else "") for n, o, d in results)
         summary += "\n==== 總結 %d/%d PASS ====" % (sum(1 for x in results if x[1]), len(results))
-        out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-T09B" / "commands" / "verify-safety-http-summary.txt"
+        out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-SAFETY-HARDENING" / "commands" / "verify-safety-http-summary.txt"
         try:
             out_f.parent.mkdir(parents=True, exist_ok=True)
             out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")

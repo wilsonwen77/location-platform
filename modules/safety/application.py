@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from . import api
+from modules.authorization.domain import PermissionDenied
 from .domain import ValidationError, build_event, is_uuid
 from .ports import SafetyEventStore
 
@@ -53,7 +54,7 @@ def _validate_payload_hash(value: Any) -> None:
         raise ValidationError("payload_hash 須為 64 位小寫 hex")
 
 
-def create_sos_event(store: SafetyEventStore, body: Dict[str, Any]) -> SosServerReceipt:
+def create_sos_event(store: SafetyEventStore, body: Dict[str, Any], *, principal_id: str) -> SosServerReceipt:
     """建立一筆 open SOS 事件。非法輸入→ValidationError（400）；device/asset 不在 site 情境→SiteScopeDenied（403，
     application 邊界不變量、內部直呼亦擋）；SAFE-SOS 冪等（同 hash 重放回原 receipt／異 hash 409）。
     只 INSERT 一列、不觸發任何對外/升級/轉移。"""
@@ -93,6 +94,10 @@ def create_sos_event(store: SafetyEventStore, body: Dict[str, Any]) -> SosServer
         raise api.SiteScopeDenied("device 不在當前情境")
     if event.asset_id is not None and not store.asset_in_scope(event.asset_id):
         raise api.SiteScopeDenied("asset 不在當前 site 情境")
+    # application 邊界強制授權，避免其他內部 caller 繞過 HTTP route。
+    # 回覆只說權限不足，不透露裝置、人裝 grant、角色或硬體能力究竟哪一項不存在。
+    if not store.sos_trigger_authorized(principal_id, event.device_id, trigger_source):
+        raise PermissionDenied("safety.sos.trigger_self")
     # evidence_summary 保存 simulated＋payload_hash＋server_receipt_id（0005 無專欄；供冪等比對與詳情可辨）。
     server_receipt_id = str(uuid.uuid4())
     esum = {"simulated": bool(simulated), "payload_hash": payload_hash, "server_receipt_id": server_receipt_id}

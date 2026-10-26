@@ -25,6 +25,7 @@ from .domain import (
     is_uuid,
     validate_timestamp,
 )
+from modules.authorization.domain import PermissionDenied
 
 HTTP_VALIDATION_FAILED = "VALIDATION_FAILED"
 HTTP_TENANT_SCOPE_DENIED = "TENANT_SCOPE_DENIED"
@@ -49,6 +50,7 @@ class SiteScopeDenied(Exception):
 
 # 領域/adapter 例外 → (status, Problem.code)。順序：先特例後泛用（DuplicateOpenEvent 須在泛用 Conflict 之前）。
 _EXC_MAP = (
+    (PermissionDenied, 403, "PERMISSION_DENIED"),
     (ContextScopeDenied, 403, HTTP_TENANT_SCOPE_DENIED),
     (SiteScopeDenied, 403, HTTP_SITE_SCOPE_DENIED),
     (ValidationError, 400, HTTP_VALIDATION_FAILED),

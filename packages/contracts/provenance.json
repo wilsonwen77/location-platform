@@ -12,7 +12,7 @@
     {
       "id": "safety-openapi",
       "path": "construction-blueprint/06_safety_openapi.yaml",
-      "sha256": "537ee567cc6050456b9e019aef7c31f5a5029106cd147411a3c819b2d2013f9d",
+      "sha256": "1ff6adb53d42f9024652854de41dbb18c9c57afd07d3812d83867da60eafd662",
       "role": "Authoritative safety HTTP contract; injected into packages/contracts/openapi/safety.yaml."
     },
     {

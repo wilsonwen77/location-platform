@@ -60,7 +60,7 @@ def register_safety_routes(app, require_principal) -> None:
             # device/asset site-scope 不變量已下沉至 create_sos_event（application 邊界、內部直呼亦擋）：
             # 跨站/跨租戶 device/asset→SiteScopeDenied→403；無效 uuid→ValidationError→400（Codex R3/R4）。
             try:
-                receipt = create_sos_event(store, body)
+                receipt = create_sos_event(store, body, principal_id=principal.user_id)
             except Exception as exc:  # noqa: BLE001
                 status, code, detail = safety_api.problem_for(exc)  # 未知例外會原樣擲出→500
                 return _problem(status, code, detail)

@@ -36,6 +36,10 @@ if imported:
         "auditor_viewer", "restricted_external",
     }
     check("exactly six stable templates", set(ROLE_TEMPLATES) == expected)
+    check("all templates use immutable version 2", all(t["version"] == 2 for t in ROLE_TEMPLATES.values()))
+    check("four operational templates include SOS self trigger", all(
+        "safety.sos.trigger_self" in ROLE_TEMPLATES[code]["capabilities"]
+        for code in ("tenant_admin", "site_manager", "shift_lead", "operator")))
     check("restricted external defaults deny", ROLE_TEMPLATES["restricted_external"]["capabilities"] == [])
     check("templates contain plain help", all(t["plain_description"] for t in ROLE_TEMPLATES.values()))
 

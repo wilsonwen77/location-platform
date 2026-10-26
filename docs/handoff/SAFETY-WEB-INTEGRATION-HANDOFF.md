@@ -19,7 +19,7 @@
 | 角色與權限 | 已接上 | 保留既有角色範本、草稿、影響預覽、核准、啟用、指派與撤銷。 |
 | Safety 事件列表 | 已接上 | 可依站點、事件類型、處理狀態篩選，可讀下一頁。 |
 | Safety 事件詳情 | 已接上 | 顯示嚴重度、狀態、時間、工程分數與證據摘要。 |
-| 建立 SOS | 後端 DEV 可測 | `/v1/sos-events` 已完成；正式 Web 不提供按鈕，原因見安全缺口。 |
+| 建立 SOS | 後端 DEV 可測 | `/v1/sos-events` 已完成；需同時具備角色能力、有效人裝授權及必要裝置能力。正式 Web 尚不提供按鈕。 |
 | 真人接案／處理／確認／結案 | 尚未施工 | 後端端點不存在，Web 不放假按鈕。 |
 | SOS 對外通知／升級 | 刻意不做 | 涉及真人安全與對外動作，仍是紅線。 |
 
@@ -51,7 +51,7 @@ RLS 是「資料庫列級權限」：資料庫本身會依目前客戶與站點�
 | `apps/api-host/src/api_host/routes_safety.py` | FastAPI 的 3 個 HTTP 入口。 |
 | `apps/api-host/src/api_host/static/safety_console.html` | 僅供開發測試的舊單頁操作台。 |
 | `scripts/dev_safety_console.py` | 啟動舊 DEV 操作台及測試環境。 |
-| `tests/integration/safety/verify_safety_http_db.py` | 真 PostgreSQL、RLS 與 HTTP 的 43 項測試。 |
+| `tests/integration/safety/verify_safety_http_db.py` | 真 PostgreSQL、RLS、HTTP 與 SOS 授權的 55 項測試。 |
 
 ### React Web（本次整合）
 
@@ -104,7 +104,7 @@ node tests/contract/suite.test.mjs
 python scripts/verify-contracts.py all
 ```
 
-本次基線：Safety 43/43、契約 19/19；Web 完整數量以最新驗證收據為準，不可只靠本文件宣稱通過。
+本次安全硬化基線：Safety 55/55、契約 23/23；Web 完整數量以最新驗證收據為準，不可只靠本文件宣稱通過。
 
 ## 8. 必須一直守住的安全語意
 
@@ -115,17 +115,17 @@ python scripts/verify-contracts.py all
 - 看不到事件時可回 404，避免洩漏其他客戶是否存在這筆資料。
 - 前端篩選不是權限；真正權限必須留在後端、Active Context 與 RLS。
 
-## 9. 兩個上線前必修安全缺口
+## 9. 兩個安全缺口的修補狀態
 
-1. **跨租戶 event-id 探測**：其他客戶若猜中已存在的 `client_event_id`，可能從 409／201 差異知道「某個 ID 存在」。根治需要 migration，把唯一鍵改成 `(tenant_id, client_event_id)`。
-2. **SOS 發起權限不足**：目前同一站點內的登入者若知道 device UUID，可能替不是自己的裝置建 SOS。需要先決定「能力權限」或「人與裝置綁定」模型。
+1. **跨租戶 event-id 探測已補**：`0018_safety_trigger_authorization.sql` 把事件及下游 evidence／escalation 的唯一鍵改為租戶範圍；A/B 可各自使用相同 `client_event_id`，不再從 409／201 猜到別家資料。
+2. **SOS 人員與裝置授權已補**：建立前同時核對 `safety.sos.trigger_self`、有效 `sos_principal_device_grants`、登入情境中的真人 ID 與站點。`hardware_button` 另需 verified `input.sos_button`；`auto_fall` 另需 verified `motion.accelerometer`。
 
-這兩項在 `PLATFORM-T09B-SLICE2.manifest.json` 標為紅色殘留。DEV 可繼續做查詢整合，但正式部署前一定要另開硬化任務完成。
+上述修補仍只在本機，未 push、未部署。`PLATFORM-T09B-SLICE2.manifest.json` 是歷史收據，不回寫；最新狀態以 `PLATFORM-SAFETY-HARDENING.manifest.json` 為準。
 
 ## 10. 下一位開發者建議順序
 
 1. 先跑第 7 節全部命令，對帳目前 Git HEAD 與工作樹。
-2. 先做「安全 HTTP 上線前硬化卡」，解決第 9 節兩項問題。
+2. 先讀 `PLATFORM-SAFETY-HARDENING.manifest.json`，重跑安全測試，確認 0018 已套用且人裝授權資料已配置。
 3. 再凍結事件狀態操作：真人接案 → 開始處理 → 確認真偽 → 結案；每一步要有權限、原因、版本鎖與稽核。
 4. 後端狀態端點通過真庫測試後，才在 `SafetyConsole.tsx` 加操作按鈕。
 5. 最後補 Web + API 的登入後瀏覽器 E2E、實體手機檢查與部署規格。
