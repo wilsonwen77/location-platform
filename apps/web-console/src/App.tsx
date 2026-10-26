@@ -3,6 +3,7 @@ import { ApiProblem, RoleApi, type RoleAssignment } from "./role-management/api"
 import { SessionApi } from "./shell/api";
 import { SessionPanel } from "./shell/SessionPanel";
 import type { CurrentUser } from "./shell/model";
+import { SafetyConsole } from "./safety/SafetyConsole";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -31,6 +32,7 @@ export default function App() {
   const [approvalReason, setApprovalReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: string; text: string } | null>(null);
+  const [workspaceModule, setWorkspaceModule] = useState<"roles" | "safety">("roles");
   const [mode, setMode] = useState<"design" | "assign">("design");
   const [assignment, setAssignment] = useState({ tenantId: "", principalId: "", roleCode: "", siteId: "", validUntil: "", reason: "" });
   const [assignmentResult, setAssignmentResult] = useState<RoleAssignment | null>(null);
@@ -64,14 +66,24 @@ export default function App() {
     await run(async () => {
       if (!token.trim()) throw new Error("請先貼上目前工作階段的登入 Token。Token 不會存進瀏覽器。");
       const user = await sessionApi.getCurrentUser();
-      const items = await api.listTemplates();
       const tenantChanged = workspaceTenantId !== null && workspaceTenantId !== user.tenant_id;
       if (tenantChanged) clearWorkspaceData();
       setWorkspaceTenantId(user.tenant_id);
       setCurrentUser(user);
-      setTemplates(items);
-      if ((tenantChanged || !selected) && items[0]) chooseTemplate(items[0]);
-      setMessage({ tone: "safe", text: `已驗證 ${user.display_name}，並載入 ${items.length} 套角色範本。` });
+      try {
+        const items = await api.listTemplates();
+        setTemplates(items);
+        if ((tenantChanged || !selected) && items[0]) chooseTemplate(items[0]);
+        setMessage({ tone: "safe", text: `已驗證 ${user.display_name}，並載入 ${items.length} 套角色範本。` });
+      } catch (error) {
+        clearWorkspaceData();
+        if (error instanceof ApiProblem && error.status === 403) {
+          setWorkspaceModule("safety");
+          setMessage({ tone: "warning", text: `已驗證 ${user.display_name}；你沒有角色管理權限，已開啟其他可用模組。` });
+          return;
+        }
+        setMessage({ tone: "warning", text: `已驗證 ${user.display_name}，但角色管理目前無法載入；其他模組仍可使用。${explainError(error)}` });
+      }
     });
   }
 
@@ -99,6 +111,7 @@ export default function App() {
     setToken("");
     setCurrentUser(null);
     setWorkspaceTenantId(null);
+    setWorkspaceModule("roles");
     clearWorkspaceData();
     setMessage({ tone: "safe", text: "已登出；Token 與這一頁的工作資料都已清除。" });
   }
@@ -179,14 +192,19 @@ export default function App() {
 
   return <main className="app-shell">
     <header className="topbar">
-      <div><p className="product-name">Location Control</p><h1>角色權限航管台</h1></div>
-      <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷</div>
+      <div><p className="product-name">Location Control</p><h1>智慧定位總控台</h1></div>
+      <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷；安全事件也遵守同一原則</div>
     </header>
 
     <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />
     <StatusMessage message={message} />
 
-    {currentUser ? <><nav className="mode-switch" aria-label="角色管理工作">
+    {currentUser ? <><nav className="module-switch" aria-label="總控台模組">
+      <button aria-current={workspaceModule === "roles" ? "page" : undefined} onClick={() => setWorkspaceModule("roles")}><span>01</span>角色與權限</button>
+      <button aria-current={workspaceModule === "safety" ? "page" : undefined} onClick={() => setWorkspaceModule("safety")}><span>02</span>安全事件</button>
+    </nav>
+
+    {workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : <><nav className="mode-switch" aria-label="角色管理工作">
       <button aria-current={mode === "design" ? "page" : undefined} onClick={() => setMode("design")}>設計／啟用</button>
       <button aria-current={mode === "assign" ? "page" : undefined} onClick={() => setMode("assign")}>指派／撤銷</button>
     </nav>
@@ -249,7 +267,7 @@ export default function App() {
       <aside className="assignment-result"><div className="section-heading"><span>最近一次指派</span><strong>{assignmentResult?.status ?? "—"}</strong></div>
         {!assignmentResult ? <div className="empty-state large"><b>還沒有指派結果</b><span>指派成功後，這裡會顯示可稽核的編號與範圍。</span></div> : <><dl><dt>指派編號</dt><dd>{assignmentResult.id}</dd><dt>人員</dt><dd>{assignmentResult.principal_id}</dd><dt>角色 ID</dt><dd>{assignmentResult.role_id}</dd><dt>站點</dt><dd>{assignmentResult.site_id ?? "整個客戶"}</dd></dl>{assignmentResult.status === "active" && <div className="approval-box"><label>撤銷原因<textarea rows={3} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} /></label><button className="button danger full" onClick={revoke} disabled={busy}>撤銷這次指派</button></div>}</>}
       </aside>
-    </section>}</> : <section className="signed-out-state" aria-labelledby="signed-out-title">
+    </section>}</>}</> : <section className="signed-out-state" aria-labelledby="signed-out-title">
       <span>01</span><div><h2 id="signed-out-title">先確認你是誰</h2><p>貼入測試環境的短效 Token。後端確認客戶、角色與站點範圍後，角色管理工具才會開啟。</p></div>
     </section>}
   </main>;
