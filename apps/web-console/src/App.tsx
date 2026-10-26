@@ -1,0 +1,218 @@
+import { FormEvent, useMemo, useState } from "react";
+import { ApiProblem, RoleApi, type RoleAssignment } from "./role-management/api";
+import {
+  buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
+  summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
+  type RoleTemplate,
+} from "./role-management/model";
+
+const blankDraft: DraftInput = {
+  tenantId: "", roleCode: "", reason: "", scopeType: "tenant", siteId: "", capabilities: [],
+};
+
+function StatusMessage({ message }: { message: { tone: string; text: string } | null }) {
+  if (!message) return null;
+  return <div className={`status-message ${message.tone}`} role="status">{message.text}</div>;
+}
+
+export default function App() {
+  const [token, setToken] = useState("");
+  const [templates, setTemplates] = useState<RoleTemplate[]>([]);
+  const [selected, setSelected] = useState<RoleTemplate | null>(null);
+  const [draft, setDraft] = useState<DraftInput>(blankDraft);
+  const [revision, setRevision] = useState<RoleRevision | null>(null);
+  const [impact, setImpact] = useState<RoleImpact | null>(null);
+  const [approvalReason, setApprovalReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: string; text: string } | null>(null);
+  const [mode, setMode] = useState<"design" | "assign">("design");
+  const [assignment, setAssignment] = useState({ tenantId: "", principalId: "", roleCode: "", siteId: "", validUntil: "", reason: "" });
+  const [assignmentResult, setAssignmentResult] = useState<RoleAssignment | null>(null);
+  const [revokeReason, setRevokeReason] = useState("");
+
+  // API 固定走目前網站的同源路徑，避免管理員 Token 被送到任意網址。
+  const api = useMemo(() => new RoleApi("", token), [token]);
+  const errors = validateDraft(draft);
+  const availableCapabilities = useMemo(
+    () => [...new Set(templates.flatMap((template) => template.capabilities))],
+    [templates],
+  );
+
+  function explainError(error: unknown) {
+    if (error instanceof ApiProblem) {
+      const suffix = error.traceId ? `（追蹤碼 ${error.traceId}）` : "";
+      return `${error.code}：${error.message}${suffix}`;
+    }
+    return error instanceof Error ? error.message : "發生未預期的錯誤。";
+  }
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true); setMessage(null);
+    try { await action(); } catch (error) { setMessage({ tone: "danger", text: explainError(error) }); }
+    finally { setBusy(false); }
+  }
+
+  async function loadTemplates() {
+    await run(async () => {
+      if (!token.trim()) throw new Error("請先貼上目前工作階段的登入 Token。Token 不會存進瀏覽器。");
+      const items = await api.listTemplates(draft.scopeType === "site" ? draft.siteId : undefined);
+      setTemplates(items);
+      if (!selected && items[0]) chooseTemplate(items[0]);
+      setMessage({ tone: "safe", text: `已載入 ${items.length} 套角色範本。` });
+    });
+  }
+
+  function chooseTemplate(template: RoleTemplate) {
+    setSelected(template); setRevision(null); setImpact(null);
+    setDraft((current) => ({ ...current, roleCode: current.roleCode || template.code,
+      capabilities: [...template.capabilities] }));
+  }
+
+  function toggleCapability(code: string) {
+    setDraft((current) => ({ ...current, capabilities: current.capabilities.includes(code)
+      ? current.capabilities.filter((item) => item !== code)
+      : [...current.capabilities, code] }));
+  }
+
+  async function createDraft(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      if (!selected) throw new Error("請先選一套角色範本。");
+      const created = await api.createRevision(buildDraftRequest(selected, draft), makeIdempotencyKey("role-draft"));
+      setRevision(created); setImpact(null);
+      setMessage({ tone: "safe", text: "角色草稿已建立。下一步請先預覽影響。" });
+    });
+  }
+
+  async function preview() {
+    if (!revision) return;
+    await run(async () => {
+      const next = await api.previewRevision(revision.id);
+      setImpact(next); setRevision(next);
+      setMessage({ tone: next.conflicts.length ? "danger" : "safe", text: "影響預覽已更新。" });
+    });
+  }
+
+  async function approve() {
+    if (!revision) return;
+    await run(async () => {
+      if (approvalReason.trim().length < 4) throw new Error("核准原因至少需要 4 個字。");
+      const next = await api.approveRevision(revision.id, revision.content_hash, approvalReason);
+      setRevision(next); setMessage({ tone: "safe", text: "升權已由目前核准者核准。" });
+    });
+  }
+
+  async function activate() {
+    if (!revision) return;
+    await run(async () => {
+      const next = await api.activateRevision(revision.id, revision.row_version);
+      setRevision(next); setMessage({ tone: "safe", text: "角色版本已啟用。" });
+    });
+  }
+
+  async function assign(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      if (assignment.reason.trim().length < 8) throw new Error("指派原因至少需要 8 個字。");
+      const payload: Record<string, string> = {
+        tenant_id: assignment.tenantId.trim(), principal_id: assignment.principalId.trim(),
+        role_code: assignment.roleCode.trim(), reason: assignment.reason.trim(),
+      };
+      if (assignment.siteId.trim()) payload.site_id = assignment.siteId.trim();
+      if (assignment.validUntil) payload.valid_until = new Date(assignment.validUntil).toISOString();
+      const result = await api.assignRole(payload, makeIdempotencyKey("role-assignment"));
+      setAssignmentResult(result); setMessage({ tone: "safe", text: "角色已指派。" });
+    });
+  }
+
+  async function revoke() {
+    if (!assignmentResult) return;
+    await run(async () => {
+      if (revokeReason.trim().length < 8) throw new Error("撤銷原因至少需要 8 個字。");
+      const result = await api.revokeAssignment(assignmentResult.id, revokeReason);
+      setAssignmentResult(result); setMessage({ tone: "safe", text: "角色指派已撤銷。" });
+    });
+  }
+
+  const impactSummary = impact ? summarizeImpact(impact) : null;
+
+  return <main className="app-shell">
+    <header className="topbar">
+      <div><p className="product-name">Location Control</p><h1>角色權限航管台</h1></div>
+      <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷</div>
+    </header>
+
+    <section className="connection-panel" aria-labelledby="connection-title">
+      <div><h2 id="connection-title">連接目前工作階段</h2><p>Token 只留在這個頁面的記憶體，重新整理就會清除。</p></div>
+      <div className="same-origin-note"><strong>安全連線</strong><span>API 固定使用目前網站來源，不能改成其他網址。</span></div>
+      <label>登入 Token<input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="貼上 Bearer Token，不含 Bearer 字樣" /></label>
+      <button className="button primary" onClick={loadTemplates} disabled={busy}>{busy ? "處理中…" : "載入可用角色"}</button>
+    </section>
+
+    <nav className="mode-switch" aria-label="角色管理工作">
+      <button aria-current={mode === "design" ? "page" : undefined} onClick={() => setMode("design")}>設計／啟用</button>
+      <button aria-current={mode === "assign" ? "page" : undefined} onClick={() => setMode("assign")}>指派／撤銷</button>
+    </nav>
+    <StatusMessage message={message} />
+
+    {mode === "design" ? <section className="workspace">
+      <aside className="template-rail" aria-label="角色範本">
+        <div className="section-heading"><span>選一個起點</span><strong>{templates.length || "—"}</strong></div>
+        {templates.length === 0 ? <div className="empty-state"><b>尚未載入範本</b><span>連接後會出現六套常用角色。</span></div> : templates.map((template) =>
+          <button key={template.code} className={`template-choice ${selected?.code === template.code ? "selected" : ""}`} onClick={() => chooseTemplate(template)}>
+            <span>{template.name}</span><small>{template.plain_description}</small>
+          </button>)}
+      </aside>
+
+      <form className="editor" onSubmit={createDraft}>
+        <div className="section-heading"><span>調整這個角色</span><strong>{selected ? `v${selected.version}` : "—"}</strong></div>
+        {!selected ? <div className="empty-state large"><b>先選一套範本</b><span>系統會把範本複製成客戶自己的版本，不會修改中央範本。</span></div> : <>
+          <div className="role-intro"><h2>{selected.name}</h2><p>{selected.plain_description}</p></div>
+          <div className="field-grid">
+            <label>客戶 UUID<input value={draft.tenantId} onChange={(e) => setDraft({ ...draft, tenantId: e.target.value })} aria-invalid={!!errors.tenantId} />{errors.tenantId && <small className="field-error">{errors.tenantId}</small>}</label>
+            <label>角色代碼<input value={draft.roleCode} onChange={(e) => setDraft({ ...draft, roleCode: e.target.value })} aria-invalid={!!errors.roleCode} />{errors.roleCode && <small className="field-error">{errors.roleCode}</small>}</label>
+            <label>適用範圍<select value={draft.scopeType} onChange={(e) => setDraft({ ...draft, scopeType: e.target.value as "tenant" | "site" })}><option value="tenant">整個客戶</option><option value="site">指定站點</option></select></label>
+            {draft.scopeType === "site" && <label>站點 UUID<input value={draft.siteId} onChange={(e) => setDraft({ ...draft, siteId: e.target.value })} aria-invalid={!!errors.siteId} />{errors.siteId && <small className="field-error">{errors.siteId}</small>}</label>}
+          </div>
+          <fieldset className="capability-editor"><legend>這個角色可以做什麼</legend>
+            {groupCapabilities(availableCapabilities).map((group) => <div className="capability-group" key={group.module}><h3>{group.label}</h3>{group.items.map((item) => <label key={item.code} className="check-row"><input type="checkbox" checked={draft.capabilities.includes(item.code)} onChange={() => toggleCapability(item.code)} /><span>{item.label}<small>{item.code}</small></span></label>)}</div>)}
+          </fieldset>
+          <label className="reason-field">建立原因<textarea rows={3} value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} placeholder="例如：北區廠務主管需要管理自己站點的資產與大樓" />{errors.reason && <small className="field-error">{errors.reason}</small>}</label>
+          <div className="limitations"><strong>這套範本的限制</strong><ul>{selected.limitations.map((item) => <li key={item}>{item}</li>)}</ul></div>
+          <button className="button primary full" disabled={busy || Object.keys(errors).length > 0}>建立角色草稿</button>
+        </>}
+      </form>
+
+      <aside className="flight-panel" aria-label="角色版本流程">
+        <div className="section-heading"><span>發布檢查</span><strong>{revision?.status ?? "尚未開始"}</strong></div>
+        <ol className="flight-steps">
+          <li className={revision ? "done" : "active"}><b>1</b><span>建立草稿<small>留下原因與不可變內容雜湊</small></span></li>
+          <li className={impact ? "done" : revision ? "active" : ""}><b>2</b><span>預覽影響<small>看增加、移除與影響人數</small></span></li>
+          <li className={revision?.status === "APPROVED" || revision?.status === "ACTIVE" ? "done" : impact?.added_capabilities.length ? "active" : ""}><b>3</b><span>第二人核准<small>提出者不能核准自己</small></span></li>
+          <li className={revision?.status === "ACTIVE" ? "done" : canActivate(revision?.status ?? "") ? "active" : ""}><b>4</b><span>啟用版本<small>舊版本保留，使用者重新授權</small></span></li>
+        </ol>
+        {revision && !impact && <button className="button secondary full" onClick={preview} disabled={busy}>預覽影響</button>}
+        {impact && impactSummary && <div className={`impact-summary ${impactSummary.tone}`}><strong>{impactSummary.title}</strong><p>{impactSummary.detail}</p>{impact.added_capabilities.map((code) => <span key={code}>＋ {capabilityLabel(code)}</span>)}{impact.removed_capabilities.map((code) => <span key={code}>－ {capabilityLabel(code)}</span>)}</div>}
+        {revision?.status === "PENDING_APPROVAL" && <div className="approval-box"><p>請先在上方把 Token 換成第二位管理員的 Token；後端會拒絕提出者核准自己的申請。</p><label>核准原因<textarea value={approvalReason} onChange={(e) => setApprovalReason(e.target.value)} rows={3} /></label><button className="button warning full" onClick={approve} disabled={busy}>由第二位管理員核准</button></div>}
+        {revision && canActivate(revision.status) && <button className="button primary full" onClick={activate} disabled={busy}>啟用這個角色版本</button>}
+        {revision?.status === "ACTIVE" && <div className="active-stamp"><span>已啟用</span><small>{revision.role_code}</small></div>}
+      </aside>
+    </section> : <section className="assignment-workspace">
+      <form className="assignment-form" onSubmit={assign}>
+        <div className="section-heading"><span>把角色交給一個人</span><strong>有期限更安全</strong></div>
+        <div className="field-grid">
+          <label>客戶 UUID<input value={assignment.tenantId} onChange={(e) => setAssignment({ ...assignment, tenantId: e.target.value })} required /></label>
+          <label>人員 UUID<input value={assignment.principalId} onChange={(e) => setAssignment({ ...assignment, principalId: e.target.value })} required /></label>
+          <label>已啟用角色代碼<input value={assignment.roleCode} onChange={(e) => setAssignment({ ...assignment, roleCode: e.target.value })} required /></label>
+          <label>站點 UUID（選填）<input value={assignment.siteId} onChange={(e) => setAssignment({ ...assignment, siteId: e.target.value })} /></label>
+          <label>有效期限（選填）<input type="datetime-local" value={assignment.validUntil} onChange={(e) => setAssignment({ ...assignment, validUntil: e.target.value })} /></label>
+        </div>
+        <label className="reason-field">指派原因<textarea rows={3} value={assignment.reason} onChange={(e) => setAssignment({ ...assignment, reason: e.target.value })} /></label>
+        <button className="button primary" disabled={busy}>指派角色</button>
+      </form>
+      <aside className="assignment-result"><div className="section-heading"><span>最近一次指派</span><strong>{assignmentResult?.status ?? "—"}</strong></div>
+        {!assignmentResult ? <div className="empty-state large"><b>還沒有指派結果</b><span>指派成功後，這裡會顯示可稽核的編號與範圍。</span></div> : <><dl><dt>指派編號</dt><dd>{assignmentResult.id}</dd><dt>人員</dt><dd>{assignmentResult.principal_id}</dd><dt>角色 ID</dt><dd>{assignmentResult.role_id}</dd><dt>站點</dt><dd>{assignmentResult.site_id ?? "整個客戶"}</dd></dl>{assignmentResult.status === "active" && <div className="approval-box"><label>撤銷原因<textarea rows={3} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} /></label><button className="button danger full" onClick={revoke} disabled={busy}>撤銷這次指派</button></div>}</>}
+      </aside>
+    </section>}
+  </main>;
+}

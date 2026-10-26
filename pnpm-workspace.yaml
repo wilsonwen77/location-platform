@@ -2,3 +2,5 @@ packages:
   - apps/web-console
   - apps/mobile-app
   - packages/*
+allowBuilds:
+  esbuild: true
