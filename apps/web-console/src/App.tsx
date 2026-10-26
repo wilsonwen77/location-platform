@@ -1,5 +1,8 @@
 import { FormEvent, useMemo, useState } from "react";
 import { ApiProblem, RoleApi, type RoleAssignment } from "./role-management/api";
+import { SessionApi } from "./shell/api";
+import { SessionPanel } from "./shell/SessionPanel";
+import type { CurrentUser } from "./shell/model";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -9,6 +12,7 @@ import {
 const blankDraft: DraftInput = {
   tenantId: "", roleCode: "", reason: "", scopeType: "tenant", siteId: "", capabilities: [],
 };
+const tokenSafetyNotice = "Token 只留在這個頁面的記憶體";
 
 function StatusMessage({ message }: { message: { tone: string; text: string } | null }) {
   if (!message) return null;
@@ -17,6 +21,8 @@ function StatusMessage({ message }: { message: { tone: string; text: string } | 
 
 export default function App() {
   const [token, setToken] = useState("");
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [workspaceTenantId, setWorkspaceTenantId] = useState<string | null>(null);
   const [templates, setTemplates] = useState<RoleTemplate[]>([]);
   const [selected, setSelected] = useState<RoleTemplate | null>(null);
   const [draft, setDraft] = useState<DraftInput>(blankDraft);
@@ -32,6 +38,7 @@ export default function App() {
 
   // API 固定走目前網站的同源路徑，避免管理員 Token 被送到任意網址。
   const api = useMemo(() => new RoleApi("", token), [token]);
+  const sessionApi = useMemo(() => new SessionApi(token), [token]);
   const errors = validateDraft(draft);
   const availableCapabilities = useMemo(
     () => [...new Set(templates.flatMap((template) => template.capabilities))],
@@ -52,14 +59,48 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function loadTemplates() {
+  async function connectSession() {
+    setCurrentUser(null);
     await run(async () => {
       if (!token.trim()) throw new Error("請先貼上目前工作階段的登入 Token。Token 不會存進瀏覽器。");
-      const items = await api.listTemplates(draft.scopeType === "site" ? draft.siteId : undefined);
+      const user = await sessionApi.getCurrentUser();
+      const items = await api.listTemplates();
+      const tenantChanged = workspaceTenantId !== null && workspaceTenantId !== user.tenant_id;
+      if (tenantChanged) clearWorkspaceData();
+      setWorkspaceTenantId(user.tenant_id);
+      setCurrentUser(user);
       setTemplates(items);
-      if (!selected && items[0]) chooseTemplate(items[0]);
-      setMessage({ tone: "safe", text: `已載入 ${items.length} 套角色範本。` });
+      if ((tenantChanged || !selected) && items[0]) chooseTemplate(items[0]);
+      setMessage({ tone: "safe", text: `已驗證 ${user.display_name}，並載入 ${items.length} 套角色範本。` });
     });
+  }
+
+  function clearWorkspaceData() {
+    setTemplates([]);
+    setSelected(null);
+    setDraft(blankDraft);
+    setRevision(null);
+    setImpact(null);
+    setApprovalReason("");
+    setAssignment({ tenantId: "", principalId: "", roleCode: "", siteId: "", validUntil: "", reason: "" });
+    setAssignmentResult(null);
+    setRevokeReason("");
+  }
+
+  function handleTokenChange(nextToken: string) {
+    setToken(nextToken);
+    if (currentUser) {
+      setCurrentUser(null);
+      setMessage({ tone: "warning", text: "Token 已變更，請先重新驗證身分；同一客戶的未完成工作會暫時保留。" });
+    }
+  }
+
+  function logout() {
+    setToken("");
+    setCurrentUser(null);
+    setWorkspaceTenantId(null);
+    clearWorkspaceData();
+    setMessage({ tone: "safe", text: "已登出；Token 與這一頁的工作資料都已清除。" });
   }
 
   function chooseTemplate(template: RoleTemplate) {
@@ -142,18 +183,13 @@ export default function App() {
       <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷</div>
     </header>
 
-    <section className="connection-panel" aria-labelledby="connection-title">
-      <div><h2 id="connection-title">連接目前工作階段</h2><p>Token 只留在這個頁面的記憶體，重新整理就會清除。</p></div>
-      <div className="same-origin-note"><strong>安全連線</strong><span>API 固定使用目前網站來源，不能改成其他網址。</span></div>
-      <label>登入 Token<input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="貼上 Bearer Token，不含 Bearer 字樣" /></label>
-      <button className="button primary" onClick={loadTemplates} disabled={busy}>{busy ? "處理中…" : "載入可用角色"}</button>
-    </section>
+    <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />
+    <StatusMessage message={message} />
 
-    <nav className="mode-switch" aria-label="角色管理工作">
+    {currentUser ? <><nav className="mode-switch" aria-label="角色管理工作">
       <button aria-current={mode === "design" ? "page" : undefined} onClick={() => setMode("design")}>設計／啟用</button>
       <button aria-current={mode === "assign" ? "page" : undefined} onClick={() => setMode("assign")}>指派／撤銷</button>
     </nav>
-    <StatusMessage message={message} />
 
     {mode === "design" ? <section className="workspace">
       <aside className="template-rail" aria-label="角色範本">
@@ -193,7 +229,7 @@ export default function App() {
         </ol>
         {revision && !impact && <button className="button secondary full" onClick={preview} disabled={busy}>預覽影響</button>}
         {impact && impactSummary && <div className={`impact-summary ${impactSummary.tone}`}><strong>{impactSummary.title}</strong><p>{impactSummary.detail}</p>{impact.added_capabilities.map((code) => <span key={code}>＋ {capabilityLabel(code)}</span>)}{impact.removed_capabilities.map((code) => <span key={code}>－ {capabilityLabel(code)}</span>)}</div>}
-        {revision?.status === "PENDING_APPROVAL" && <div className="approval-box"><p>請先在上方把 Token 換成第二位管理員的 Token；後端會拒絕提出者核准自己的申請。</p><label>核准原因<textarea value={approvalReason} onChange={(e) => setApprovalReason(e.target.value)} rows={3} /></label><button className="button warning full" onClick={approve} disabled={busy}>由第二位管理員核准</button></div>}
+        {revision?.status === "PENDING_APPROVAL" && <div className="approval-box"><p>請先在上方把 Token 換成第二位管理員的 Token，再按「驗證並載入角色」；後端會拒絕提出者核准自己的申請。</p><label>核准原因<textarea value={approvalReason} onChange={(e) => setApprovalReason(e.target.value)} rows={3} /></label><button className="button warning full" onClick={approve} disabled={busy}>由第二位管理員核准</button></div>}
         {revision && canActivate(revision.status) && <button className="button primary full" onClick={activate} disabled={busy}>啟用這個角色版本</button>}
         {revision?.status === "ACTIVE" && <div className="active-stamp"><span>已啟用</span><small>{revision.role_code}</small></div>}
       </aside>
@@ -213,6 +249,8 @@ export default function App() {
       <aside className="assignment-result"><div className="section-heading"><span>最近一次指派</span><strong>{assignmentResult?.status ?? "—"}</strong></div>
         {!assignmentResult ? <div className="empty-state large"><b>還沒有指派結果</b><span>指派成功後，這裡會顯示可稽核的編號與範圍。</span></div> : <><dl><dt>指派編號</dt><dd>{assignmentResult.id}</dd><dt>人員</dt><dd>{assignmentResult.principal_id}</dd><dt>角色 ID</dt><dd>{assignmentResult.role_id}</dd><dt>站點</dt><dd>{assignmentResult.site_id ?? "整個客戶"}</dd></dl>{assignmentResult.status === "active" && <div className="approval-box"><label>撤銷原因<textarea rows={3} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} /></label><button className="button danger full" onClick={revoke} disabled={busy}>撤銷這次指派</button></div>}</>}
       </aside>
+    </section>}</> : <section className="signed-out-state" aria-labelledby="signed-out-title">
+      <span>01</span><div><h2 id="signed-out-title">先確認你是誰</h2><p>貼入測試環境的短效 Token。後端確認客戶、角色與站點範圍後，角色管理工具才會開啟。</p></div>
     </section>}
   </main>;
 }
