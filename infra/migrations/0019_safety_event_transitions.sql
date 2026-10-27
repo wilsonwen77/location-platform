@@ -42,4 +42,3 @@ GRANT SELECT, INSERT ON safety_event_transitions TO app_api, app_worker;
 CREATE TRIGGER safety_event_transitions_append_only
   BEFORE UPDATE OR DELETE ON safety_event_transitions
   FOR EACH ROW EXECUTE FUNCTION app.forbid_mutation();
-
