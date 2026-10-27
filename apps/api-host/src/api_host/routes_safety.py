@@ -2,14 +2,14 @@
 - POST /v1/sos-events（createSosEvent）：建立一筆 open SOS 事件，回 201 SosServerReceipt。
 - GET  /v1/safety-events（listSafetyEvents）：列出當前情境事件，回 200 {items,next_cursor}。
 - GET  /v1/safety-events/{eventId}（getSafetyEvent）：單一事件詳情，回 200 SafetyEventDetail。
+- POST /v1/safety-events/{eventId}:acknowledge|start-response|confirm|resolve：具權限真人處理流程。
 - GET  /console/safety（dev-only 同源）：純 fetch 的最小操作台（建立 SOS＋列表＋詳情）。
 
 對外實作 packages/contracts/openapi/safety.yaml 已凍結契約（本 slice 不改契約/generated）。沿 db.request_context 的
 per-request 情境（SET LOCAL ROLE app_api + app.* → FORCE RLS），把連線包成 SqlSafetyStore。
 device/site 不在情境→403；engine 未設→503；無 token→401（require_principal/AuthError）。
 
-🔴 紅線（本 slice 絕不做）：不寫 sos_transmissions（對外發送）、不寫/執行 safety_escalation_steps（通知真人）、
-不實作任何狀態轉移端點（acknowledge/start-response/confirm/resolve/cancel-intent）。POST 只 INSERT 一列 open 事件。
+🔴 紅線：不寫 sos_transmissions（對外發送）、不寫/執行 safety_escalation_steps（通知真人）。
 """
 from __future__ import annotations
 
@@ -24,7 +24,12 @@ from api_host import db, security
 from modules.identity.application import VerifiedPrincipal
 from modules.safety import api as safety_api
 from modules.safety.adapters.sql import SqlSafetyStore
-from modules.safety.application import create_sos_event, get_safety_event, list_safety_events
+from modules.safety.application import (
+    apply_safety_event_action,
+    create_sos_event,
+    get_safety_event,
+    list_safety_events,
+)
 from modules.safety.domain import ValidationError, is_uuid
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -105,6 +110,52 @@ def register_safety_routes(app, require_principal) -> None:
                 return _problem(404, safety_api.HTTP_NOT_FOUND, "事件不存在或不在當前情境")
             detail = safety_api.safety_event_detail_view(row)
         return detail
+
+    async def run_event_action(event_id: str, action: str, request: Request,
+                               principal: VerifiedPrincipal):
+        if app.state.engine is None:
+            return _problem(503, "CONFIG_MISSING", "engine 未設定")
+        try:
+            idempotency_key = safety_api.validate_idempotency_key(
+                request.headers.get("Idempotency-Key"))
+            expected_version = safety_api.parse_if_match(request.headers.get("If-Match"))
+            body = await request.json()
+        except ValidationError as exc:
+            return _problem(400, safety_api.HTTP_VALIDATION_FAILED, str(exc))
+        except Exception:  # noqa: BLE001
+            return _problem(400, safety_api.HTTP_VALIDATION_FAILED, "request body 非合法 JSON")
+        try:
+            with db.request_context(app.state.engine, principal) as conn:
+                store = SqlSafetyStore(conn)
+                row = apply_safety_event_action(
+                    store, event_id=event_id, action=action, body=body,
+                    principal_id=principal.user_id, idempotency_key=idempotency_key,
+                    expected_version=expected_version,
+                )
+                return safety_api.safety_event_view(row)
+        except Exception as exc:  # noqa: BLE001
+            status, code, detail = safety_api.problem_for(exc)
+            return _problem(status, code, detail)
+
+    @app.post("/v1/safety-events/{event_id}:acknowledge")
+    async def acknowledge_safety(event_id: str, request: Request,
+                                 principal: VerifiedPrincipal = Depends(require_principal)):
+        return await run_event_action(event_id, "acknowledge", request, principal)
+
+    @app.post("/v1/safety-events/{event_id}:start-response")
+    async def start_safety_response(event_id: str, request: Request,
+                                    principal: VerifiedPrincipal = Depends(require_principal)):
+        return await run_event_action(event_id, "start_response", request, principal)
+
+    @app.post("/v1/safety-events/{event_id}:confirm")
+    async def confirm_safety(event_id: str, request: Request,
+                             principal: VerifiedPrincipal = Depends(require_principal)):
+        return await run_event_action(event_id, "confirm", request, principal)
+
+    @app.post("/v1/safety-events/{event_id}:resolve")
+    async def resolve_safety(event_id: str, request: Request,
+                             principal: VerifiedPrincipal = Depends(require_principal)):
+        return await run_event_action(event_id, "resolve", request, principal)
 
     # dev-only 同源操作台（純 fetch、零 npm/React）：僅在環境變數 LOC_ENABLE_DEV_CONSOLE=1 時註冊，
     # 正式 create_app 預設不掛（Codex 模組複審 Minor：避免正式入口暴露 dev 操作台）。dev bootstrap 會設該旗標。

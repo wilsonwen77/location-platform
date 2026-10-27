@@ -51,6 +51,7 @@ _TRIGGER_API_TO_STORED = {"auto_fall": "auto_rule"}
 _TRIGGER_STORED_TO_API = {"auto_rule": "auto_fall"}
 SEVERITIES = ("info", "warning", "high", "critical")
 STATUSES = ("open", "acknowledged", "in_progress", "resolved", "cancelled")
+CONFIRM_CLASSIFICATIONS = ("human_confirmed", "false_alarm", "unable_to_confirm")
 # 未結案集合（schema safety_events_open_dedupe：同 tenant+type+dedupe_key 僅一未結）。
 OPEN_STATUSES = ("open", "acknowledged", "in_progress")
 TERMINAL_STATUSES = ("resolved", "cancelled")
@@ -352,6 +353,32 @@ def apply_transition(event: SafetyEvent, new_status: str, expected_version: int,
         changes["cancel_source"] = cancel_source
         changes["cancel_reason"] = cancel_reason
     return _replace_event(event, **changes)
+
+
+def apply_confirmation(event: SafetyEvent, classification: str, expected_version: int, *,
+                       actor: Optional[ActorContext] = None) -> SafetyEvent:
+    """保存真人分類但不偷改生命週期狀態；分類不是醫療診斷，也不等同結案。"""
+    if classification not in CONFIRM_CLASSIFICATIONS:
+        raise ValidationError("classification 不在列舉: %r" % classification)
+    if not isinstance(expected_version, int) or isinstance(expected_version, bool):
+        raise ValidationError("expected_version 必須是整數")
+    if expected_version != event.aggregate_version:
+        raise AggregateVersionConflict(
+            "版本不符：expected=%s current=%s" % (expected_version, event.aggregate_version))
+    if event.status not in ("acknowledged", "in_progress"):
+        raise InvalidTransition("%s 狀態不可進行人工分類" % event.status)
+    if not _is_authorized_actor(actor):
+        raise HumanConfirmationRequired("人工分類需已驗證授權情境（ActorContext）")
+    return _replace_event(event, aggregate_version=event.aggregate_version + 1)
+
+
+def _restore_persisted_event(values: Dict[str, Any]) -> SafetyEvent:
+    """SQL adapter 專用：把已受資料庫約束保護的列還原為不可變事件快照。"""
+    fields = SafetyEvent.__dataclass_fields__
+    payload = {name: values.get(name) for name in fields}
+    payload["evidence"] = ()
+    with _internal_construction():
+        return SafetyEvent(**payload)
 
 
 def _replace_event(event: SafetyEvent, **changes: Any) -> SafetyEvent:

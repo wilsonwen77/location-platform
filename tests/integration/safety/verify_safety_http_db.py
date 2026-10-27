@@ -16,6 +16,7 @@ HTTP Bearer→auth→per-request SET LOCAL app.*→FORCE RLS→SqlSafetyStore→
 - SOS 冪等（blueprint/08）：SAFE-SOS-001 同 client_event_id＋同 payload_hash 重送（10 次）→每次回原 receipt、DB count=1；
   SAFE-SOS-002 同 client_event_id＋異 payload_hash → 409 SOS_IDEMPOTENCY_CONFLICT。
 - 驗證不觸發紅線：建立後 sos_transmissions / safety_escalation_steps 皆 0 列。
+- 人工處理：acknowledge → start-response → confirm（只分類）→ resolve；權限、版本、冪等與歷史均落真庫。
 
 退出碼：全 PASS=0；任一 FAIL 或基礎設施問題=非零（fail-closed）。
 """
@@ -144,6 +145,9 @@ def sos_body(device_id, *, client_event_id=None, trigger="app_button"):
 def main():
     mutation_authorize_all = "--mutation-authorize-all" in sys.argv
     dependency_without_0018 = "--dependency-without-0018" in sys.argv
+    mutation_transition_authorize_all = "--mutation-transition-authorize-all" in sys.argv
+    dependency_without_0019 = "--dependency-without-0019" in sys.argv
+    no_summary_write = "--no-summary-write" in sys.argv
     upgrade_bootstrap = "--upgrade-bootstrap" in sys.argv
     cn = "loc-t09b-http-%d" % int(time.time())
     rc, _, err = sh(["docker", "run", "-d", "--name", cn, "-p", "%d:5432" % HOST_PORT,
@@ -195,6 +199,8 @@ SELECT count(*) FROM role_template_versions WHERE version=2;
             return 0 if ok_upgrade else 1
         if dependency_without_0018:
             files = [f for f in files if f.name != "0018_safety_trigger_authorization.sql"]
+        if dependency_without_0019:
+            files = [f for f in files if f.name != "0019_safety_event_transitions.sql"]
         for f in files:
             rc, _, e = psql_script(cn, f.read_text(encoding="utf-8"))
             if rc != 0:
@@ -206,6 +212,11 @@ SELECT count(*) FROM role_template_versions WHERE version=2;
             missing = rc_dep == 0 and "sos_principal_device_grants" not in out_dep
             print("DEPENDENCY_FIXTURE=EXPECTED_FAIL missing_0018=%s" % missing, flush=True)
             return 21 if missing else 1
+        if dependency_without_0019:
+            rc_dep, out_dep, _ = psql_script(cn, "SELECT to_regclass('public.safety_event_transitions');")
+            missing = rc_dep == 0 and "safety_event_transitions" not in out_dep
+            print("DEPENDENCY_FIXTURE=EXPECTED_FAIL missing_0019=%s" % missing, flush=True)
+            return 21 if missing else 1
 
         rc, _, e = psql_script(cn, f"""
 INSERT INTO installations (id, code, display_name) VALUES ('{INST}','inst1','I1');
@@ -216,7 +227,13 @@ INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_
 INSERT INTO devices (id, installation_id, tenant_id, site_id, device_code) VALUES ('{DEV_A}','{INST}','{TA}','{SITE_A1}','SN-A'),('{DEV_A2}','{INST}','{TA}','{SITE_A2}','SN-A2'),('{DEV_B}','{INST}','{TB}','{SITE_B1}','SN-B');
 INSERT INTO assets (id, installation_id, tenant_id, site_id, asset_code, name, asset_type) VALUES ('{ASSET_A1}','{INST}','{TA}','{SITE_A1}','AA1','AA1','equipment'),('{ASSET_A2}','{INST}','{TA}','{SITE_A2}','AA2','AA2','equipment');
 INSERT INTO tenant_roles (id, installation_id, tenant_id, code, name) VALUES ('{ROLE_A}','{INST}','{TA}','sos-self','SOS Self'),('{ROLE_B}','{INST}','{TB}','sos-self','SOS Self');
-INSERT INTO role_capability_grants (installation_id, tenant_id, role_id, capability_code) VALUES ('{INST}','{TA}','{ROLE_A}','safety.sos.trigger_self'),('{INST}','{TB}','{ROLE_B}','safety.sos.trigger_self');
+INSERT INTO role_capability_grants (installation_id, tenant_id, role_id, capability_code) VALUES
+  ('{INST}','{TA}','{ROLE_A}','safety.sos.trigger_self'),
+  ('{INST}','{TA}','{ROLE_A}','safety.event.acknowledge'),
+  ('{INST}','{TA}','{ROLE_A}','safety.event.start_response'),
+  ('{INST}','{TA}','{ROLE_A}','safety.event.confirm'),
+  ('{INST}','{TA}','{ROLE_A}','safety.event.resolve'),
+  ('{INST}','{TB}','{ROLE_B}','safety.sos.trigger_self');
 INSERT INTO role_assignments (installation_id, tenant_id, principal_id, role_id, site_id) VALUES
   ('{INST}','{TA}','{PA}','{ROLE_A}',NULL),('{INST}','{TA}','{PA2}','{ROLE_A}','{SITE_A1}'),('{INST}','{TB}','{PB}','{ROLE_B}',NULL);
 INSERT INTO sos_principal_device_grants (installation_id, tenant_id, principal_id, device_id, created_by, reason) VALUES
@@ -235,6 +252,9 @@ INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capabili
         if mutation_authorize_all:
             # 故意拔掉核心守衛：本模式必須讓安全負向案例失敗，證明測試真的承重。
             SqlSafetyStore.sos_trigger_authorized = lambda self, principal_id, device_id, trigger_source: True
+        if mutation_transition_authorize_all:
+            # 故意拔掉事件處理 capability 守衛；正常 DENY 必須轉紅，證明權限測試承重。
+            SqlSafetyStore.has_capability = lambda self, principal_id, capability_code, site_id: True
         assert any(getattr(r, "path", "") == "/v1/sos-events" for r in app.routes), "safety 路由未由 main.py 掛載"
 
         issuer = LocalTestIssuer(IssuerConfig(iss=ISS, aud=AUD, secret=SECRET, kid=KID), now_epoch=SystemClock().now_epoch)
@@ -278,7 +298,7 @@ INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capabili
         detail_ok = (r.status_code == 200 and d.get("id") == ce1 and d.get("status") == "open"
                      and d.get("severity") == "critical" and bool(d.get("server_received_at"))
                      and d.get("aggregate_version") == 1 and isinstance(d.get("evidence_summary"), dict)
-                     and isinstance(d.get("transitions"), list))  # 本 slice 無轉移歷史→誠實空陣列
+                     and isinstance(d.get("transitions"), list))
         record("ALLOW 詳情 → SafetyEventDetail（id/status/severity/server_received_at/v1/evidence_summary/transitions）",
                detail_ok, "status=%s" % r.status_code)
 
@@ -311,6 +331,100 @@ INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capabili
         record("ALLOW trigger_source auto_fall → 持久化/回應 auto_rule（§9.1 凍結映射）",
                r.status_code == 201 and r2.status_code == 200 and r2.json().get("trigger_source") == "auto_rule",
                "trig=%s" % (r2.json() or {}).get("trigger_source"))
+
+        # ── 安全事件人工處理完整流程（不觸發任何外部通知）──
+        ce_tr = str(uuid.uuid4())
+        r = client.post("/v1/sos-events", headers={**AH, "Idempotency-Key": "idem-" + uuid.uuid4().hex},
+                        json=sos_body(DEV_A, client_event_id=ce_tr))
+        record("TRANSITION 前置：建立獨立 open 事件", r.status_code == 201, "status=%s" % r.status_code)
+
+        reason = {"reason_code": "dispatch_seen", "note": "值班人員已看到事件"}
+        r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr,
+                        headers={**AH, "Idempotency-Key": "ack-missing-ifmatch"}, json=reason)
+        record("DENY 人工接案缺 If-Match → 400", r.status_code == 400, "status=%s" % r.status_code)
+
+        r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr,
+                        headers={**A3H, "Idempotency-Key": "ack-no-capability", "If-Match": '"1"'}, json=reason)
+        record("DENY 無 safety.event.acknowledge 權限 → 403 PERMISSION_DENIED",
+               r.status_code == 403 and (r.json() or {}).get("code") == "PERMISSION_DENIED",
+               "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+
+        r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr,
+                        headers={**BH, "Idempotency-Key": "ack-cross-tenant", "If-Match": '"1"'}, json=reason)
+        record("DENY 跨租戶處理事件 → 404（不洩漏）", r.status_code == 404, "status=%s" % r.status_code)
+
+        ack_key = "ack-" + uuid.uuid4().hex
+        ack_headers = {**AH, "Idempotency-Key": ack_key, "If-Match": '"1"'}
+        r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr, headers=ack_headers, json=reason)
+        ack_snapshot = r.json() if r.status_code == 200 else {}
+        record("ALLOW open → acknowledged（v2＋真人確認時間）",
+               r.status_code == 200 and ack_snapshot.get("status") == "acknowledged"
+               and ack_snapshot.get("aggregate_version") == 2 and ack_snapshot.get("acknowledged_at"),
+               "status=%s body=%s" % (r.status_code, ack_snapshot))
+
+        r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr, headers=ack_headers,
+                        json={"reason_code": "changed_reason", "note": "不同內容"})
+        record("DENY 同冪等鍵不同內容 → 409 IDEMPOTENCY_PAYLOAD_MISMATCH",
+               r.status_code == 409 and (r.json() or {}).get("code") == "IDEMPOTENCY_PAYLOAD_MISMATCH",
+               "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+
+        r = client.post("/v1/safety-events/%s:start-response" % ce_tr,
+                        headers={**AH, "Idempotency-Key": "start-stale-version", "If-Match": '"1"'},
+                        json={"reason_code": "dispatch_start", "note": "開始處理"})
+        record("DENY 舊版本 If-Match → 412 AGGREGATE_VERSION_CONFLICT",
+               r.status_code == 412 and (r.json() or {}).get("code") == "AGGREGATE_VERSION_CONFLICT",
+               "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+
+        r = client.post("/v1/safety-events/%s:start-response" % ce_tr,
+                        headers={**AH, "Idempotency-Key": "start-" + uuid.uuid4().hex, "If-Match": '"2"'},
+                        json={"reason_code": "dispatch_start", "note": "開始處理"})
+        record("ALLOW acknowledged → in_progress（v3）",
+               r.status_code == 200 and r.json().get("status") == "in_progress"
+               and r.json().get("aggregate_version") == 3, "status=%s" % r.status_code)
+
+        r = client.post("/v1/safety-events/%s:confirm" % ce_tr,
+                        headers={**AH, "Idempotency-Key": "confirm-" + uuid.uuid4().hex, "If-Match": '"3"'},
+                        json={"classification": "human_confirmed", "reason_code": "onsite_checked",
+                              "note": "現場人員已確認；分類不是醫療診斷"})
+        record("ALLOW 人工分類保留 in_progress、不自動結案（v4）",
+               r.status_code == 200 and r.json().get("status") == "in_progress"
+               and r.json().get("aggregate_version") == 4, "status=%s" % r.status_code)
+
+        r = client.post("/v1/safety-events/%s:resolve" % ce_tr,
+                        headers={**AH, "Idempotency-Key": "resolve-" + uuid.uuid4().hex, "If-Match": '"4"'},
+                        json={"resolution_code": "handled", "note": "處理完成；此結案不代表醫療結果"})
+        record("ALLOW in_progress → resolved（v5）",
+               r.status_code == 200 and r.json().get("status") == "resolved"
+               and r.json().get("aggregate_version") == 5, "status=%s" % r.status_code)
+
+        r = client.post("/v1/safety-events/%s:resolve" % ce_tr,
+                        headers={**AH, "Idempotency-Key": "resolve-again", "If-Match": '"5"'},
+                        json={"resolution_code": "again", "note": "不可重複結案"})
+        record("DENY resolved 再結案 → 409 SAFETY_EVENT_TRANSITION_INVALID",
+               r.status_code == 409 and (r.json() or {}).get("code") == "SAFETY_EVENT_TRANSITION_INVALID",
+               "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+
+        # 原 acknowledgement 冪等請求即使事件後來已到 v5，仍須回當時保存的 v2 收據。
+        r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr, headers=ack_headers, json=reason)
+        record("ALLOW 冪等重放回原 v2 response snapshot（不受後續 v5 影響）",
+               r.status_code == 200 and r.json() == ack_snapshot, "status=%s v=%s" %
+               (r.status_code, (r.json() or {}).get("aggregate_version")))
+
+        r = client.get("/v1/safety-events/%s" % ce_tr, headers=AH)
+        transitions = (r.json() or {}).get("transitions") or []
+        record("ALLOW 詳情查回 4 筆 append-only 歷史與人工分類",
+               r.status_code == 200 and len(transitions) == 4
+               and [x.get("action_code") for x in transitions] == ["acknowledge", "start_response", "confirm", "resolve"]
+               and transitions[2].get("classification") == "human_confirmed",
+               "status=%s actions=%s" % (r.status_code, [x.get("action_code") for x in transitions]))
+        record("人工流程仍未觸發外部傳輸／升級通知",
+               cnt("sos_transmissions") == "0" and cnt("safety_escalation_steps") == "0")
+
+        ctx_sql = "SET LOCAL app.installation_id='%s'; SET LOCAL app.tenant_id='%s'; SET LOCAL app.user_id='%s';" % (INST, TA, PA)
+        rc_append, _, _ = run_as_api(cn, ctx_sql,
+            "UPDATE safety_event_transitions SET note='竄改' WHERE event_id='%s';" % ce_tr)
+        record("INTENTIONAL-BLOCK：處理歷史 UPDATE 被 append-only trigger 擋下", rc_append != 0,
+               "exit=%s" % rc_append)
 
         # ── 租戶隔離（RLS）──
         r = client.get("/v1/safety-events", headers=BH)
@@ -600,6 +714,7 @@ VALUES ('{INST}','{TA}','{DEV_A2}','motion.accelerometer','verified','provisioni
 
         # application 內部 caller 不得在 PA2 的 DB 情境冒用已授權 PA。
         actor_mismatch_denied = False
+        transition_actor_mismatch_denied = False
         conn4 = app.state.engine.connect()
         try:
             tx4 = conn4.begin()
@@ -612,10 +727,21 @@ VALUES ('{INST}','{TA}','{DEV_A2}','motion.accelerometer','verified','provisioni
                 create_sos_event(SqlSafetyStore(conn4), sos_body(DEV_A), principal_id=PA)
             except PermissionDenied:
                 actor_mismatch_denied = True
+            try:
+                SqlSafetyStore(conn4).apply_event_action(
+                    event_id=ce1, action="acknowledge", expected_version=1,
+                    actor_id=PA, reason_code="impersonation", note="不可冒用別人處理事件",
+                    classification=None, idempotency_key="internal-actor-mismatch",
+                    request_hash="c" * 64,
+                )
+            except PermissionDenied:
+                transition_actor_mismatch_denied = True
             tx4.rollback()
         finally:
             conn4.close()
         record("SECURITY：PA2 情境冒用 PA principal_id 的內部呼叫 → PermissionDenied", actor_mismatch_denied)
+        record("SECURITY：事件處理 adapter 直呼也不可冒用另一位 actor → PermissionDenied",
+               transition_actor_mismatch_denied)
 
         # 故意違規：site-scoped APP role 不得替另一站裝置建立人裝 grant。
         cross_site_ctx = ("SET LOCAL app.installation_id='%s'; SET LOCAL app.tenant_id='%s'; "
@@ -630,13 +756,14 @@ VALUES ('{INST}','{TA}','{DEV_A2}','motion.accelerometer','verified','provisioni
         ok = all(r[1] for r in results)
         summary = "\n".join("[%s] %s%s" % ("PASS" if o else "FAIL", n, (" :: " + d) if d else "") for n, o, d in results)
         summary += "\n==== 總結 %d/%d PASS ====" % (sum(1 for x in results if x[1]), len(results))
-        out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-SAFETY-HARDENING" / "commands" / "verify-safety-http-summary.txt"
-        try:
-            out_f.parent.mkdir(parents=True, exist_ok=True)
-            out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
-        except Exception as ex:  # noqa: BLE001
-            print("WARN summary: %s" % ex, file=sys.stderr)
-            ok = False
+        if not no_summary_write:
+            out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-SAFETY-HARDENING" / "commands" / "verify-safety-http-summary.txt"
+            try:
+                out_f.parent.mkdir(parents=True, exist_ok=True)
+                out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
+            except Exception as ex:  # noqa: BLE001
+                print("WARN summary: %s" % ex, file=sys.stderr)
+                ok = False
         print("\n" + summary, flush=True)
         return 0 if ok else 1
     finally:

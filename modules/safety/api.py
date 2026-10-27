@@ -48,14 +48,24 @@ class SiteScopeDenied(Exception):
     """目標資源（如 asset）之 site 不在當前情境＝跨站→ 403 SITE_SCOPE_DENIED。於 application/adapter 邊界成為不變量。"""
 
 
+class EventNotFound(Exception):
+    """事件不存在或不在目前情境；一律用 404 避免洩漏跨範圍資料。"""
+
+
+class IdempotencyConflict(Exception):
+    """同一冪等鍵被拿來送不同內容。"""
+
+
 # 領域/adapter 例外 → (status, Problem.code)。順序：先特例後泛用（DuplicateOpenEvent 須在泛用 Conflict 之前）。
 _EXC_MAP = (
     (PermissionDenied, 403, "PERMISSION_DENIED"),
     (ContextScopeDenied, 403, HTTP_TENANT_SCOPE_DENIED),
     (SiteScopeDenied, 403, HTTP_SITE_SCOPE_DENIED),
+    (EventNotFound, 404, HTTP_NOT_FOUND),
     (ValidationError, 400, HTTP_VALIDATION_FAILED),
     (EvidenceInsufficient, 422, "SAFETY_EVENT_EVIDENCE_INSUFFICIENT"),
     (DuplicateOpenEvent, 409, "SOS_IDEMPOTENCY_CONFLICT"),
+    (IdempotencyConflict, 409, "IDEMPOTENCY_PAYLOAD_MISMATCH"),
     (HumanConfirmationRequired, 409, "HUMAN_CONFIRMATION_REQUIRED"),
     (InvalidTransition, 409, "SAFETY_EVENT_TRANSITION_INVALID"),
     (AggregateVersionConflict, 412, "AGGREGATE_VERSION_CONFLICT"),
@@ -120,6 +130,13 @@ def validate_idempotency_key(raw: Optional[str]) -> str:
     return raw
 
 
+def parse_if_match(raw: Optional[str]) -> int:
+    """If-Match 必須是雙引號包住的正整數版本，例如 ``"3"``。"""
+    if not isinstance(raw, str) or re.fullmatch(r'"[1-9][0-9]*"', raw) is None:
+        raise ValidationError('If-Match 必填且格式須為 "版本號"')
+    return int(raw[1:-1])
+
+
 def is_hash64(value: Any) -> bool:
     return isinstance(value, str) and _HASH64.fullmatch(value) is not None
 
@@ -144,12 +161,12 @@ def safety_event_view(row: Dict[str, Any]) -> Dict[str, Any]:
 def safety_event_detail_view(row: Dict[str, Any]) -> Dict[str, Any]:
     """SafetyEventDetail＝SafetyEvent＋evidence_summary＋transitions。
 
-    本 slice 不建立轉移歷史表（狀態轉移端點屬紅線/另卡），故 transitions 誠實回空陣列（[]），
-    不偽造固定轉移（避免對非 open/已結事件給出與實情不符的歷史）。evidence_summary 取自列的 jsonb。
+    transitions 取自 append-only 人工處理歷史；尚未處理的事件誠實回空陣列，不偽造固定轉移。
+    evidence_summary 取自事件列的 jsonb。
     """
     base = safety_event_view(row)
     base["evidence_summary"] = row.get("evidence_summary") or {}
-    base["transitions"] = []
+    base["transitions"] = row.get("transitions") or []
     return base
 
 

@@ -1,11 +1,12 @@
 """safety 應用層用例（PLATFORM-T09B slice 2/3）。
 
-對外三用例（經 api-host routes_safety 掛載）：
+對外用例（經 api-host routes_safety 掛載）：
 1. create_sos_event：收 CreateSosRequest → domain.build_event('sos',…, status=open, v1) → store.insert_open_event
    → 回 SosServerReceipt（server_receipt_id 記憶體生成、human_acknowledged 恆 false）。
-   **只建立一筆 open 事件**；絕不觸發對外發送（sos_transmissions）、升級通知（safety_escalation_steps）或任何狀態轉移（紅線，另卡）。
+   **只建立一筆 open 事件**；建立動作本身不觸發狀態轉移或外部通知。
 2. list_safety_events：列出當前情境（RLS）內事件。
 3. get_safety_event：單一事件詳情。
+4. apply_safety_event_action：接案、開始處理、人工分類與結案；絕不對外發送或替真人做安全決策。
 
 授權與承重：tenant/site 隔離＝0005 FORCE RLS（真機 adapter 在已注入情境連線執行）。本層不接受、不讀取任何租戶識別；一切經情境與 RLS。
 event_id＝client_event_id（§9.3 穩定事件 ID 由觸發端給；domain 確定性），dedupe_key 亦用 client_event_id。
@@ -14,14 +15,17 @@ SOS 冪等（blueprint/08 SAFE-SOS-001/002）：同 client_event_id＋**同** pa
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from . import api
+from modules.authorization.application import require_capability
 from modules.authorization.domain import PermissionDenied
-from .domain import ValidationError, build_event, is_uuid
+from .domain import CONFIRM_CLASSIFICATIONS, ValidationError, build_event, is_uuid
 from .ports import SafetyEventStore
 
 # SOS 由觸發端直接送、無 rule profile 評估：給確定性常數規則版本（schema varchar(32)）。
@@ -168,3 +172,62 @@ def get_safety_event(store: SafetyEventStore, event_id: str) -> Optional[Dict[st
     if not is_uuid(event_id):
         raise ValidationError("eventId 須為 UUID")
     return store.get_event(event_id)
+
+
+_ACTION_CAPABILITY = {
+    "acknowledge": "safety.event.acknowledge",
+    "start_response": "safety.event.start_response",
+    "confirm": "safety.event.confirm",
+    "resolve": "safety.event.resolve",
+}
+
+
+def apply_safety_event_action(store: SafetyEventStore, *, event_id: str, action: str,
+                              body: Dict[str, Any], principal_id: str,
+                              idempotency_key: str, expected_version: int) -> Dict[str, Any]:
+    """安全事件人工處理入口：範圍→權限→輸入→原子狀態轉移／分類。"""
+    if action not in _ACTION_CAPABILITY:
+        raise ValidationError("不支援的安全事件動作")
+    if not is_uuid(event_id):
+        raise ValidationError("eventId 須為 UUID")
+    if not isinstance(body, dict):
+        raise ValidationError("request body 必須是物件")
+    api.validate_idempotency_key(idempotency_key)
+    site_id = store.event_site_id(event_id)
+    if site_id is None:
+        raise api.EventNotFound("事件不存在或不在當前情境")
+    require_capability(store, principal_id=principal_id,
+                       capability_code=_ACTION_CAPABILITY[action], site_id=site_id)
+
+    if action in ("acknowledge", "start_response"):
+        allowed = {"reason_code", "note"}
+    elif action == "confirm":
+        allowed = {"classification", "reason_code", "note"}
+    else:
+        allowed = {"resolution_code", "note"}
+    extra = set(body) - allowed
+    missing = allowed - set(body)
+    if extra or missing:
+        raise ValidationError("欄位不符：missing=%s extra=%s" % (sorted(missing), sorted(extra)))
+
+    reason_code = body.get("resolution_code") if action == "resolve" else body.get("reason_code")
+    note = body.get("note")
+    if not isinstance(reason_code, str) or not (2 <= len(reason_code.strip()) <= 64):
+        raise ValidationError("reason/resolution code 須為 2..64 字元")
+    note_limit = 2000 if action == "resolve" else 1000
+    if not isinstance(note, str) or not (2 <= len(note.strip()) <= note_limit):
+        raise ValidationError("note 須為 2..%d 字元" % note_limit)
+    classification = body.get("classification") if action == "confirm" else None
+    if action == "confirm" and classification not in CONFIRM_CLASSIFICATIONS:
+        raise ValidationError("classification 不在允許列舉")
+
+    canonical = json.dumps({"event_id": event_id, "action": action, "body": body,
+                            "expected_version": expected_version},
+                           sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    request_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return store.apply_event_action(
+        event_id=event_id, action=action, expected_version=expected_version,
+        actor_id=principal_id, reason_code=reason_code.strip(), note=note,
+        classification=classification, idempotency_key=idempotency_key,
+        request_hash=request_hash,
+    )

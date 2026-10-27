@@ -1,7 +1,7 @@
 """safety 對外 port 介面（PLATFORM-T09B slice 2/3）。
 
 跨模組一律經此 port；不直接讀別模組的表。tenant/site 由情境＋RLS 決定（真機於 adapters/sql）。
-本 slice 只含「建立一筆 open SOS 事件＋列出/詳情查詢＋情境範圍判定」；不含狀態轉移、對外發送、升級通知（紅線，另卡）。
+本 port 包含事件建立、查詢、人工處理與情境範圍判定；不含對外發送或升級通知（紅線）。
 """
 from __future__ import annotations
 
@@ -11,6 +11,15 @@ from .domain import SafetyEvent
 
 
 class SafetyEventStore(Protocol):
+    def has_capability(self, principal_id: str, capability_code: str,
+                       site_id: Optional[str]) -> bool:
+        """在事件站點範圍內做 fail-closed capability 檢查。"""
+        ...
+
+    def event_site_id(self, event_id: str) -> Optional[str]:
+        """回事件所屬站點；不存在或不在情境時回 None。"""
+        ...
+
     def sos_trigger_authorized(self, principal_id: str, device_id: str, trigger_source: str) -> bool:
         """人員是否同時具有 SOS 能力、有效人裝授權與來源所需的 verified 裝置能力。"""
         ...
@@ -56,4 +65,11 @@ class SafetyEventStore(Protocol):
 
         供 SOS 冪等比對（SAFE-SOS-001/002）：回含 evidence_summary（存 payload_hash/server_receipt_id/simulated）的
         dict，或 None。"""
+        ...
+
+    def apply_event_action(self, *, event_id: str, action: str, expected_version: int,
+                           actor_id: str, reason_code: str, note: str,
+                           classification: Optional[str], idempotency_key: str,
+                           request_hash: str) -> Dict[str, Any]:
+        """以列鎖＋aggregate version 原子套用人工處理動作並寫 append-only 歷史。"""
         ...

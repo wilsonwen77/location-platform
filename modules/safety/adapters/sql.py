@@ -4,8 +4,8 @@ device/site 情境判定＋建立一筆 open 安全事件（INSERT safety_events
 在「已由 apps/api-host/db.request_context 注入情境（SET LOCAL ROLE app_api + app.*）」的連線上執行。
 承重鐵則（對齊 0005 schema、承接 T09B slice 1 已承重之不變量）：
 - installation_id/tenant_id 一律取 app.current_installation()/app.current_tenant()，不取 body。
-- 只 INSERT safety_events 一列（status 由 domain 恆為 open、aggregate_version=1）；
-  **不寫 sos_transmissions / safety_escalation_steps，不做任何狀態轉移**（紅線，另卡）。
+- 建立 SOS 時只 INSERT safety_events 一列；人工處理另以 domain 狀態機＋列鎖更新事件並寫 append-only 歷史。
+- **不寫 sos_transmissions / safety_escalation_steps**，不做任何外部通知。
 - DB 完整性錯誤轉領域例外：23505（open-dedupe）→DuplicateOpenEvent（由 application 依 SAFE-SOS-001/002 判冪等重放或 409）；
   23503/23514/23502→ValidationError（→400）；42501（RLS/無情境）→ValidationError（route 已先以 device_in_scope 擋 403）。
 """
@@ -18,8 +18,19 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 
-from ..api import ContextScopeDenied, DuplicateOpenEvent
-from ..domain import SafetyEvent, ValidationError, is_uuid
+from modules.authorization.adapters.sql import SqlCapabilityRepository
+from modules.authorization.domain import PermissionDenied
+from ..api import ContextScopeDenied, DuplicateOpenEvent, EventNotFound, IdempotencyConflict
+from ..domain import (
+    ActorContext,
+    AggregateVersionConflict,
+    SafetyEvent,
+    ValidationError,
+    apply_confirmation,
+    apply_transition,
+    is_uuid,
+    _restore_persisted_event,
+)
 
 # 事件之 device 須在當前 site 情境內（RLS 只隔離 tenant；site scope 另以 app.current_site_ids() 限制，
 # 否則同租戶跨 site 可互讀——Codex 模組複審 Major#1）。current_site_ids() 為 NULL＝全租戶 site 皆在情境。
@@ -53,6 +64,23 @@ def _row_to_event(r) -> Dict[str, Any]:
 class SqlSafetyStore:
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
+
+    def has_capability(self, principal_id: str, capability_code: str,
+                       site_id: Optional[str]) -> bool:
+        return SqlCapabilityRepository(self._conn).has_capability(
+            principal_id, capability_code, site_id)
+
+    def event_site_id(self, event_id: str) -> Optional[str]:
+        if not is_uuid(event_id):
+            return None
+        row = self._conn.execute(
+            text("SELECT d.site_id FROM safety_events e JOIN devices d "
+                 "ON d.tenant_id=e.tenant_id AND d.id=e.device_id "
+                 "WHERE e.id=CAST(:id AS uuid) "
+                 "AND (app.current_site_ids() IS NULL OR d.site_id=ANY(app.current_site_ids()))"),
+            {"id": event_id},
+        ).first()
+        return str(row[0]) if row is not None else None
 
     def sos_trigger_authorized(self, principal_id: str, device_id: str, trigger_source: str) -> bool:
         """Fail-closed SOS 授權：RBAC＋用途限定的人裝 grant＋來源所需裝置能力。"""
@@ -220,7 +248,27 @@ class SqlSafetyStore:
             text("SELECT " + _VIEW_COLS + " FROM safety_events WHERE id = CAST(:id AS uuid) AND " + _SITE_SCOPE_SQL),
             {"id": event_id},
         ).first()
-        return _row_to_event(row) if row is not None else None
+        if row is None:
+            return None
+        event = _row_to_event(row)
+        history = self._conn.execute(
+            text("SELECT t.from_status,t.to_status,t.actor_type,t.actor_id,t.occurred_at,"
+                 "t.reason_code,t.note,t.classification,t.action_code,t.aggregate_version "
+                 "FROM safety_event_transitions t JOIN safety_events e "
+                 "ON e.tenant_id=t.tenant_id AND e.id=t.event_id "
+                 "WHERE t.event_id=CAST(:id AS uuid) AND "
+                 "e.device_id IN (SELECT id FROM devices WHERE app.current_site_ids() IS NULL "
+                 "OR site_id=ANY(app.current_site_ids())) ORDER BY t.aggregate_version"),
+            {"id": event_id},
+        ).fetchall()
+        event["transitions"] = [{
+            "from_status": r[0], "to_status": r[1], "actor_type": r[2],
+            "actor_id": str(r[3]) if r[3] is not None else None,
+            "occurred_at": _iso(r[4]), "reason_code": r[5], "note": r[6],
+            "classification": r[7], "action_code": r[8],
+            "aggregate_version": int(r[9]),
+        } for r in history]
+        return event
 
     def find_open_by_dedupe(self, event_type: str, dedupe_key: str) -> Optional[Dict[str, Any]]:
         # 同 (event_type, dedupe_key) 之未結事件（open-dedupe 唯一範圍）；供 SOS 冪等比對。RLS＋site-scope 內。
@@ -232,3 +280,110 @@ class SqlSafetyStore:
             {"et": event_type, "dk": dedupe_key},
         ).first()
         return _row_to_event(row) if row is not None else None
+
+    def apply_event_action(self, *, event_id: str, action: str, expected_version: int,
+                           actor_id: str, reason_code: str, note: str,
+                           classification: Optional[str], idempotency_key: str,
+                           request_hash: str) -> Dict[str, Any]:
+        """原子人工處理：事件列鎖、domain 狀態機、樂觀鎖、冪等收據與 append-only 歷史。"""
+        capability = {
+            "acknowledge": "safety.event.acknowledge",
+            "start_response": "safety.event.start_response",
+            "confirm": "safety.event.confirm",
+            "resolve": "safety.event.resolve",
+        }.get(action)
+        if capability is None:
+            raise ValidationError("不支援的安全事件動作")
+        site_id = self.event_site_id(event_id)
+        if site_id is None:
+            raise EventNotFound("事件不存在或不在當前情境")
+        current_user = self._conn.execute(text("SELECT app.current_user_id()")).scalar()
+        if current_user is None or str(current_user) != actor_id:
+            raise PermissionDenied(capability)
+        if not self.has_capability(actor_id, capability, site_id):
+            raise PermissionDenied(capability)
+
+        params = {"id": event_id, "actor": actor_id, "reason": reason_code, "note": note,
+                  "classification": classification, "ikey": idempotency_key,
+                  "rhash": request_hash, "expected": expected_version, "action": action}
+
+        def replay_if_present() -> Optional[Dict[str, Any]]:
+            row = self._conn.execute(
+                text("SELECT t.request_hash,t.response_snapshot FROM safety_event_transitions t "
+                     "JOIN safety_events e ON e.tenant_id=t.tenant_id AND e.id=t.event_id "
+                     "WHERE t.event_id=CAST(:id AS uuid) AND t.idempotency_key=:ikey "
+                     "AND e.device_id IN (SELECT id FROM devices WHERE app.current_site_ids() IS NULL "
+                     "OR site_id=ANY(app.current_site_ids()))"), params).first()
+            if row is None:
+                return None
+            if row[0] != request_hash:
+                raise IdempotencyConflict("同一 Idempotency-Key 不可送不同內容")
+            return dict(row[1])
+
+        replay = replay_if_present()
+        if replay is not None:
+            return replay
+
+        cols = ("id,device_id,event_type,trigger_source,severity,status,dedupe_key,first_detected_at,"
+                "last_detected_at,rule_version,aggregate_version,asset_id,engineering_score,"
+                "acknowledged_by,resolution_code,resolution_note,cancel_source,cancel_reason")
+        row = self._conn.execute(
+            text("SELECT " + cols + " FROM safety_events WHERE id=CAST(:id AS uuid) AND "
+                 + _SITE_SCOPE_SQL + " FOR UPDATE"), params).first()
+        if row is None:
+            raise EventNotFound("事件不存在或不在當前情境")
+
+        # 等待另一交易列鎖後再次查冪等紀錄，避免同 key 競態誤報版本衝突。
+        replay = replay_if_present()
+        if replay is not None:
+            return replay
+
+        names = ("id", "device_id", "event_type", "trigger_source", "severity", "status",
+                 "dedupe_key", "first_detected_at", "last_detected_at", "rule_version",
+                 "aggregate_version", "asset_id", "engineering_score", "acknowledged_by",
+                 "resolution_code", "resolution_note", "cancel_source", "cancel_reason")
+        values = dict(zip(names, row))
+        for key in ("id", "device_id", "asset_id", "acknowledged_by"):
+            if values.get(key) is not None:
+                values[key] = str(values[key])
+        for key in ("first_detected_at", "last_detected_at"):
+            values[key] = _iso(values[key])
+        current = _restore_persisted_event(values)
+        actor = ActorContext(actor_id=actor_id, actor_kind="human", authorization_verified=True)
+        if action == "confirm":
+            updated = apply_confirmation(current, classification, expected_version, actor=actor)
+        else:
+            target = {"acknowledge": "acknowledged", "start_response": "in_progress",
+                      "resolve": "resolved"}.get(action)
+            if target is None:
+                raise ValidationError("不支援的安全事件動作")
+            updated = apply_transition(
+                current, target, expected_version, actor=actor,
+                resolution_code=(reason_code if action == "resolve" else None),
+                resolution_note=(note if action == "resolve" else None),
+            )
+
+        sets = ["status=:status", "aggregate_version=:new_version"]
+        params.update({"status": updated.status, "new_version": updated.aggregate_version})
+        if action == "acknowledge":
+            sets += ["acknowledged_by=CAST(:actor AS uuid)", "acknowledged_at=CURRENT_TIMESTAMP"]
+        if action == "resolve":
+            sets += ["resolution_code=:reason", "resolution_note=:note"]
+        changed = self._conn.execute(
+            text("UPDATE safety_events SET " + ",".join(sets) +
+                 " WHERE id=CAST(:id AS uuid) AND aggregate_version=:expected AND " + _SITE_SCOPE_SQL +
+                 " RETURNING " + _VIEW_COLS), params).first()
+        if changed is None:
+            raise AggregateVersionConflict("事件版本已被其他操作更新")
+        response = _row_to_event(changed)
+        response_json = json.dumps(response, ensure_ascii=False, separators=(",", ":"))
+        self._conn.execute(
+            text("INSERT INTO safety_event_transitions "
+                 "(installation_id,tenant_id,event_id,from_status,to_status,action_code,actor_type,actor_id,"
+                 "reason_code,note,classification,idempotency_key,request_hash,aggregate_version,response_snapshot) "
+                 "VALUES (app.current_installation(),app.current_tenant(),CAST(:id AS uuid),:from_status,:status,"
+                 ":action,'user',CAST(:actor AS uuid),:reason,:note,:classification,:ikey,:rhash,:new_version,"
+                 "CAST(:snapshot AS jsonb))"),
+            {**params, "from_status": current.status, "snapshot": response_json},
+        )
+        return response
