@@ -30,6 +30,9 @@ for _s in ("stdout", "stderr"):
 HERE = Path(__file__).resolve().parent
 PLATFORM_ROOT = HERE.parents[2]
 MIG_DIR = PLATFORM_ROOT / "infra" / "migrations"
+sys.path.insert(0, str(PLATFORM_ROOT))
+
+from scripts.evidence_output import EvidencePublishError, publish_evidence_text  # noqa: E402
 
 PINNED_DIGEST = "sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677"
 IMAGE = "postgis/postgis@" + PINNED_DIGEST
@@ -323,9 +326,12 @@ INSERT INTO safety_rule_profiles (id, installation_id, tenant_id, profile_code, 
         summary += "\n==== 總結 %d/%d PASS ====\n" % (sum(1 for r in results if r[1]), len(results))
         out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-T09B" / "commands" / "verify-safety-db-summary.txt"
         try:
-            out_f.parent.mkdir(parents=True, exist_ok=True)
-            out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
-        except Exception as ex:  # noqa: BLE001
+            publish_evidence_text(
+                out_f,
+                summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                evidence_root=PLATFORM_ROOT / "qf" / "evidence",
+            )
+        except EvidencePublishError as ex:
             print("WARN summary: %s" % ex, file=sys.stderr)
             ok = False
         print("\n" + summary, flush=True)

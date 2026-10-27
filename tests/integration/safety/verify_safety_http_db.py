@@ -53,6 +53,7 @@ from modules.safety.adapters.sql import SqlSafetyStore  # noqa: E402
 from modules.safety.api import ContextScopeDenied, DuplicateOpenEvent, SiteScopeDenied  # noqa: E402
 from modules.safety.application import create_sos_event, _replay_or_conflict  # noqa: E402
 from modules.safety.domain import build_event  # noqa: E402
+from scripts.evidence_output import EvidencePublishError, publish_evidence_text  # noqa: E402
 
 PINNED_DIGEST = "sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677"
 IMAGE = "postgis/postgis@" + PINNED_DIGEST
@@ -147,7 +148,6 @@ def main():
     dependency_without_0018 = "--dependency-without-0018" in sys.argv
     mutation_transition_authorize_all = "--mutation-transition-authorize-all" in sys.argv
     dependency_without_0019 = "--dependency-without-0019" in sys.argv
-    no_summary_write = "--no-summary-write" in sys.argv
     upgrade_bootstrap = "--upgrade-bootstrap" in sys.argv
     cn = "loc-t09b-http-%d" % int(time.time())
     rc, _, err = sh(["docker", "run", "-d", "--name", cn, "-p", "%d:5432" % HOST_PORT,
@@ -756,14 +756,16 @@ VALUES ('{INST}','{TA}','{DEV_A2}','motion.accelerometer','verified','provisioni
         ok = all(r[1] for r in results)
         summary = "\n".join("[%s] %s%s" % ("PASS" if o else "FAIL", n, (" :: " + d) if d else "") for n, o, d in results)
         summary += "\n==== 總結 %d/%d PASS ====" % (sum(1 for x in results if x[1]), len(results))
-        if not no_summary_write:
-            out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-SAFETY-HARDENING" / "commands" / "verify-safety-http-summary.txt"
-            try:
-                out_f.parent.mkdir(parents=True, exist_ok=True)
-                out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
-            except Exception as ex:  # noqa: BLE001
-                print("WARN summary: %s" % ex, file=sys.stderr)
-                ok = False
+        out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-SAFETY-HARDENING" / "commands" / "verify-safety-http-summary.txt"
+        try:
+            publish_evidence_text(
+                out_f,
+                summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                evidence_root=PLATFORM_ROOT / "qf" / "evidence",
+            )
+        except EvidencePublishError as ex:
+            print("WARN summary: %s" % ex, file=sys.stderr)
+            ok = False
         print("\n" + summary, flush=True)
         return 0 if ok else 1
     finally:

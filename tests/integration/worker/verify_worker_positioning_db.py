@@ -36,6 +36,7 @@ sys.path.insert(0, str(PLATFORM_ROOT))
 sys.path.insert(0, str(PLATFORM_ROOT / "apps" / "api-host" / "src"))
 sys.path.insert(0, str(PLATFORM_ROOT / "apps" / "worker" / "src"))
 
+from scripts.evidence_output import EvidencePublishError, publish_evidence_text  # noqa: E402
 from worker.db import make_worker_engine  # noqa: E402
 from worker.positioning_tick import run_tick_for_tenant  # noqa: E402
 
@@ -298,9 +299,12 @@ INSERT INTO observations (installation_id, tenant_id, site_id, batch_id, device_
         summary += "\n==== 總結 %d/%d PASS ====\n" % (sum(1 for x in results if x[1]), len(results))
         out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-T08-WORKER" / "commands" / "verify-worker-positioning-summary.txt"
         try:
-            out_f.parent.mkdir(parents=True, exist_ok=True)
-            out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
-        except Exception as ex:  # noqa: BLE001
+            publish_evidence_text(
+                out_f,
+                summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                evidence_root=PLATFORM_ROOT / "qf" / "evidence",
+            )
+        except EvidencePublishError as ex:
             print("WARN 無法寫 summary: %s" % ex, file=sys.stderr)
             ok = False
         print("\n" + summary, flush=True)

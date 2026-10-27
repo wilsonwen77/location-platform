@@ -28,6 +28,7 @@ MIG_DIR = PLATFORM_ROOT / "infra" / "migrations"
 sys.path.insert(0, str(PLATFORM_ROOT))
 sys.path.insert(0, str(PLATFORM_ROOT / "apps" / "api-host" / "src"))
 
+from scripts.evidence_output import EvidencePublishError, publish_evidence_text  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
@@ -82,9 +83,12 @@ def finish():
         sum(1 for item in results if item[1]), len(results))
     out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-ASSET-RBAC" / "commands" / "verify-assets-http-summary.txt"
     try:
-        out_f.parent.mkdir(parents=True, exist_ok=True)
-        out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
-    except Exception as exc:  # noqa: BLE001
+        publish_evidence_text(
+            out_f,
+            summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            evidence_root=PLATFORM_ROOT / "qf" / "evidence",
+        )
+    except EvidencePublishError as exc:
         print("WARN 無法寫 summary: %s" % exc, file=sys.stderr)
         ok = False
     print("\n" + summary, flush=True)

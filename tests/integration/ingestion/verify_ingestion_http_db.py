@@ -37,6 +37,7 @@ MIG_DIR = PLATFORM_ROOT / "infra" / "migrations"
 sys.path.insert(0, str(PLATFORM_ROOT))
 sys.path.insert(0, str(PLATFORM_ROOT / "apps" / "api-host" / "src"))
 
+from scripts.evidence_output import EvidencePublishError, publish_evidence_text  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from api_host.main import create_app  # noqa: E402
@@ -407,9 +408,12 @@ INSERT INTO asset_device_bindings (id, installation_id, tenant_id, asset_id, dev
         summary += "\n==== 總結 %d/%d PASS ====\n" % (sum(1 for x in results if x[1]), len(results))
         out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-T07C" / "commands" / "verify-ingestion-http-summary.txt"
         try:
-            out_f.parent.mkdir(parents=True, exist_ok=True)
-            out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"), encoding="utf-8")
-        except Exception as ex:  # noqa: BLE001
+            publish_evidence_text(
+                out_f,
+                summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                evidence_root=PLATFORM_ROOT / "qf" / "evidence",
+            )
+        except EvidencePublishError as ex:
             print("WARN 無法寫 summary: %s" % ex, file=sys.stderr)
             ok = False
         print("\n" + summary, flush=True)

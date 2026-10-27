@@ -30,6 +30,7 @@ PLATFORM_ROOT = HERE.parent
 # 讓 `import modules.identity...` 可用（modules 是 platform 根下的套件）。
 sys.path.insert(0, str(PLATFORM_ROOT))
 
+from scripts.evidence_output import EvidencePublishError, publish_evidence_text  # noqa: E402
 from modules.identity import jws  # noqa: E402
 from modules.identity.application import (  # noqa: E402
     ALL_ON, verify_access_token, without_check,
@@ -214,10 +215,12 @@ def main() -> int:
 
     out_f = PLATFORM_ROOT / "qf" / "evidence" / "PLATFORM-T04" / "commands" / "verify-auth-summary.txt"
     try:
-        out_f.parent.mkdir(parents=True, exist_ok=True)
-        out_f.write_text(summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                         encoding="utf-8")
-    except Exception as e:  # noqa: BLE001
+        publish_evidence_text(
+            out_f,
+            summary + "\n產生時間(本機)：" + time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            evidence_root=PLATFORM_ROOT / "qf" / "evidence",
+        )
+    except EvidencePublishError as e:
         print("WARN 無法寫 summary: %s" % e, file=sys.stderr)
         ok = False
 

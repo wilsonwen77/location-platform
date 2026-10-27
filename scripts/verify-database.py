@@ -29,6 +29,14 @@ PINNED_DIGEST = "sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0de
 IMAGE = "postgis/postgis@" + PINNED_DIGEST
 HERE = Path(__file__).resolve().parent
 MIG_DIR = HERE.parent / "infra" / "migrations"
+sys.path.insert(0, str(HERE.parent))
+
+from scripts.evidence_output import (  # noqa: E402
+    EvidencePublishError,
+    publication_requested,
+    publish_evidence_text,
+)
+
 PGUSER = "location"
 PGDB = "location"
 PGPW = "location_test_pw"
@@ -149,9 +157,10 @@ def main():
         _, roles, _ = psql(cn, "SELECT count(*) FROM pg_roles WHERE rolname IN ('app_owner','app_api','app_worker') AND (rolsuper OR rolbypassrls)")
         record("角色皆非 superuser/非 BYPASSRLS", roles.strip() == "0", "違反數=" + roles.strip())
 
-        # 5) 所有租戶表 FORCE RLS（排除 PostGIS spatial_ref_sys）
-        _, norls, _ = psql(cn, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname<>'spatial_ref_sys' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")
-        record("所有業務表 ENABLE+FORCE RLS", norls.strip() == "0", "未強制數=" + norls.strip())
+        # 5) 所有含 tenant_id 的租戶資料表 FORCE RLS。全域能力字典與角色範本
+        # 沒有 tenant_id，不能誤套客戶隔離，也不能被算成漏開 RLS。
+        _, norls, _ = psql(cn, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='tenant_id' AND a.attnum>0 AND NOT a.attisdropped) AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")
+        record("所有租戶資料表 ENABLE+FORCE RLS", norls.strip() == "0", "未強制數=" + norls.strip())
 
         # seed
         rc, _, err = psql_script(cn, f"""
@@ -474,24 +483,25 @@ VALUES ('{INST}','{TA}','{DEV_B}','motion.mutation','provisioning');
         record("MUTATION RLS 可偵測（關閉後 B 情境看得到全部>=2）", last(bsee).isdigit() and int(last(bsee)) >= 2,
                "關閉 RLS 後 B 看到=" + last(bsee))
 
-        # summary 證據寫出本身列為一項檢查，不吞失敗（Codex R1 Minor）。
-        # T05B：改寫 T05B 證據路徑（保留 T03/T05A accepted 的 verify-db-summary.txt 不被覆寫）。
+        # 一般驗收只預覽，不動 Git 追蹤中的正式 evidence；發布必須明確帶參數。
+        # T05B 路徑保留，避免誤覆 T03/T05A accepted 的 verify-db-summary.txt。
         out_f = HERE.parent / "qf" / "evidence" / "PLATFORM-T05B" / "commands" / "verify-db-summary.txt"
-        sw_ok, sw_detail = True, "writable"
-        try:
-            out_f.parent.mkdir(parents=True, exist_ok=True)
-            out_f.write_text("probe", encoding="utf-8")
-        except Exception as e:  # noqa: BLE001
-            sw_ok, sw_detail = False, str(e)
-        record("summary 證據可寫出（不吞失敗）", sw_ok, sw_detail)
+        record(
+            "summary 證據模式",
+            True,
+            "explicit publish" if publication_requested() else "preview only; repository unchanged",
+        )
 
         ok = all(r[1] for r in results)
         summary = "\n".join(("[%s] %s%s" % ("PASS" if o else "FAIL", n, (" :: " + d) if d else "")) for n, o, d in results)
         summary += "\n==== 總結 %d/%d PASS ====\n" % (sum(1 for r in results if r[1]), len(results))
-        # 供 final gate 的 MT outputPath 新鮮度檢查（每次重跑重新產生）；寫失敗則整體非零。
         try:
-            out_f.write_text(summary, encoding="utf-8")
-        except Exception as e:  # noqa: BLE001
+            publish_evidence_text(
+                out_f,
+                summary,
+                evidence_root=HERE.parent / "qf" / "evidence",
+            )
+        except EvidencePublishError as e:
             print("WARN 無法寫 summary: %s" % e, file=sys.stderr)
             ok = False
         print("\n" + summary, flush=True)
