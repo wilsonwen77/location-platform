@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import maplibregl, { type StyleSpecification } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { CopApi, CopApiProblem } from "./api";
+import {
+  geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
+} from "./model";
+
+const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
+const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
+
+// 底圖：POC 先用公開 OSM 光柵瓦片；正式底圖來源＝Wilson 決策（規格 22 §停止條件、13 §6 圖磚另審）。
+const BASE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: "© OpenStreetMap contributors",
+    },
+  },
+  layers: [{ id: "osm", type: "raster", source: "osm" }],
+};
+
+interface Props {
+  token: string;
+  siteIds: string[];
+}
+
+export function CopConsole({ token, siteIds }: Props) {
+  const api = useMemo(() => new CopApi(token), [token]);
+  const [siteId, setSiteId] = useState<string>(siteIds[0] ?? "");
+  const [data, setData] = useState<LatestPositions | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<LivePosition | null>(null);
+  const [mode, setMode] = useState<"2d" | "3d">("2d");
+
+  const mapContainer = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const fittedRef = useRef(false);
+
+  // 初始化地圖一次
+  useEffect(() => {
+    if (!mapContainer.current || mapRef.current) return;
+    const map = new maplibregl.Map({
+      container: mapContainer.current,
+      style: BASE_STYLE,
+      center: [121.5, 25.03],
+      zoom: 11,
+    });
+    map.addControl(new maplibregl.NavigationControl({}), "top-right");
+    mapRef.current = map;
+    return () => { map.remove(); mapRef.current = null; };
+  }, []);
+
+  // 載入最新位置＋10 秒輪詢
+  useEffect(() => {
+    if (!siteId) return;
+    let alive = true;
+    fittedRef.current = false;
+    async function load() {
+      setLoading(true);
+      try {
+        const res = await api.latestPositions(siteId);
+        if (alive) { setData(res); setError(null); }
+      } catch (e) {
+        if (alive) setError(e instanceof CopApiProblem ? `${e.code}：${e.message}` : "無法取得位置");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+    load();
+    const t = setInterval(load, POLL_MS);
+    return () => { alive = false; clearInterval(t); };
+  }, [api, siteId]);
+
+  // 位置更新→重畫 marker（規格 05 W02：stale 灰；點擊開摘要卡）
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !data || mode !== "2d") return;
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
+    const pts = geoPositions(data.items);
+    const now = Date.now();
+    for (const p of pts) {
+      const ageMs = now - new Date(p.estimatedAt).getTime();
+      const stale = p.qualityBand === "stale" || ageMs > STALE_MS;
+      const el = document.createElement("button");
+      el.className = "cop-marker";
+      el.style.cssText =
+        `width:16px;height:16px;border-radius:50%;border:2px solid #fff;cursor:pointer;` +
+        `background:${stale ? "#9ca3af" : qualityColor(p.qualityBand)};` +
+        `box-shadow:0 0 0 2px rgba(0,0,0,.15)`;
+      el.title = p.assetId;
+      el.onclick = () => setSelected(p);
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([p.longitude as number, p.latitude as number])
+        .addTo(map);
+      markersRef.current.push(marker);
+    }
+    if (!fittedRef.current && pts.length > 0) {
+      const b = new maplibregl.LngLatBounds();
+      pts.forEach((p) => b.extend([p.longitude as number, p.latitude as number]));
+      map.fitBounds(b, { padding: 60, maxZoom: 17, duration: 400 });
+      fittedRef.current = true;
+    }
+  }, [data, mode]);
+
+  const geo = data ? geoPositions(data.items) : [];
+  const counts = {
+    total: data?.items.length ?? 0,
+    onMap: geo.length,
+    stale: (data?.items ?? []).filter((p) => p.qualityBand === "stale").length,
+  };
+
+  return (
+    <section className="cop-console">
+      <header className="cop-head">
+        <div>
+          <h2>營運總覽／作戰圖</h2>
+          <p className="cop-sub">即時態勢感知（軍民兩用）。2D 為定位真相；3D 實景為衍生視圖。</p>
+        </div>
+        <div className="cop-controls">
+          {siteIds.length > 1 && (
+            <select value={siteId} onChange={(e) => { setSiteId(e.target.value); setSelected(null); }}>
+              {siteIds.map((id) => <option key={id} value={id}>{id}</option>)}
+            </select>
+          )}
+          <div className="cop-mode" role="group" aria-label="地圖模式">
+            <button aria-current={mode === "2d" ? "page" : undefined} onClick={() => setMode("2d")}>2D</button>
+            <button aria-current={mode === "3d" ? "page" : undefined} onClick={() => setMode("3d")}>3D 實景</button>
+          </div>
+        </div>
+      </header>
+
+      <div className="cop-body">
+        <aside className="cop-side">
+          <div className="cop-stat"><b>{counts.total}</b><span>追蹤中物件</span></div>
+          <div className="cop-stat"><b>{counts.onMap}</b><span>地圖上可定位</span></div>
+          <div className="cop-stat"><b>{counts.stale}</b><span>位置過期</span></div>
+          {data && <p className="cop-updated">最後更新：{new Date(data.serverTime).toLocaleTimeString()}</p>}
+          {loading && !data && <p className="cop-skel">載入中…</p>}
+          {error && <p className="cop-error" role="alert">{error}</p>}
+          {data && counts.onMap === 0 && !error && (
+            <p className="cop-empty">尚未收到位置。請確認裝置上報與站點選擇。</p>
+          )}
+        </aside>
+
+        <div className="cop-map-wrap">
+          {mode === "2d" ? (
+            <div ref={mapContainer} className="cop-map" />
+          ) : (
+            <div className="cop-3d-placeholder">
+              <b>3D 實景（非即時）</b>
+              <span>沉浸 3D 作戰圖排 Phase2/3（Cesium＋實景 3D 圖磚）。目前請用 2D 作為營運真相。</span>
+            </div>
+          )}
+
+          {selected && (
+            <div className="cop-card" role="dialog" aria-label="物件摘要">
+              <button className="cop-card-x" onClick={() => setSelected(null)} aria-label="關閉">×</button>
+              <h3>物件 {selected.assetId.slice(0, 8)}</h3>
+              <dl>
+                <dt>時間</dt><dd>{new Date(selected.estimatedAt).toLocaleString()}</dd>
+                <dt>品質</dt><dd><span style={{ color: qualityColor(selected.qualityBand) }}>●</span> {qualityLabel(selected.qualityBand)}（{selected.qualityScore}）</dd>
+                <dt>來源</dt><dd>{selected.sourceType}{selected.simulated ? "（模擬）" : ""}</dd>
+                <dt>座標</dt><dd>{selected.latitude?.toFixed(5)}, {selected.longitude?.toFixed(5)}</dd>
+              </dl>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

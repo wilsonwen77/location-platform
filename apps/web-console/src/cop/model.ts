@@ -1,0 +1,88 @@
+// 態勢感知作戰圖（COP）資料模型：規格 22 §一（室外 GPS 模式）＋ 05 W02。
+// 讀 GET /v1/positions/latest 回傳 {items, server_time}；每筆為 PositionEstimate（契約 03）。
+
+export type QualityBand = "excellent" | "good" | "fair" | "poor" | "stale";
+
+export interface LivePosition {
+  id: string;
+  assetId: string;
+  estimatedAt: string;
+  sourceType: string;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyM: number | null;
+  floorId: string | null;
+  localX: number | null;
+  localY: number | null;
+  zoneId: string | null;
+  qualityScore: number;
+  qualityBand: QualityBand;
+  simulated: boolean;
+}
+
+export interface LatestPositions {
+  items: LivePosition[];
+  serverTime: string;
+}
+
+const BANDS: QualityBand[] = ["excellent", "good", "fair", "poor", "stale"];
+
+function toNum(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+function toStr(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+function normalizePosition(raw: unknown): LivePosition {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const band = BANDS.includes(r.quality_band as QualityBand) ? (r.quality_band as QualityBand) : "stale";
+  return {
+    id: toStr(r.id) ?? "",
+    assetId: toStr(r.asset_id) ?? "",
+    estimatedAt: toStr(r.estimated_at) ?? "",
+    sourceType: toStr(r.source_type) ?? "unknown",
+    latitude: toNum(r.latitude),
+    longitude: toNum(r.longitude),
+    accuracyM: toNum(r.accuracy_m),
+    floorId: toStr(r.floor_id),
+    localX: toNum(r.local_x),
+    localY: toNum(r.local_y),
+    zoneId: toStr(r.zone_id),
+    qualityScore: toNum(r.quality_score) ?? 0,
+    qualityBand: band,
+    simulated: r.simulated === true,
+  };
+}
+
+export function normalizeLatestPositions(raw: unknown): LatestPositions {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const items = Array.isArray(r.items) ? r.items.map(normalizePosition) : [];
+  return { items, serverTime: toStr(r.server_time) ?? new Date().toISOString() };
+}
+
+// 規格 05 W02：stale=灰；品質越高越綠。顏色為 marker 用。
+export function qualityColor(band: QualityBand): string {
+  switch (band) {
+    case "excellent": return "#16a34a";
+    case "good": return "#65a30d";
+    case "fair": return "#ca8a04";
+    case "poor": return "#dc2626";
+    case "stale": default: return "#9ca3af";
+  }
+}
+
+export function qualityLabel(band: QualityBand): string {
+  switch (band) {
+    case "excellent": return "極佳";
+    case "good": return "良好";
+    case "fair": return "普通";
+    case "poor": return "不佳";
+    case "stale": default: return "過期";
+  }
+}
+
+// 只有帶經緯度的點才能畫在 2D 世界地圖上（室內 local_x/y 另模式，規格 22 §一）。
+export function geoPositions(items: LivePosition[]): LivePosition[] {
+  return items.filter((p) => p.latitude !== null && p.longitude !== null);
+}
