@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
-import { layers, namedFlavor } from "@protomaps/basemaps";
 
 // 註冊 pmtiles 協定（自架向量底圖）；一次即可。
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
@@ -16,18 +15,30 @@ import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePositi
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
 
-// 自架向量底圖：PMTiles（台灣＋外島，go-pmtiles 從 OSM/Protomaps 抽取、自行供應，無限流、可離線）。
-// 字型/圖示暫用 Protomaps 公開資產（離線版另行打包）；正式發布可推上 Cloudflare R2+CDN。
+// 自架向量底圖：PMTiles（台灣＋外島，planetiler 從原始 OSM 自建、OpenMapTiles schema、多語已烘入）。
+// CJK 以 localIdeographFontFamily 用系統字型渲染（免下載巨大中文字型包）；拉丁字型暫用 openmaptiles 公開 glyphs（離線版另打包）。
 function buildBaseStyle(): StyleSpecification {
-  const pmUrl = `pmtiles://${window.location.origin}/basemap/taiwan.pmtiles`;
+  const pmUrl = `pmtiles://${window.location.origin}/basemap/taiwan.pmtiles?v=omt1`;
+  const nameExpr: unknown = ["coalesce", ["get", "name:zh-Hant"], ["get", "name:zh"], ["get", "name"], ["get", "name:en"]];
   return {
     version: 8,
     glyphs: "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
-    sprite: "https://protomaps.github.io/basemaps-assets/sprites/v4/light",
     sources: {
-      protomaps: { type: "vector", url: pmUrl, attribution: "© OpenStreetMap" },
+      omt: { type: "vector", url: pmUrl, attribution: "© OpenMapTiles © OpenStreetMap contributors" },
     },
-    layers: layers("protomaps", namedFlavor("light"), { lang: "zh-Hant" }) as StyleSpecification["layers"],
+    layers: [
+      { id: "bg", type: "background", paint: { "background-color": "#f6f4ef" } },
+      { id: "landcover", type: "fill", source: "omt", "source-layer": "landcover", paint: { "fill-color": "#e3ecd8", "fill-opacity": 0.6 } },
+      { id: "park", type: "fill", source: "omt", "source-layer": "park", paint: { "fill-color": "#d6e8c8", "fill-opacity": 0.55 } },
+      { id: "water", type: "fill", source: "omt", "source-layer": "water", paint: { "fill-color": "#a9cfe6" } },
+      { id: "waterway", type: "line", source: "omt", "source-layer": "waterway", paint: { "line-color": "#a9cfe6", "line-width": 1 } },
+      { id: "building", type: "fill", source: "omt", "source-layer": "building", minzoom: 13, paint: { "fill-color": "#e2dacd", "fill-opacity": 0.7 } },
+      { id: "road", type: "line", source: "omt", "source-layer": "transportation", paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 14, 2, 18, 8] } },
+      { id: "road-major", type: "line", source: "omt", "source-layer": "transportation", filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]], paint: { "line-color": "#f4c77b", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1, 14, 4, 18, 14] } },
+      { id: "boundary", type: "line", source: "omt", "source-layer": "boundary", filter: ["<=", ["get", "admin_level"], 4], paint: { "line-color": "#9aa0a6", "line-width": 1, "line-dasharray": [2, 2] } },
+      { id: "place-label", type: "symbol", source: "omt", "source-layer": "place", layout: { "text-field": nameExpr, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 12, 16] }, paint: { "text-color": "#333", "text-halo-color": "#fff", "text-halo-width": 1.4 } },
+      { id: "road-label", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13, layout: { "symbol-placement": "line", "text-field": nameExpr, "text-font": ["Noto Sans Regular"], "text-size": 11 }, paint: { "text-color": "#555", "text-halo-color": "#fff", "text-halo-width": 1.2 } },
+    ] as StyleSpecification["layers"],
   };
 }
 
@@ -68,6 +79,7 @@ export function CopConsole({ token, siteIds }: Props) {
       style: buildBaseStyle(),
       center: [121.5, 25.03],
       zoom: 11,
+      localIdeographFontFamily: "sans-serif", // CJK 用系統字型渲染，免下載中文字型包
     });
     map.addControl(new maplibregl.NavigationControl({}), "top-right");
     mapRef.current = map;
