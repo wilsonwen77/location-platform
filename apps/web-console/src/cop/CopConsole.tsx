@@ -22,7 +22,7 @@ function buildBaseStyle(): StyleSpecification {
   const nameExpr: unknown = ["coalesce", ["get", "name:zh-Hant"], ["get", "name:zh"], ["get", "name"], ["get", "name:en"]];
   return {
     version: 8,
-    glyphs: "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
+    glyphs: `${window.location.origin}/fonts/{fontstack}/{range}.pbf`,
     sources: {
       omt: { type: "vector", url: pmUrl, attribution: "© OpenMapTiles © OpenStreetMap contributors" },
     },
@@ -36,8 +36,8 @@ function buildBaseStyle(): StyleSpecification {
       { id: "road", type: "line", source: "omt", "source-layer": "transportation", paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 14, 2, 18, 8] } },
       { id: "road-major", type: "line", source: "omt", "source-layer": "transportation", filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]], paint: { "line-color": "#f4c77b", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1, 14, 4, 18, 14] } },
       { id: "boundary", type: "line", source: "omt", "source-layer": "boundary", filter: ["<=", ["get", "admin_level"], 4], paint: { "line-color": "#9aa0a6", "line-width": 1, "line-dasharray": [2, 2] } },
-      { id: "place-label", type: "symbol", source: "omt", "source-layer": "place", layout: { "text-field": nameExpr, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 12, 16] }, paint: { "text-color": "#333", "text-halo-color": "#fff", "text-halo-width": 1.4 } },
-      { id: "road-label", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13, layout: { "symbol-placement": "line", "text-field": nameExpr, "text-font": ["Noto Sans Regular"], "text-size": 11 }, paint: { "text-color": "#555", "text-halo-color": "#fff", "text-halo-width": 1.2 } },
+      { id: "place-label", type: "symbol", source: "omt", "source-layer": "place", layout: { "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 12, 16] }, paint: { "text-color": "#333", "text-halo-color": "#fff", "text-halo-width": 1.4 } },
+      { id: "road-label", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13, layout: { "symbol-placement": "line", "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": 11 }, paint: { "text-color": "#555", "text-halo-color": "#fff", "text-halo-width": 1.2 } },
     ] as StyleSpecification["layers"],
   };
 }
