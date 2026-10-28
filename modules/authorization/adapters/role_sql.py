@@ -175,13 +175,10 @@ class SqlRoleRepository:
             "(app.current_installation(),app.current_tenant(),:code,:code,'active') "
             "ON CONFLICT (tenant_id,code) DO UPDATE SET status='active' RETURNING id"
         ), {"code": row.role_code}).scalar_one()
+        # 0020：runtime 授權改走受信任的 SECURITY DEFINER 函式；app_api 已被 REVOKE
+        # role_capability_grants 的直接 INSERT/DELETE（C2-D 信任邊界下沉）。
         self._conn.execute(text(
-            "DELETE FROM role_capability_grants WHERE role_id=:role_id"
-        ), {"role_id": role_id})
-        self._conn.execute(text(
-            "INSERT INTO role_capability_grants (installation_id,tenant_id,role_id,capability_code) "
-            "SELECT app.current_installation(),app.current_tenant(),CAST(:role_id AS uuid),capability_code "
-            "FROM tenant_role_revision_capabilities WHERE revision_id=CAST(:rid AS uuid)"
+            "SELECT app.apply_role_revision_grants(CAST(:role_id AS uuid), CAST(:rid AS uuid))"
         ), {"role_id": role_id, "rid": revision_id})
         self._conn.execute(text(
             "UPDATE tenant_role_revisions SET status='RETIRED',row_version=row_version+1,updated_at=now() "
