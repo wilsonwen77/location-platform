@@ -203,7 +203,7 @@ export default function App() {
     {currentUser ? <><nav className="module-switch" aria-label="總控台模組">
       <button aria-current={workspaceModule === "roles" ? "page" : undefined} onClick={() => setWorkspaceModule("roles")}><span>01</span>角色與權限</button>
       <button aria-current={workspaceModule === "safety" ? "page" : undefined} onClick={() => setWorkspaceModule("safety")}><span>02</span>安全事件</button>
-      <button aria-current={workspaceModule === "cop" ? "page" : undefined} onClick={() => setWorkspaceModule("cop")}><span>03</span>作戰圖</button>
+      <button aria-current={workspaceModule === "cop" ? "page" : undefined} onClick={() => setWorkspaceModule("cop")}><span>03</span>區域防護地圖</button>
     </nav>
 
     {workspaceModule === "cop" ? <CopConsole key={`cop:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : <><nav className="mode-switch" aria-label="角色管理工作">

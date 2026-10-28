@@ -5,6 +5,7 @@ import { CopApi, CopApiProblem } from "./api";
 import {
   geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
+import { SAMPLE_SHELTERS, SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
@@ -36,6 +37,8 @@ export function CopConsole({ token, siteIds }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<LivePosition | null>(null);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
+  const [showShelters, setShowShelters] = useState(true);
+  const sheltersRef = useRef<maplibregl.Marker[]>([]);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -109,6 +112,29 @@ export function CopConsole({ token, siteIds }: Props) {
     }
   }, [data, mode]);
 
+  // 防護圖層：避難所 marker（方形，與圓形定位點區隔）
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mode !== "2d") return;
+    sheltersRef.current.forEach((m) => m.remove());
+    sheltersRef.current = [];
+    if (!showShelters) return;
+    for (const s of SAMPLE_SHELTERS) {
+      const el = document.createElement("button");
+      el.style.cssText =
+        `width:14px;height:14px;border:2px solid #fff;cursor:pointer;background:${SHELTER_COLORS[s.kind]};` +
+        `box-shadow:0 0 0 2px rgba(0,0,0,.2)`;
+      el.title = `${SHELTER_LABELS[s.kind]}｜${s.name}`;
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([s.lng, s.lat])
+        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(
+          `${SHELTER_LABELS[s.kind]}｜${s.name}` + (s.capacity ? `｜容納 ${s.capacity} 人` : "") +
+          (s.hazards ? `｜${s.hazards.join("/")}` : "")))
+        .addTo(map);
+      sheltersRef.current.push(marker);
+    }
+  }, [showShelters, mode, data]);
+
   const geo = data ? geoPositions(data.items) : [];
   const counts = {
     total: data?.items.length ?? 0,
@@ -120,8 +146,8 @@ export function CopConsole({ token, siteIds }: Props) {
     <section className="cop-console">
       <header className="cop-head">
         <div>
-          <h2>營運總覽／作戰圖</h2>
-          <p className="cop-sub">即時態勢感知（軍民兩用）。2D 為定位真相；3D 實景為衍生視圖。</p>
+          <h2>區域防護地圖</h2>
+          <p className="cop-sub">即時態勢感知＋防護圖層（防空避難室／颱風水災應變機構／避難場域）。2D 為定位真相；3D 實景為衍生視圖。</p>
         </div>
         <div className="cop-controls">
           {siteIds.length > 1 && (
@@ -141,6 +167,14 @@ export function CopConsole({ token, siteIds }: Props) {
           <div className="cop-stat"><b>{counts.total}</b><span>追蹤中物件</span></div>
           <div className="cop-stat"><b>{counts.onMap}</b><span>地圖上可定位</span></div>
           <div className="cop-stat"><b>{counts.stale}</b><span>位置過期</span></div>
+          <div className="cop-layer">
+            <label className="cop-check"><input type="checkbox" checked={showShelters} onChange={(e) => setShowShelters(e.target.checked)} /> 防護圖層（避難所）</label>
+            <div className="cop-legend">
+              <span><i style={{ background: SHELTER_COLORS.air_raid }} />{SHELTER_LABELS.air_raid}</span>
+              <span><i style={{ background: SHELTER_COLORS.evacuation }} />{SHELTER_LABELS.evacuation}</span>
+            </div>
+            <p className="cop-note">範例點位；正式接 data.gov.tw（警政署防空避難／消防署避難收容）。</p>
+          </div>
           {data && <p className="cop-updated">最後更新：{new Date(data.serverTime).toLocaleTimeString()}</p>}
           {loading && !data && <p className="cop-skel">載入中…</p>}
           {error && <p className="cop-error" role="alert">{error}</p>}
