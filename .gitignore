@@ -13,3 +13,7 @@ tsconfig.tsbuildinfo
 !.env.example
 .DS_Store
 Thumbs.db
+
+# 自架底圖產物與工具（大檔，由 scripts/build-basemap-taiwan.sh 產生，不進版控）
+apps/web-console/public/basemap/*.pmtiles
+scripts/.tools/

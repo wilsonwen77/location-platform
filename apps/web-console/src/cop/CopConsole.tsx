@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { Protocol } from "pmtiles";
+import { layers, namedFlavor } from "@protomaps/basemaps";
+
+// 註冊 pmtiles 協定（自架向量底圖）；一次即可。
+maplibregl.addProtocol("pmtiles", new Protocol().tile);
 import { CopApi, CopApiProblem } from "./api";
 import {
   geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
@@ -11,19 +16,20 @@ import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePositi
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
 
-// 底圖：POC 先用公開 OSM 光柵瓦片；正式底圖來源＝Wilson 決策（規格 22 §停止條件、13 §6 圖磚另審）。
-const BASE_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256,
-      attribution: "© OpenStreetMap contributors",
+// 自架向量底圖：PMTiles（台灣＋外島，go-pmtiles 從 OSM/Protomaps 抽取、自行供應，無限流、可離線）。
+// 字型/圖示暫用 Protomaps 公開資產（離線版另行打包）；正式發布可推上 Cloudflare R2+CDN。
+function buildBaseStyle(): StyleSpecification {
+  const pmUrl = `pmtiles://${window.location.origin}/basemap/taiwan.pmtiles`;
+  return {
+    version: 8,
+    glyphs: "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
+    sprite: "https://protomaps.github.io/basemaps-assets/sprites/v4/light",
+    sources: {
+      protomaps: { type: "vector", url: pmUrl, attribution: "© OpenStreetMap" },
     },
-  },
-  layers: [{ id: "osm", type: "raster", source: "osm" }],
-};
+    layers: layers("protomaps", namedFlavor("light"), { lang: "zh-Hant" }) as StyleSpecification["layers"],
+  };
+}
 
 interface Props {
   token: string;
@@ -59,7 +65,7 @@ export function CopConsole({ token, siteIds }: Props) {
     if (!mapContainer.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: mapContainer.current,
-      style: BASE_STYLE,
+      style: buildBaseStyle(),
       center: [121.5, 25.03],
       zoom: 11,
     });
