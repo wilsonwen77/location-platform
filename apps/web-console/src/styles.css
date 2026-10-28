@@ -145,4 +145,6 @@ textarea { resize: vertical; line-height: 1.45; }
 .cop-legend span { display: flex; align-items: center; gap: 6px; }
 .cop-legend i { width: 11px; height: 11px; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); display: inline-block; }
 .cop-note { font-size: .72rem; color: #8a98a3; margin: 2px 0 0; }
+.cop-asset { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid #999; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.3); padding: 0; }
+.cop-filter { display: flex; align-items: center; gap: 6px; font-size: .78rem; }
 @media (max-width: 720px) { .cop-body { grid-template-columns: 1fr; } .cop-side { border-right: 0; border-bottom: 1px solid var(--line); } .cop-map-wrap { min-height: 420px; } }

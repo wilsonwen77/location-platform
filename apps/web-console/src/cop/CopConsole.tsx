@@ -6,6 +6,7 @@ import {
   geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
 import { SAMPLE_SHELTERS, SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
+import { SAMPLE_DEPLOYMENT, ASSET_META, ASSET_KINDS, type AssetKind } from "./deployment";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
@@ -39,6 +40,9 @@ export function CopConsole({ token, siteIds }: Props) {
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [showShelters, setShowShelters] = useState(true);
   const sheltersRef = useRef<maplibregl.Marker[]>([]);
+  const [showDeployment, setShowDeployment] = useState(true);
+  const [kindFilter, setKindFilter] = useState<Set<AssetKind>>(new Set(ASSET_KINDS));
+  const deployRef = useRef<maplibregl.Marker[]>([]);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -135,6 +139,37 @@ export function CopConsole({ token, siteIds }: Props) {
     }
   }, [showShelters, mode, data]);
 
+  // 佈置層：自方資產 marker（emoji pill，依類型；受類型篩選）
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mode !== "2d") return;
+    deployRef.current.forEach((m) => m.remove());
+    deployRef.current = [];
+    if (!showDeployment) return;
+    for (const a of SAMPLE_DEPLOYMENT) {
+      if (!kindFilter.has(a.kind)) continue;
+      const meta = ASSET_META[a.kind];
+      const el = document.createElement("button");
+      el.className = "cop-asset";
+      el.style.cssText = `border-color:${meta.color}`;
+      el.textContent = meta.glyph;
+      el.title = `${meta.label}｜${a.name}`;
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([a.lng, a.lat])
+        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(`${meta.label}｜${a.name}`))
+        .addTo(map);
+      deployRef.current.push(marker);
+    }
+  }, [showDeployment, kindFilter, mode, data]);
+
+  function toggleKind(k: AssetKind) {
+    setKindFilter((prev) => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k); else next.add(k);
+      return next;
+    });
+  }
+
   const geo = data ? geoPositions(data.items) : [];
   const counts = {
     total: data?.items.length ?? 0,
@@ -174,6 +209,15 @@ export function CopConsole({ token, siteIds }: Props) {
               <span><i style={{ background: SHELTER_COLORS.evacuation }} />{SHELTER_LABELS.evacuation}</span>
             </div>
             <p className="cop-note">範例點位；正式接 data.gov.tw（警政署防空避難／消防署避難收容）。</p>
+          </div>
+          <div className="cop-layer">
+            <label className="cop-check"><input type="checkbox" checked={showDeployment} onChange={(e) => setShowDeployment(e.target.checked)} /> 佈置層（自方資產）</label>
+            <div className="cop-legend">
+              {ASSET_KINDS.map((k) => (
+                <label key={k} className="cop-filter"><input type="checkbox" checked={kindFilter.has(k)} onChange={() => toggleKind(k)} /><span>{ASSET_META[k].glyph} {ASSET_META[k].label}</span></label>
+              ))}
+            </div>
+            <p className="cop-note">範例部署；之後接後端資產類型即換真資料（另卡）。</p>
           </div>
           {data && <p className="cop-updated">最後更新：{new Date(data.serverTime).toLocaleTimeString()}</p>}
           {loading && !data && <p className="cop-skel">載入中…</p>}
