@@ -147,4 +147,13 @@ textarea { resize: vertical; line-height: 1.45; }
 .cop-note { font-size: .72rem; color: #8a98a3; margin: 2px 0 0; }
 .cop-asset { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid #999; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.3); padding: 0; }
 .cop-filter { display: flex; align-items: center; gap: 6px; font-size: .78rem; }
+.cop-planned { width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.6); border: 2px dashed #999; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; opacity: .75; padding: 0; }
+.cop-sim { display: flex; gap: 6px; }
+.cop-sim button { flex: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #0f2436; color: #e8eef3; cursor: pointer; font-size: .8rem; }
+.cop-sim-reset { flex: 0 0 auto !important; background: #eef2f5 !important; color: #0f2436 !important; }
+.cop-alert-btn { width: 100%; padding: 8px; border: 1px solid #b42318; border-radius: 6px; background: #fff; color: #b42318; cursor: pointer; font-weight: 600; font-size: .85rem; }
+.cop-alert-btn.on { background: #b42318; color: #fff; }
+.cop-alert-banner { position: absolute; top: 0; left: 0; right: 0; z-index: 5; background: #b42318; color: #fff; padding: 8px 14px; font-size: .85rem; font-weight: 600; text-align: center; animation: copPulse 1.2s ease-in-out infinite; }
+@keyframes copPulse { 0%,100% { opacity: 1; } 50% { opacity: .78; } }
+@media (prefers-reduced-motion: reduce) { .cop-alert-banner { animation: none; } }
 @media (max-width: 720px) { .cop-body { grid-template-columns: 1fr; } .cop-side { border-right: 0; border-bottom: 1px solid var(--line); } .cop-map-wrap { min-height: 420px; } }

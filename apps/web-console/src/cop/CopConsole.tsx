@@ -6,7 +6,7 @@ import {
   geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
 import { SAMPLE_SHELTERS, SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
-import { SAMPLE_DEPLOYMENT, ASSET_META, ASSET_KINDS, type AssetKind } from "./deployment";
+import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
@@ -43,6 +43,11 @@ export function CopConsole({ token, siteIds }: Props) {
   const [showDeployment, setShowDeployment] = useState(true);
   const [kindFilter, setKindFilter] = useState<Set<AssetKind>>(new Set(ASSET_KINDS));
   const deployRef = useRef<maplibregl.Marker[]>([]);
+  const [playing, setPlaying] = useState(false);
+  const [simStep, setSimStep] = useState(0);
+  const [showPlanned, setShowPlanned] = useState(false);
+  const plannedRef = useRef<maplibregl.Marker[]>([]);
+  const [alertOn, setAlertOn] = useState(false);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -154,13 +159,43 @@ export function CopConsole({ token, siteIds }: Props) {
       el.style.cssText = `border-color:${meta.color}`;
       el.textContent = meta.glyph;
       el.title = `${meta.label}｜${a.name}`;
+      const pos: [number, number] = a.route ? routePosition(a.route, simStep) : [a.lng, a.lat];
       const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([a.lng, a.lat])
+        .setLngLat(pos)
         .setPopup(new maplibregl.Popup({ offset: 12 }).setText(`${meta.label}｜${a.name}`))
         .addTo(map);
       deployRef.current.push(marker);
     }
-  }, [showDeployment, kindFilter, mode, data]);
+  }, [showDeployment, kindFilter, mode, data, simStep]);
+
+  // 移動模擬播放：遞增 simStep（浮點，routePosition 來回插值）
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setSimStep((s) => s + 0.06), 100);
+    return () => clearInterval(t);
+  }, [playing]);
+
+  // 未來配置層：規劃佈署（半透明虛線，供審視）
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mode !== "2d") return;
+    plannedRef.current.forEach((m) => m.remove());
+    plannedRef.current = [];
+    if (!showPlanned) return;
+    for (const a of SAMPLE_PLANNED) {
+      const meta = ASSET_META[a.kind];
+      const el = document.createElement("button");
+      el.className = "cop-planned";
+      el.style.cssText = `border-color:${meta.color};color:${meta.color}`;
+      el.textContent = meta.glyph;
+      el.title = `規劃｜${meta.label}｜${a.name}`;
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([a.lng, a.lat])
+        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(a.name))
+        .addTo(map);
+      plannedRef.current.push(marker);
+    }
+  }, [showPlanned, mode, data]);
 
   function toggleKind(k: AssetKind) {
     setKindFilter((prev) => {
@@ -217,7 +252,18 @@ export function CopConsole({ token, siteIds }: Props) {
                 <label key={k} className="cop-filter"><input type="checkbox" checked={kindFilter.has(k)} onChange={() => toggleKind(k)} /><span>{ASSET_META[k].glyph} {ASSET_META[k].label}</span></label>
               ))}
             </div>
+            <div className="cop-sim">
+              <button onClick={() => setPlaying((p) => !p)}>{playing ? "⏸ 暫停模擬" : "▶ 移動模擬"}</button>
+              {simStep > 0 && <button className="cop-sim-reset" onClick={() => { setPlaying(false); setSimStep(0); }}>⟲ 歸零</button>}
+            </div>
+            <label className="cop-check"><input type="checkbox" checked={showPlanned} onChange={(e) => setShowPlanned(e.target.checked)} /> 未來配置（規劃佈署）</label>
             <p className="cop-note">範例部署；之後接後端資產類型即換真資料（另卡）。</p>
+          </div>
+          <div className="cop-layer">
+            <button className={`cop-alert-btn ${alertOn ? "on" : ""}`} onClick={() => { setAlertOn((a) => !a); if (!alertOn) setShowShelters(true); }}>
+              {alertOn ? "解除演練警報" : "⚠ 發布演練警報"}
+            </button>
+            <p className="cop-note">演練用：模擬收到官方警報→提示居民前往避難所。正式接官方防空/災防告警。</p>
           </div>
           {data && <p className="cop-updated">最後更新：{new Date(data.serverTime).toLocaleTimeString()}</p>}
           {loading && !data && <p className="cop-skel">載入中…</p>}
@@ -228,6 +274,11 @@ export function CopConsole({ token, siteIds }: Props) {
         </aside>
 
         <div className="cop-map-wrap">
+          {alertOn && (
+            <div className="cop-alert-banner" role="alert">
+              ⚠ 防空／災害警報（演練）——請民眾就近前往避難所；民防與應變單位已同步此態勢。
+            </div>
+          )}
           {mode === "2d" ? (
             <div ref={mapContainer} className="cop-map" />
           ) : (
