@@ -50,6 +50,21 @@ interface Props {
   siteIds: string[];
 }
 
+// 兩點直線距離（公尺）；最近避難所用。
+function haversineMeters(aLng: number, aLat: number, bLng: number, bLat: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLng = toRad(bLng - aLng);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function fmtDist(m: number): string {
+  return m < 1000 ? `${Math.round(m)} 公尺` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} 公里`;
+}
+
+type ShelterPt = { lng: number; lat: number; name: string; district?: string; capacity?: number };
+
 export function CopConsole({ token, siteIds }: Props) {
   const api = useMemo(() => new CopApi(token), [token]);
   const [siteId, setSiteId] = useState<string>(siteIds[0] ?? "");
@@ -67,6 +82,10 @@ export function CopConsole({ token, siteIds }: Props) {
   const [showPlanned, setShowPlanned] = useState(false);
   const plannedRef = useRef<maplibregl.Marker[]>([]);
   const [alertOn, setAlertOn] = useState(false);
+  const [nearestMode, setNearestMode] = useState(false);
+  const [nearestList, setNearestList] = useState<{ name: string; dist: number; district?: string; capacity?: number }[]>([]);
+  const shelterPtsRef = useRef<ShelterPt[]>([]);
+  const nearestOriginRef = useRef<maplibregl.Marker | null>(null);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -226,6 +245,82 @@ export function CopConsole({ token, siteIds }: Props) {
     if (map.isStyleLoaded()) apply(); else map.once("load", apply);
   }, [showShelters, mode]);
 
+  // 最近避難所（民防）：載入原始點一次，供直線距離計算。
+  useEffect(() => {
+    let alive = true;
+    fetch(`${window.location.origin}/data/taipei-shelters.geojson`)
+      .then((r) => r.json())
+      .then((fc: GeoJSON.FeatureCollection) => {
+        if (!alive) return;
+        shelterPtsRef.current = (fc.features ?? []).map((f) => {
+          const c = (f.geometry as GeoJSON.Point).coordinates;
+          const p = (f.properties ?? {}) as { name?: string; district?: string; capacity?: number };
+          return { lng: c[0], lat: c[1], name: p.name ?? "", district: p.district, capacity: p.capacity };
+        });
+      })
+      .catch(() => { /* 保留空陣列，功能降級不致命 */ });
+    return () => { alive = false; };
+  }, []);
+
+  // 最近避難所：開啟後點地圖任一處 → 標出最近 3 個避難所與直線距離。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const NSRC = "nearest";
+    const ensure = () => {
+      if (map.getSource(NSRC)) return;
+      map.addSource(NSRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "nearest-line", type: "line", source: NSRC, filter: ["==", ["geometry-type"], "LineString"],
+        paint: { "line-color": "#e4572e", "line-width": 2, "line-dasharray": [2, 1] },
+      });
+      map.addLayer({
+        id: "nearest-pt", type: "circle", source: NSRC, filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-color": "#e4572e", "circle-radius": 6, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 },
+      });
+    };
+    const onClick = (e: maplibregl.MapMouseEvent) => {
+      if (!nearestMode) return;
+      const pts = shelterPtsRef.current;
+      if (!pts.length) return;
+      const { lng, lat } = e.lngLat;
+      const scored = pts
+        .map((p) => ({ p, dist: haversineMeters(lng, lat, p.lng, p.lat) }))
+        .sort((a, b) => a.dist - b.dist).slice(0, 3);
+      setNearestList(scored.map(({ p, dist }) => ({ name: p.name, dist, district: p.district, capacity: p.capacity })));
+      if (map.isStyleLoaded()) ensure(); else return;
+      const feats: GeoJSON.Feature[] = [];
+      for (const { p } of scored) {
+        feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[lng, lat], [p.lng, p.lat]] }, properties: {} });
+        feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] }, properties: { name: p.name } });
+      }
+      (map.getSource(NSRC) as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
+      // 起點標記（你所在/所選位置）
+      if (!nearestOriginRef.current) {
+        const el = document.createElement("div");
+        el.textContent = "📍";
+        el.style.cssText = "font-size:22px;line-height:22px;transform:translateY(-4px)";
+        nearestOriginRef.current = new maplibregl.Marker({ element: el, anchor: "bottom" });
+      }
+      nearestOriginRef.current.setLngLat([lng, lat]).addTo(map);
+    };
+    map.on("click", onClick);
+    map.getCanvas().style.cursor = nearestMode ? "crosshair" : "";
+    return () => {
+      map.off("click", onClick);
+      if (map.getCanvas()) map.getCanvas().style.cursor = "";
+    };
+  }, [nearestMode]);
+
+  // 關閉最近避難所模式時清除標示
+  useEffect(() => {
+    if (nearestMode) return;
+    const map = mapRef.current;
+    setNearestList([]);
+    nearestOriginRef.current?.remove();
+    if (map?.getSource("nearest")) (map.getSource("nearest") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
+  }, [nearestMode]);
+
   // 佈置層：自方資產 marker（emoji pill，依類型；受類型篩選）
   useEffect(() => {
     const map = mapRef.current;
@@ -323,9 +418,19 @@ export function CopConsole({ token, siteIds }: Props) {
             <label className="cop-check"><input type="checkbox" checked={showShelters} onChange={(e) => setShowShelters(e.target.checked)} /> 防護圖層（避難所）</label>
             <div className="cop-legend">
               <span><i style={{ background: SHELTER_COLORS.air_raid }} />{SHELTER_LABELS.air_raid}</span>
-              <span><i style={{ background: SHELTER_COLORS.evacuation }} />{SHELTER_LABELS.evacuation}</span>
             </div>
-            <p className="cop-note">範例點位；正式接 data.gov.tw（警政署防空避難／消防署避難收容）。</p>
+            <p className="cop-note">真實資料：臺北市 6052 處防空避難所（臺北市警察局，data.taipei 開放資料）。低倍率叢集、放大散點。</p>
+            <div className="cop-sim">
+              <button onClick={() => setNearestMode((m) => !m)}>{nearestMode ? "✕ 結束找最近避難所" : "📍 找最近避難所"}</button>
+            </div>
+            {nearestMode && <p className="cop-note">點地圖任一處，標出最近 3 個避難所與直線距離。</p>}
+            {nearestList.length > 0 && (
+              <ol className="cop-nearest">
+                {nearestList.map((n, i) => (
+                  <li key={i}><b>{fmtDist(n.dist)}</b>｜{n.name}{n.capacity ? `｜${n.capacity} 人` : ""}</li>
+                ))}
+              </ol>
+            )}
           </div>
           <div className="cop-layer">
             <label className="cop-check"><input type="checkbox" checked={showDeployment} onChange={(e) => setShowDeployment(e.target.checked)} /> 佈置層（自方資產）</label>

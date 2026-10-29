@@ -16,6 +16,18 @@ const blankDraft: DraftInput = {
 };
 const tokenSafetyNotice = "Token 只留在這個頁面的記憶體";
 
+// 區域防護地圖（COP）屬國防敏感模組，僅授權人員（如軍購局審查人員）可見。
+// 前端為 fail-closed 存取閘；後端仍是最終權限判斷（見頂部安全提醒）。
+// 註：目前後端 /v1/me 的 roles 尚為殘留空陣列（RBAC 屬後續後端任務），
+// 故正式建置預設對所有人關閉；開發建置解鎖以利測試。
+const COP_AUTHORIZED_ROLES = ["cop_viewer", "defense_ops", "platform_admin"];
+const COP_DEV_UNLOCK = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV === true;
+function canViewCop(user: CurrentUser | null): boolean {
+  if (!user) return false;
+  if (user.roles.some((role) => COP_AUTHORIZED_ROLES.includes(role))) return true;
+  return COP_DEV_UNLOCK;
+}
+
 function StatusMessage({ message }: { message: { tone: string; text: string } | null }) {
   if (!message) return null;
   return <div className={`status-message ${message.tone}`} role="status">{message.text}</div>;
@@ -203,10 +215,10 @@ export default function App() {
     {currentUser ? <><nav className="module-switch" aria-label="總控台模組">
       <button aria-current={workspaceModule === "roles" ? "page" : undefined} onClick={() => setWorkspaceModule("roles")}><span>01</span>角色與權限</button>
       <button aria-current={workspaceModule === "safety" ? "page" : undefined} onClick={() => setWorkspaceModule("safety")}><span>02</span>安全事件</button>
-      <button aria-current={workspaceModule === "cop" ? "page" : undefined} onClick={() => setWorkspaceModule("cop")}><span>03</span>區域防護地圖</button>
+      {canViewCop(currentUser) && <button aria-current={workspaceModule === "cop" ? "page" : undefined} onClick={() => setWorkspaceModule("cop")}><span>03</span>區域防護地圖</button>}
     </nav>
 
-    {workspaceModule === "cop" ? <CopConsole key={`cop:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : <><nav className="mode-switch" aria-label="角色管理工作">
+    {workspaceModule === "cop" && canViewCop(currentUser) ? <CopConsole key={`cop:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : <><nav className="mode-switch" aria-label="角色管理工作">
       <button aria-current={mode === "design" ? "page" : undefined} onClick={() => setMode("design")}>設計／啟用</button>
       <button aria-current={mode === "assign" ? "page" : undefined} onClick={() => setMode("assign")}>指派／撤銷</button>
     </nav>
