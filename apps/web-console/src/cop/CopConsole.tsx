@@ -146,24 +146,56 @@ export function CopConsole({ token, siteIds }: Props) {
   }, [data, mode]);
 
   // 防護圖層：真實避難所（臺北市警察局 防空避難設備位置，data.taipei，6052 點）。
-  // 用 GeoJSON circle 圖層而非 DOM marker——數千點時 DOM marker 會嚴重卡頓。
+  // 用 GeoJSON + 叢集(clustering)：低倍率聚成帶數字的叢集圓，放大才散開為單點——
+  // 6000 多點直接畫會擠成一團不好用；叢集後才實用，效能也遠勝 DOM marker。
+  const SHELTER_LAYERS = ["shelters-clusters", "shelters-cluster-count", "shelters-point"];
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const SRC = "shelters";
-    const LYR = "shelters-circle";
     const addLayer = () => {
       if (map.getSource(SRC)) return;
-      map.addSource(SRC, { type: "geojson", data: `${window.location.origin}/data/taipei-shelters.geojson` });
+      map.addSource(SRC, {
+        type: "geojson",
+        data: `${window.location.origin}/data/taipei-shelters.geojson`,
+        cluster: true, clusterMaxZoom: 14, clusterRadius: 50,
+      });
+      // 叢集圓（大小/顏色隨點數）
       map.addLayer({
-        id: LYR, type: "circle", source: SRC,
+        id: "shelters-clusters", type: "circle", source: SRC, filter: ["has", "point_count"],
         paint: {
-          "circle-color": SHELTER_COLORS.air_raid,
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 4.5, 17, 8],
-          "circle-stroke-color": "#ffffff", "circle-stroke-width": 1, "circle-opacity": 0.85,
+          "circle-color": ["step", ["get", "point_count"], "#5b8def", 50, "#3f6fd6", 200, "#274fa6"],
+          "circle-radius": ["step", ["get", "point_count"], 14, 50, 20, 200, 28],
+          "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5,
         },
       });
-      map.on("click", LYR, (e) => {
+      // 叢集上的數字
+      map.addLayer({
+        id: "shelters-cluster-count", type: "symbol", source: SRC, filter: ["has", "point_count"],
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["NotoSans-Regular"], "text-size": 12 },
+        paint: { "text-color": "#ffffff" },
+      });
+      // 散開後的單點
+      map.addLayer({
+        id: "shelters-point", type: "circle", source: SRC, filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": SHELTER_COLORS.air_raid,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 17, 8],
+          "circle-stroke-color": "#ffffff", "circle-stroke-width": 1, "circle-opacity": 0.9,
+        },
+      });
+      // 點叢集 → 放大展開
+      map.on("click", "shelters-clusters", (e) => {
+        const f = map.queryRenderedFeatures(e.point, { layers: ["shelters-clusters"] })[0];
+        const clusterId = f?.properties?.cluster_id;
+        const src = map.getSource(SRC) as maplibregl.GeoJSONSource;
+        if (clusterId == null || !src?.getClusterExpansionZoom) return;
+        src.getClusterExpansionZoom(clusterId).then((zoom) => {
+          map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
+        }).catch(() => { /* ignore */ });
+      });
+      // 點單一避難所 → 真實資料彈窗
+      map.on("click", "shelters-point", (e) => {
         const f = e.features?.[0];
         if (!f) return;
         const p = f.properties as { name?: string; type?: string; district?: string; address?: string; capacity?: number };
@@ -175,8 +207,10 @@ export function CopConsole({ token, siteIds }: Props) {
           .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
           .setHTML(html).addTo(map);
       });
-      map.on("mouseenter", LYR, () => { map.getCanvas().style.cursor = "pointer"; });
-      map.on("mouseleave", LYR, () => { map.getCanvas().style.cursor = ""; });
+      for (const id of ["shelters-clusters", "shelters-point"]) {
+        map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
+      }
     };
     if (map.isStyleLoaded()) addLayer(); else map.once("load", addLayer);
   }, []);
@@ -186,8 +220,8 @@ export function CopConsole({ token, siteIds }: Props) {
     const map = mapRef.current;
     if (!map) return;
     const apply = () => {
-      if (!map.getLayer("shelters-circle")) return;
-      map.setLayoutProperty("shelters-circle", "visibility", showShelters && mode === "2d" ? "visible" : "none");
+      const vis = showShelters && mode === "2d" ? "visible" : "none";
+      for (const id of SHELTER_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
     };
     if (map.isStyleLoaded()) apply(); else map.once("load", apply);
   }, [showShelters, mode]);
