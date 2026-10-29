@@ -11,6 +11,10 @@ export default defineConfig({
     port: 4173,
     proxy: { "/v1": { target: process.env.API_TARGET ?? "http://127.0.0.1:8000", changeOrigin: false } },
   },
-  preview: { host: "127.0.0.1", port: 4173 },
+  preview: {
+    host: "127.0.0.1",
+    port: 4273,
+    proxy: { "/v1": { target: process.env.API_TARGET ?? "http://127.0.0.1:8000", changeOrigin: false } },
+  },
   build: { sourcemap: true },
 });

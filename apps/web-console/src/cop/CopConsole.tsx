@@ -9,16 +9,19 @@ import { CopApi, CopApiProblem } from "./api";
 import {
   geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
-import { SAMPLE_SHELTERS, SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
+import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
 
 // 自架向量底圖：PMTiles（台灣＋外島，planetiler 從原始 OSM 自建、OpenMapTiles schema、多語已烘入）。
-// CJK 以 localIdeographFontFamily 用系統字型渲染（免下載巨大中文字型包）；拉丁字型暫用 openmaptiles 公開 glyphs（離線版另打包）。
+// 字型：中日韓字以 localIdeographFontFamily 用系統字型渲染（免下載巨大字型包）；拉丁字用本地 glyph PBF。
+// 重要：/fonts 必須對「每個」範圍都回傳合法 glyph PBF。缺檔時 dev/靜態站會以 HTML 回退，
+// maplibre worker 把 HTML 當 protobuf 解析會丟「Unimplemented type: 4」並讓整塊磚 errored（底圖全白）。
+// 故所有範圍都備妥檔案：有真實字的用真實 glyph，其餘放合法空 glyph 佔位（見 scripts/gen-empty-glyphs）。
 function buildBaseStyle(): StyleSpecification {
-  const pmUrl = `pmtiles://${window.location.origin}/basemap/taiwan.pmtiles?v=omt1`;
+  const pmUrl = `pmtiles://${window.location.origin}/basemap/taiwan.pmtiles`;
   const nameExpr: unknown = ["coalesce", ["get", "name:zh-Hant"], ["get", "name:zh"], ["get", "name"], ["get", "name:en"]];
   return {
     version: 8,
@@ -47,6 +50,21 @@ interface Props {
   siteIds: string[];
 }
 
+// 兩點直線距離（公尺）；最近避難所用。
+function haversineMeters(aLng: number, aLat: number, bLng: number, bLat: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLng = toRad(bLng - aLng);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function fmtDist(m: number): string {
+  return m < 1000 ? `${Math.round(m)} 公尺` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} 公里`;
+}
+
+type ShelterPt = { lng: number; lat: number; name: string; district?: string; capacity?: number };
+
 export function CopConsole({ token, siteIds }: Props) {
   const api = useMemo(() => new CopApi(token), [token]);
   const [siteId, setSiteId] = useState<string>(siteIds[0] ?? "");
@@ -56,7 +74,6 @@ export function CopConsole({ token, siteIds }: Props) {
   const [selected, setSelected] = useState<LivePosition | null>(null);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [showShelters, setShowShelters] = useState(true);
-  const sheltersRef = useRef<maplibregl.Marker[]>([]);
   const [showDeployment, setShowDeployment] = useState(true);
   const [kindFilter, setKindFilter] = useState<Set<AssetKind>>(new Set(ASSET_KINDS));
   const deployRef = useRef<maplibregl.Marker[]>([]);
@@ -65,6 +82,10 @@ export function CopConsole({ token, siteIds }: Props) {
   const [showPlanned, setShowPlanned] = useState(false);
   const plannedRef = useRef<maplibregl.Marker[]>([]);
   const [alertOn, setAlertOn] = useState(false);
+  const [nearestMode, setNearestMode] = useState(false);
+  const [nearestList, setNearestList] = useState<{ name: string; dist: number; district?: string; capacity?: number }[]>([]);
+  const shelterPtsRef = useRef<ShelterPt[]>([]);
+  const nearestOriginRef = useRef<maplibregl.Marker | null>(null);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -83,7 +104,11 @@ export function CopConsole({ token, siteIds }: Props) {
     });
     map.addControl(new maplibregl.NavigationControl({}), "top-right");
     mapRef.current = map;
-    return () => { map.remove(); mapRef.current = null; };
+    // 容器尺寸在模組切換/捲動後才定下來；用 ResizeObserver 讓地圖重繪，避免「載入時白底圖」。
+    const ro = new ResizeObserver(() => mapRef.current?.resize());
+    ro.observe(mapContainer.current);
+    map.once("load", () => map.resize());
+    return () => { ro.disconnect(); map.remove(); mapRef.current = null; };
   }, []);
 
   // 載入最新位置＋10 秒輪詢
@@ -139,28 +164,162 @@ export function CopConsole({ token, siteIds }: Props) {
     }
   }, [data, mode]);
 
-  // 防護圖層：避難所 marker（方形，與圓形定位點區隔）
+  // 防護圖層：真實避難所（臺北市警察局 防空避難設備位置，data.taipei，6052 點）。
+  // 用 GeoJSON + 叢集(clustering)：低倍率聚成帶數字的叢集圓，放大才散開為單點——
+  // 6000 多點直接畫會擠成一團不好用；叢集後才實用，效能也遠勝 DOM marker。
+  const SHELTER_LAYERS = ["shelters-clusters", "shelters-cluster-count", "shelters-point"];
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || mode !== "2d") return;
-    sheltersRef.current.forEach((m) => m.remove());
-    sheltersRef.current = [];
-    if (!showShelters) return;
-    for (const s of SAMPLE_SHELTERS) {
-      const el = document.createElement("button");
-      el.style.cssText =
-        `width:14px;height:14px;border:2px solid #fff;cursor:pointer;background:${SHELTER_COLORS[s.kind]};` +
-        `box-shadow:0 0 0 2px rgba(0,0,0,.2)`;
-      el.title = `${SHELTER_LABELS[s.kind]}｜${s.name}`;
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([s.lng, s.lat])
-        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(
-          `${SHELTER_LABELS[s.kind]}｜${s.name}` + (s.capacity ? `｜容納 ${s.capacity} 人` : "") +
-          (s.hazards ? `｜${s.hazards.join("/")}` : "")))
-        .addTo(map);
-      sheltersRef.current.push(marker);
-    }
-  }, [showShelters, mode, data]);
+    if (!map) return;
+    const SRC = "shelters";
+    const addLayer = () => {
+      if (map.getSource(SRC)) return;
+      map.addSource(SRC, {
+        type: "geojson",
+        data: `${window.location.origin}/data/taipei-shelters.geojson`,
+        cluster: true, clusterMaxZoom: 14, clusterRadius: 50,
+      });
+      // 叢集圓（大小/顏色隨點數）
+      map.addLayer({
+        id: "shelters-clusters", type: "circle", source: SRC, filter: ["has", "point_count"],
+        paint: {
+          "circle-color": ["step", ["get", "point_count"], "#5b8def", 50, "#3f6fd6", 200, "#274fa6"],
+          "circle-radius": ["step", ["get", "point_count"], 14, 50, 20, 200, 28],
+          "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5,
+        },
+      });
+      // 叢集上的數字
+      map.addLayer({
+        id: "shelters-cluster-count", type: "symbol", source: SRC, filter: ["has", "point_count"],
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["NotoSans-Regular"], "text-size": 12 },
+        paint: { "text-color": "#ffffff" },
+      });
+      // 散開後的單點
+      map.addLayer({
+        id: "shelters-point", type: "circle", source: SRC, filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": SHELTER_COLORS.air_raid,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 17, 8],
+          "circle-stroke-color": "#ffffff", "circle-stroke-width": 1, "circle-opacity": 0.9,
+        },
+      });
+      // 點叢集 → 放大展開
+      map.on("click", "shelters-clusters", (e) => {
+        const f = map.queryRenderedFeatures(e.point, { layers: ["shelters-clusters"] })[0];
+        const clusterId = f?.properties?.cluster_id;
+        const src = map.getSource(SRC) as maplibregl.GeoJSONSource;
+        if (clusterId == null || !src?.getClusterExpansionZoom) return;
+        src.getClusterExpansionZoom(clusterId).then((zoom) => {
+          map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
+        }).catch(() => { /* ignore */ });
+      });
+      // 點單一避難所 → 真實資料彈窗
+      map.on("click", "shelters-point", (e) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        const p = f.properties as { name?: string; type?: string; district?: string; address?: string; capacity?: number };
+        const cap = p.capacity != null && !Number.isNaN(Number(p.capacity)) ? `｜容納 ${p.capacity} 人` : "";
+        const html =
+          `<strong>${SHELTER_LABELS.air_raid}</strong>｜${p.name ?? ""}${cap}<br/>` +
+          `<small>${p.district ?? ""}｜${p.type ?? ""}</small><br/><small>${p.address ?? ""}</small>`;
+        new maplibregl.Popup({ offset: 10 })
+          .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
+          .setHTML(html).addTo(map);
+      });
+      for (const id of ["shelters-clusters", "shelters-point"]) {
+        map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
+      }
+    };
+    if (map.isStyleLoaded()) addLayer(); else map.once("load", addLayer);
+  }, []);
+
+  // 避難所圖層顯示切換（防護圖層勾選框 + 僅 2D）
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () => {
+      const vis = showShelters && mode === "2d" ? "visible" : "none";
+      for (const id of SHELTER_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
+    };
+    if (map.isStyleLoaded()) apply(); else map.once("load", apply);
+  }, [showShelters, mode]);
+
+  // 最近避難所（民防）：載入原始點一次，供直線距離計算。
+  useEffect(() => {
+    let alive = true;
+    fetch(`${window.location.origin}/data/taipei-shelters.geojson`)
+      .then((r) => r.json())
+      .then((fc: GeoJSON.FeatureCollection) => {
+        if (!alive) return;
+        shelterPtsRef.current = (fc.features ?? []).map((f) => {
+          const c = (f.geometry as GeoJSON.Point).coordinates;
+          const p = (f.properties ?? {}) as { name?: string; district?: string; capacity?: number };
+          return { lng: c[0], lat: c[1], name: p.name ?? "", district: p.district, capacity: p.capacity };
+        });
+      })
+      .catch(() => { /* 保留空陣列，功能降級不致命 */ });
+    return () => { alive = false; };
+  }, []);
+
+  // 最近避難所：開啟後點地圖任一處 → 標出最近 3 個避難所與直線距離。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const NSRC = "nearest";
+    const ensure = () => {
+      if (map.getSource(NSRC)) return;
+      map.addSource(NSRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "nearest-line", type: "line", source: NSRC, filter: ["==", ["geometry-type"], "LineString"],
+        paint: { "line-color": "#e4572e", "line-width": 2, "line-dasharray": [2, 1] },
+      });
+      map.addLayer({
+        id: "nearest-pt", type: "circle", source: NSRC, filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-color": "#e4572e", "circle-radius": 6, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 },
+      });
+    };
+    const onClick = (e: maplibregl.MapMouseEvent) => {
+      if (!nearestMode) return;
+      const pts = shelterPtsRef.current;
+      if (!pts.length) return;
+      const { lng, lat } = e.lngLat;
+      const scored = pts
+        .map((p) => ({ p, dist: haversineMeters(lng, lat, p.lng, p.lat) }))
+        .sort((a, b) => a.dist - b.dist).slice(0, 3);
+      setNearestList(scored.map(({ p, dist }) => ({ name: p.name, dist, district: p.district, capacity: p.capacity })));
+      if (map.isStyleLoaded()) ensure(); else return;
+      const feats: GeoJSON.Feature[] = [];
+      for (const { p } of scored) {
+        feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[lng, lat], [p.lng, p.lat]] }, properties: {} });
+        feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] }, properties: { name: p.name } });
+      }
+      (map.getSource(NSRC) as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
+      // 起點標記（你所在/所選位置）
+      if (!nearestOriginRef.current) {
+        const el = document.createElement("div");
+        el.textContent = "📍";
+        el.style.cssText = "font-size:22px;line-height:22px;transform:translateY(-4px)";
+        nearestOriginRef.current = new maplibregl.Marker({ element: el, anchor: "bottom" });
+      }
+      nearestOriginRef.current.setLngLat([lng, lat]).addTo(map);
+    };
+    map.on("click", onClick);
+    map.getCanvas().style.cursor = nearestMode ? "crosshair" : "";
+    return () => {
+      map.off("click", onClick);
+      if (map.getCanvas()) map.getCanvas().style.cursor = "";
+    };
+  }, [nearestMode]);
+
+  // 關閉最近避難所模式時清除標示
+  useEffect(() => {
+    if (nearestMode) return;
+    const map = mapRef.current;
+    setNearestList([]);
+    nearestOriginRef.current?.remove();
+    if (map?.getSource("nearest")) (map.getSource("nearest") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
+  }, [nearestMode]);
 
   // 佈置層：自方資產 marker（emoji pill，依類型；受類型篩選）
   useEffect(() => {
@@ -259,9 +418,19 @@ export function CopConsole({ token, siteIds }: Props) {
             <label className="cop-check"><input type="checkbox" checked={showShelters} onChange={(e) => setShowShelters(e.target.checked)} /> 防護圖層（避難所）</label>
             <div className="cop-legend">
               <span><i style={{ background: SHELTER_COLORS.air_raid }} />{SHELTER_LABELS.air_raid}</span>
-              <span><i style={{ background: SHELTER_COLORS.evacuation }} />{SHELTER_LABELS.evacuation}</span>
             </div>
-            <p className="cop-note">範例點位；正式接 data.gov.tw（警政署防空避難／消防署避難收容）。</p>
+            <p className="cop-note">真實資料：臺北市 6052 處防空避難所（臺北市警察局，data.taipei 開放資料）。低倍率叢集、放大散點。</p>
+            <div className="cop-sim">
+              <button onClick={() => setNearestMode((m) => !m)}>{nearestMode ? "✕ 結束找最近避難所" : "📍 找最近避難所"}</button>
+            </div>
+            {nearestMode && <p className="cop-note">點地圖任一處，標出最近 3 個避難所與直線距離。</p>}
+            {nearestList.length > 0 && (
+              <ol className="cop-nearest">
+                {nearestList.map((n, i) => (
+                  <li key={i}><b>{fmtDist(n.dist)}</b>｜{n.name}{n.capacity ? `｜${n.capacity} 人` : ""}</li>
+                ))}
+              </ol>
+            )}
           </div>
           <div className="cop-layer">
             <label className="cop-check"><input type="checkbox" checked={showDeployment} onChange={(e) => setShowDeployment(e.target.checked)} /> 佈置層（自方資產）</label>
