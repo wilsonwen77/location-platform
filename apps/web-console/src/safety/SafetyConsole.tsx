@@ -33,6 +33,8 @@ export function SafetyConsole({ token, siteIds }: Props) {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [live, setLive] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   async function loadEvents(reset: boolean, cursor: string | null = null) {
     setBusy(true); setMessage(null);
@@ -40,6 +42,7 @@ export function SafetyConsole({ token, siteIds }: Props) {
       const result = await api.listEvents({ siteId, eventType, status, cursor });
       setEvents((current) => reset ? result.items : [...current, ...result.items]);
       setNextCursor(result.next_cursor);
+      setLastUpdated(new Date());
       if (reset) setSelected(null);
     } catch (error) {
       setMessage(explainError(error));
@@ -48,6 +51,24 @@ export function SafetyConsole({ token, siteIds }: Props) {
   }
 
   useEffect(() => { void loadEvents(true); }, [api]);
+
+  // 即時更新（WebSocket 未上線前以 10 秒輪詢備援，規格 05 W02）：
+  // 靜默刷新第一頁、保留目前選取與篩選，不閃爍 busy、失敗不洗掉畫面。
+  useEffect(() => {
+    if (!live) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const result = await api.listEvents({ siteId, eventType, status, cursor: null });
+        if (!alive) return;
+        setEvents(result.items);
+        setNextCursor(result.next_cursor);
+        setLastUpdated(new Date());
+      } catch { /* 靜默，保留現有畫面 */ }
+    };
+    const t = setInterval(() => { void tick(); }, 10_000);
+    return () => { alive = false; clearInterval(t); };
+  }, [live, api, siteId, eventType, status]);
 
   async function openEvent(event: SafetyEvent) {
     setBusy(true); setMessage(null);
@@ -64,6 +85,12 @@ export function SafetyConsole({ token, siteIds }: Props) {
   return <section className="safety-console" aria-labelledby="safety-title">
     <header className="safety-hero">
       <div><p>Safety Watch</p><h2 id="safety-title">安全事件監看</h2></div>
+      <div className="safety-live">
+        <button className={`safety-live-toggle ${live ? "on" : ""}`} onClick={() => setLive((v) => !v)} aria-pressed={live}>
+          <span className="safety-live-dot" />{live ? "即時更新中（每 10 秒）" : "即時更新已暫停"}
+        </button>
+        <small>{lastUpdated ? `最後更新 ${displayTime(lastUpdated.toISOString())}` : "尚未更新"}</small>
+      </div>
       <div className="safety-boundary"><strong>目前是唯讀監看</strong><span>伺服器收到事件，不代表真人已確認或已出勤。</span></div>
     </header>
 
