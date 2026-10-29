@@ -87,6 +87,7 @@ export function CopConsole({ token, siteIds }: Props) {
   const [nearestList, setNearestList] = useState<{ name: string; dist: number; district?: string; capacity?: number }[]>([]);
   const shelterPtsRef = useRef<ShelterPt[]>([]);
   const nearestOriginRef = useRef<maplibregl.Marker | null>(null);
+  const lockRef = useRef<maplibregl.Marker | null>(null);
   const allSheltersRef = useRef<GeoJSON.Feature[]>([]);
   const [districts, setDistricts] = useState<string[]>([]);
   const [districtFilter, setDistrictFilter] = useState<string>("");
@@ -196,6 +197,20 @@ export function CopConsole({ token, siteIds }: Props) {
     setShelterStats({ count: filtered.length, capacity });
   }, []);
 
+  // HUD 目標鎖定：在指定座標放一個旋轉十字準星（選中定位/搜尋定位時）。
+  const lockTarget = useCallback((lng: number, lat: number) => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!lockRef.current) {
+      const el = document.createElement("div");
+      el.className = "cop-lock";
+      el.innerHTML = "<i></i>";
+      lockRef.current = new maplibregl.Marker({ element: el });
+    }
+    lockRef.current.setLngLat([lng, lat]).addTo(map);
+  }, []);
+  const clearLock = useCallback(() => { lockRef.current?.remove(); }, []);
+
   // 依名稱/地址搜尋避難所（全量比對，取前 10 筆）。
   const runSearch = useCallback((q: string) => {
     setSearchQuery(q);
@@ -218,12 +233,19 @@ export function CopConsole({ token, siteIds }: Props) {
     const map = mapRef.current;
     if (!map) return;
     map.flyTo({ center: [s.lng, s.lat], zoom: 17 });
+    lockTarget(s.lng, s.lat); // HUD 目標鎖定準星
     const cap = s.capacity != null && !Number.isNaN(Number(s.capacity)) ? `｜容納 ${s.capacity} 人` : "";
     new maplibregl.Popup({ offset: 10 })
       .setLngLat([s.lng, s.lat])
       .setHTML(`<strong>${SHELTER_LABELS.air_raid}</strong>｜${s.name}${cap}<br/><small>${s.district}</small><br/><small>${s.address}</small>`)
       .addTo(map);
-  }, []);
+  }, [lockTarget]);
+
+  // 選中定位點 → HUD 目標鎖定準星；取消選取即移除。
+  useEffect(() => {
+    if (selected && selected.longitude != null && selected.latitude != null) lockTarget(selected.longitude, selected.latitude);
+    else clearLock();
+  }, [selected, lockTarget, clearLock]);
 
   // 防護圖層：真實避難所（臺北市警察局 防空避難設備位置，data.taipei，6052 點）。
   // 用 GeoJSON + 叢集(clustering)：低倍率聚成帶數字的叢集圓，放大才散開為單點——
