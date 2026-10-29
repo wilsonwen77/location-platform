@@ -16,9 +16,12 @@ const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪�
 const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
 
 // 自架向量底圖：PMTiles（台灣＋外島，planetiler 從原始 OSM 自建、OpenMapTiles schema、多語已烘入）。
-// CJK 以 localIdeographFontFamily 用系統字型渲染（免下載巨大中文字型包）；拉丁字型暫用 openmaptiles 公開 glyphs（離線版另打包）。
+// 字型：中日韓字以 localIdeographFontFamily 用系統字型渲染（免下載巨大字型包）；拉丁字用本地 glyph PBF。
+// 重要：/fonts 必須對「每個」範圍都回傳合法 glyph PBF。缺檔時 dev/靜態站會以 HTML 回退，
+// maplibre worker 把 HTML 當 protobuf 解析會丟「Unimplemented type: 4」並讓整塊磚 errored（底圖全白）。
+// 故所有範圍都備妥檔案：有真實字的用真實 glyph，其餘放合法空 glyph 佔位（見 scripts/gen-empty-glyphs）。
 function buildBaseStyle(): StyleSpecification {
-  const pmUrl = `pmtiles://${window.location.origin}/basemap/taiwan.pmtiles?v=omt1`;
+  const pmUrl = `pmtiles://${window.location.origin}/basemap/taiwan.pmtiles`;
   const nameExpr: unknown = ["coalesce", ["get", "name:zh-Hant"], ["get", "name:zh"], ["get", "name"], ["get", "name:en"]];
   return {
     version: 8,
@@ -83,7 +86,11 @@ export function CopConsole({ token, siteIds }: Props) {
     });
     map.addControl(new maplibregl.NavigationControl({}), "top-right");
     mapRef.current = map;
-    return () => { map.remove(); mapRef.current = null; };
+    // 容器尺寸在模組切換/捲動後才定下來；用 ResizeObserver 讓地圖重繪，避免「載入時白底圖」。
+    const ro = new ResizeObserver(() => mapRef.current?.resize());
+    ro.observe(mapContainer.current);
+    map.once("load", () => map.resize());
+    return () => { ro.disconnect(); map.remove(); mapRef.current = null; };
   }, []);
 
   // 載入最新位置＋10 秒輪詢
