@@ -9,7 +9,7 @@ import { CopApi, CopApiProblem } from "./api";
 import {
   geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
-import { SAMPLE_SHELTERS, SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
+import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
@@ -59,7 +59,6 @@ export function CopConsole({ token, siteIds }: Props) {
   const [selected, setSelected] = useState<LivePosition | null>(null);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [showShelters, setShowShelters] = useState(true);
-  const sheltersRef = useRef<maplibregl.Marker[]>([]);
   const [showDeployment, setShowDeployment] = useState(true);
   const [kindFilter, setKindFilter] = useState<Set<AssetKind>>(new Set(ASSET_KINDS));
   const deployRef = useRef<maplibregl.Marker[]>([]);
@@ -146,28 +145,52 @@ export function CopConsole({ token, siteIds }: Props) {
     }
   }, [data, mode]);
 
-  // 防護圖層：避難所 marker（方形，與圓形定位點區隔）
+  // 防護圖層：真實避難所（臺北市警察局 防空避難設備位置，data.taipei，6052 點）。
+  // 用 GeoJSON circle 圖層而非 DOM marker——數千點時 DOM marker 會嚴重卡頓。
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || mode !== "2d") return;
-    sheltersRef.current.forEach((m) => m.remove());
-    sheltersRef.current = [];
-    if (!showShelters) return;
-    for (const s of SAMPLE_SHELTERS) {
-      const el = document.createElement("button");
-      el.style.cssText =
-        `width:14px;height:14px;border:2px solid #fff;cursor:pointer;background:${SHELTER_COLORS[s.kind]};` +
-        `box-shadow:0 0 0 2px rgba(0,0,0,.2)`;
-      el.title = `${SHELTER_LABELS[s.kind]}｜${s.name}`;
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([s.lng, s.lat])
-        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(
-          `${SHELTER_LABELS[s.kind]}｜${s.name}` + (s.capacity ? `｜容納 ${s.capacity} 人` : "") +
-          (s.hazards ? `｜${s.hazards.join("/")}` : "")))
-        .addTo(map);
-      sheltersRef.current.push(marker);
-    }
-  }, [showShelters, mode, data]);
+    if (!map) return;
+    const SRC = "shelters";
+    const LYR = "shelters-circle";
+    const addLayer = () => {
+      if (map.getSource(SRC)) return;
+      map.addSource(SRC, { type: "geojson", data: `${window.location.origin}/data/taipei-shelters.geojson` });
+      map.addLayer({
+        id: LYR, type: "circle", source: SRC,
+        paint: {
+          "circle-color": SHELTER_COLORS.air_raid,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 4.5, 17, 8],
+          "circle-stroke-color": "#ffffff", "circle-stroke-width": 1, "circle-opacity": 0.85,
+        },
+      });
+      map.on("click", LYR, (e) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        const p = f.properties as { name?: string; type?: string; district?: string; address?: string; capacity?: number };
+        const cap = p.capacity != null && !Number.isNaN(Number(p.capacity)) ? `｜容納 ${p.capacity} 人` : "";
+        const html =
+          `<strong>${SHELTER_LABELS.air_raid}</strong>｜${p.name ?? ""}${cap}<br/>` +
+          `<small>${p.district ?? ""}｜${p.type ?? ""}</small><br/><small>${p.address ?? ""}</small>`;
+        new maplibregl.Popup({ offset: 10 })
+          .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
+          .setHTML(html).addTo(map);
+      });
+      map.on("mouseenter", LYR, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", LYR, () => { map.getCanvas().style.cursor = ""; });
+    };
+    if (map.isStyleLoaded()) addLayer(); else map.once("load", addLayer);
+  }, []);
+
+  // 避難所圖層顯示切換（防護圖層勾選框 + 僅 2D）
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () => {
+      if (!map.getLayer("shelters-circle")) return;
+      map.setLayoutProperty("shelters-circle", "visibility", showShelters && mode === "2d" ? "visible" : "none");
+    };
+    if (map.isStyleLoaded()) apply(); else map.once("load", apply);
+  }, [showShelters, mode]);
 
   // 佈置層：自方資產 marker（emoji pill，依類型；受類型篩選）
   useEffect(() => {
