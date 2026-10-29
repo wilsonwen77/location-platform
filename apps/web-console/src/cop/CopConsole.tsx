@@ -92,6 +92,7 @@ export function CopConsole({ token, siteIds }: Props) {
   const [shelterStats, setShelterStats] = useState<{ count: number; capacity: number }>({ count: 0, capacity: 0 });
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{ name: string; address: string; district: string; capacity?: number; lng: number; lat: number }[]>([]);
+  const [shelterView, setShelterView] = useState<"cluster" | "heat">("cluster");
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -179,7 +180,10 @@ export function CopConsole({ token, siteIds }: Props) {
     const filtered = filter
       ? feats.filter((f) => (f.properties as { district?: string } | null)?.district === filter)
       : feats;
-    src.setData({ type: "FeatureCollection", features: filtered });
+    const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: filtered };
+    src.setData(fc);
+    const heat = map?.getSource("shelters-heat") as maplibregl.GeoJSONSource | undefined;
+    heat?.setData(fc); // 熱力圖用同一批（未叢集）資料
     const capacity = filtered.reduce((sum, f) => sum + (Number((f.properties as { capacity?: number } | null)?.capacity) || 0), 0);
     setShelterStats({ count: filtered.length, capacity });
   }, []);
@@ -252,6 +256,22 @@ export function CopConsole({ token, siteIds }: Props) {
           "circle-stroke-color": "#ffffff", "circle-stroke-width": 1, "circle-opacity": 0.9,
         },
       });
+      // 容量熱力圖：不叢集的同批資料，依容納人數加權；與叢集view互斥（由可見性切換）。
+      if (!map.getSource("shelters-heat")) {
+        map.addSource("shelters-heat", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map.addLayer({
+          id: "shelters-heatmap", type: "heatmap", source: "shelters-heat",
+          layout: { visibility: "none" },
+          paint: {
+            "heatmap-weight": ["interpolate", ["linear"], ["coalesce", ["get", "capacity"], 0], 0, 0.1, 2000, 0.5, 10000, 1],
+            "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 15, 1.4],
+            "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 9, 12, 13, 24, 16, 40],
+            "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.85, 16, 0.55],
+            "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+              0, "rgba(0,0,255,0)", 0.2, "#4a90d9", 0.4, "#49c35a", 0.6, "#f5d442", 0.8, "#f59c42", 1, "#e4572e"],
+          },
+        });
+      }
       // 點叢集 → 放大展開
       map.on("click", "shelters-clusters", (e) => {
         const f = map.queryRenderedFeatures(e.point, { layers: ["shelters-clusters"] })[0];
@@ -284,16 +304,18 @@ export function CopConsole({ token, siteIds }: Props) {
     if (map.isStyleLoaded()) run(); else map.once("load", run);
   }, [applyShelterData]);
 
-  // 避難所圖層顯示切換（防護圖層勾選框 + 僅 2D）
+  // 避難所圖層顯示切換（防護圖層勾選框 + 僅 2D + 叢集/熱力圖 view 互斥）
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const apply = () => {
-      const vis = showShelters && mode === "2d" ? "visible" : "none";
-      for (const id of SHELTER_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
+      const base = showShelters && mode === "2d";
+      const setVis = (id: string, on: boolean) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); };
+      for (const id of SHELTER_LAYERS) setVis(id, base && shelterView === "cluster");
+      setVis("shelters-heatmap", base && shelterView === "heat");
     };
     if (map.isStyleLoaded()) apply(); else map.once("load", apply);
-  }, [showShelters, mode]);
+  }, [showShelters, mode, shelterView]);
 
   // 載入避難所原始資料一次：供最近避難所計算、行政區篩選與統計、灌入地圖來源。
   useEffect(() => {
@@ -487,6 +509,13 @@ export function CopConsole({ token, siteIds }: Props) {
             <div className="cop-shelterstat">
               顯示 <b>{shelterStats.count.toLocaleString()}</b> 處｜可容納 <b>{shelterStats.capacity.toLocaleString()}</b> 人
             </div>
+            <div className="cop-viewtoggle" role="group" aria-label="避難所呈現方式">
+              <button aria-current={shelterView === "cluster" ? "true" : undefined} onClick={() => setShelterView("cluster")}>叢集</button>
+              <button aria-current={shelterView === "heat" ? "true" : undefined} onClick={() => setShelterView("heat")}>容量熱力圖</button>
+            </div>
+            {shelterView === "heat" && (
+              <div className="cop-heatlegend"><span>收容量</span><i className="cop-heatbar" /><span>低→高</span></div>
+            )}
             <input
               className="cop-search"
               type="search"
