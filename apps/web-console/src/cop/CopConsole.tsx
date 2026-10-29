@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
@@ -86,6 +86,10 @@ export function CopConsole({ token, siteIds }: Props) {
   const [nearestList, setNearestList] = useState<{ name: string; dist: number; district?: string; capacity?: number }[]>([]);
   const shelterPtsRef = useRef<ShelterPt[]>([]);
   const nearestOriginRef = useRef<maplibregl.Marker | null>(null);
+  const allSheltersRef = useRef<GeoJSON.Feature[]>([]);
+  const [districts, setDistricts] = useState<string[]>([]);
+  const [districtFilter, setDistrictFilter] = useState<string>("");
+  const [shelterStats, setShelterStats] = useState<{ count: number; capacity: number }>({ count: 0, capacity: 0 });
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -164,6 +168,20 @@ export function CopConsole({ token, siteIds }: Props) {
     }
   }, [data, mode]);
 
+  // 依行政區篩選把避難所資料灌入叢集來源，並更新「處數／可容納人數」統計。
+  const applyShelterData = useCallback((filter: string) => {
+    const map = mapRef.current;
+    const src = map?.getSource("shelters") as maplibregl.GeoJSONSource | undefined;
+    const feats = allSheltersRef.current;
+    if (!src || !feats.length) return;
+    const filtered = filter
+      ? feats.filter((f) => (f.properties as { district?: string } | null)?.district === filter)
+      : feats;
+    src.setData({ type: "FeatureCollection", features: filtered });
+    const capacity = filtered.reduce((sum, f) => sum + (Number((f.properties as { capacity?: number } | null)?.capacity) || 0), 0);
+    setShelterStats({ count: filtered.length, capacity });
+  }, []);
+
   // 防護圖層：真實避難所（臺北市警察局 防空避難設備位置，data.taipei，6052 點）。
   // 用 GeoJSON + 叢集(clustering)：低倍率聚成帶數字的叢集圓，放大才散開為單點——
   // 6000 多點直接畫會擠成一團不好用；叢集後才實用，效能也遠勝 DOM marker。
@@ -176,7 +194,7 @@ export function CopConsole({ token, siteIds }: Props) {
       if (map.getSource(SRC)) return;
       map.addSource(SRC, {
         type: "geojson",
-        data: `${window.location.origin}/data/taipei-shelters.geojson`,
+        data: { type: "FeatureCollection", features: [] }, // 由 applyShelterData() 依行政區篩選灌入
         cluster: true, clusterMaxZoom: 14, clusterRadius: 50,
       });
       // 叢集圓（大小/顏色隨點數）
@@ -231,8 +249,9 @@ export function CopConsole({ token, siteIds }: Props) {
         map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
       }
     };
-    if (map.isStyleLoaded()) addLayer(); else map.once("load", addLayer);
-  }, []);
+    const run = () => { addLayer(); applyShelterData(""); };
+    if (map.isStyleLoaded()) run(); else map.once("load", run);
+  }, [applyShelterData]);
 
   // 避難所圖層顯示切換（防護圖層勾選框 + 僅 2D）
   useEffect(() => {
@@ -245,22 +264,30 @@ export function CopConsole({ token, siteIds }: Props) {
     if (map.isStyleLoaded()) apply(); else map.once("load", apply);
   }, [showShelters, mode]);
 
-  // 最近避難所（民防）：載入原始點一次，供直線距離計算。
+  // 載入避難所原始資料一次：供最近避難所計算、行政區篩選與統計、灌入地圖來源。
   useEffect(() => {
     let alive = true;
     fetch(`${window.location.origin}/data/taipei-shelters.geojson`)
       .then((r) => r.json())
       .then((fc: GeoJSON.FeatureCollection) => {
         if (!alive) return;
-        shelterPtsRef.current = (fc.features ?? []).map((f) => {
+        const feats = fc.features ?? [];
+        allSheltersRef.current = feats;
+        shelterPtsRef.current = feats.map((f) => {
           const c = (f.geometry as GeoJSON.Point).coordinates;
           const p = (f.properties ?? {}) as { name?: string; district?: string; capacity?: number };
           return { lng: c[0], lat: c[1], name: p.name ?? "", district: p.district, capacity: p.capacity };
         });
+        const uniq = [...new Set(feats.map((f) => (f.properties as { district?: string } | null)?.district).filter((d): d is string => !!d))].sort();
+        setDistricts(uniq);
+        applyShelterData(""); // 初次全量灌入＋統計
       })
       .catch(() => { /* 保留空陣列，功能降級不致命 */ });
     return () => { alive = false; };
-  }, []);
+  }, [applyShelterData]);
+
+  // 行政區篩選改變時重新灌入並更新統計。
+  useEffect(() => { applyShelterData(districtFilter); }, [districtFilter, applyShelterData]);
 
   // 最近避難所：開啟後點地圖任一處 → 標出最近 3 個避難所與直線距離。
   useEffect(() => {
@@ -419,7 +446,16 @@ export function CopConsole({ token, siteIds }: Props) {
             <div className="cop-legend">
               <span><i style={{ background: SHELTER_COLORS.air_raid }} />{SHELTER_LABELS.air_raid}</span>
             </div>
-            <p className="cop-note">真實資料：臺北市 6052 處防空避難所（臺北市警察局，data.taipei 開放資料）。低倍率叢集、放大散點。</p>
+            <p className="cop-note">真實資料：臺北市防空避難所（臺北市警察局，data.taipei 開放資料）。低倍率叢集、放大散點。</p>
+            <label className="cop-district">行政區
+              <select value={districtFilter} onChange={(e) => setDistrictFilter(e.target.value)}>
+                <option value="">全部行政區</option>
+                {districts.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+            <div className="cop-shelterstat">
+              顯示 <b>{shelterStats.count.toLocaleString()}</b> 處｜可容納 <b>{shelterStats.capacity.toLocaleString()}</b> 人
+            </div>
             <div className="cop-sim">
               <button onClick={() => setNearestMode((m) => !m)}>{nearestMode ? "✕ 結束找最近避難所" : "📍 找最近避難所"}</button>
             </div>
