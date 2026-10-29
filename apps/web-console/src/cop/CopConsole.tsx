@@ -94,6 +94,13 @@ export function CopConsole({ token, siteIds }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{ name: string; address: string; district: string; capacity?: number; lng: number; lat: number }[]>([]);
   const [shelterView, setShelterView] = useState<"cluster" | "heat">("cluster");
+  const [now, setNow] = useState<Date>(() => new Date()); // HUD 即時時鐘
+
+  // HUD 時鐘每秒更新
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -478,6 +485,10 @@ export function CopConsole({ token, siteIds }: Props) {
           <p className="cop-sub">即時態勢感知＋防護圖層（防空避難室／颱風水災應變機構／避難場域）。2D 為定位真相；3D 實景為衍生視圖。</p>
         </div>
         <div className="cop-controls">
+          <div className="cop-hud-clock" aria-label="目前時間">
+            <b>{now.toLocaleTimeString("zh-TW", { hour12: false })}</b>
+            <span>{now.toLocaleDateString("zh-TW")} · 台北</span>
+          </div>
           {siteIds.length > 1 && (
             <select value={siteId} onChange={(e) => { setSiteId(e.target.value); setSelected(null); }}>
               {siteIds.map((id) => <option key={id} value={id}>{id}</option>)}
