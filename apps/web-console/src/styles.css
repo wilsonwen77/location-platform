@@ -1,3 +1,6 @@
+/* 科技字型（Google Fonts；離線/主權部署改自架，見殘留註記） */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
+
 :root {
   font-family: Aptos, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   color: #17212b;
@@ -177,5 +180,101 @@ textarea { resize: vertical; line-height: 1.45; }
 .cop-alert-btn.on { background: #b42318; color: #fff; }
 .cop-alert-banner { position: absolute; top: 0; left: 0; right: 0; z-index: 5; background: #b42318; color: #fff; padding: 8px 14px; font-size: .85rem; font-weight: 600; text-align: center; animation: copPulse 1.2s ease-in-out infinite; }
 @keyframes copPulse { 0%,100% { opacity: 1; } 50% { opacity: .78; } }
+
+/* ═══════════════════════════════════════════════════════════════════
+   科技感主題（戰術指揮中心 HUD 風）— 2026-10-30 Wilson 指示「整站科技感」。
+   以覆蓋層套用（後定義者勝、不改上方原規則、純樣式層、可逆）。
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --t-bg: #080b11; --t-bg2: #0b111a; --t-surface: #0f1722; --t-surface2: #131d2a;
+  --t-line: rgba(0,180,216,.22); --t-line-soft: rgba(120,150,170,.16);
+  --t-text: #d7e4ec; --t-dim: #8ea3b2; --t-faint: #64788a;
+  --t-accent: #00c2e0; --t-accent-soft: rgba(0,194,224,.14);
+  --t-ok: #37d67a; --t-warn: #ffba08; --t-danger: #ff5a52;
+  --t-glow: 0 0 10px rgba(0,194,224,.28);
+  --font-mono: "Share Tech Mono", ui-monospace, "Noto Sans TC", monospace;
+  --font-tech: "Rajdhani", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-display: "Orbitron", var(--font-tech);
+}
+body {
+  background:
+    linear-gradient(rgba(0,194,224,.03) 1px, transparent 1px) 0 0 / 100% 3px,
+    radial-gradient(1200px 700px at 80% -10%, rgba(0,194,224,.08), transparent 60%),
+    linear-gradient(135deg, #070a10 0%, #0a1018 100%);
+  color: var(--t-text); font-family: var(--font-tech);
+}
+.app-shell { color: var(--t-text); }
+/* 頂欄 */
+.topbar { border-bottom-color: var(--t-accent); }
+.product-name { color: var(--t-accent); letter-spacing: .14em; text-transform: uppercase; }
+h1 { color: #eaf6fb; font-family: var(--font-display); letter-spacing: .02em; text-shadow: 0 0 18px rgba(0,194,224,.35); }
+.context-strip { color: var(--t-dim); }
+.pulse { background: var(--t-accent); box-shadow: 0 0 0 4px rgba(0,194,224,.18), 0 0 12px var(--t-accent); animation: safety-pulse 1.8s ease-in-out infinite; }
+/* 面板共用：暗底＋青邊＋微發光 */
+.connection-panel, .workspace, .assignment-workspace, .safety-console, .signed-out-state,
+.cop-console, .session-summary, .session-summary div, .template-rail, .flight-panel,
+.assignment-result, .safety-detail, .cop-side {
+  background: var(--t-surface); color: var(--t-text); border-color: var(--t-line);
+}
+.connection-panel { box-shadow: var(--t-glow); }
+.connection-panel p, .same-origin-note span, .cop-sub { color: var(--t-dim); }
+.same-origin-note strong, .same-origin-note { border-color: var(--t-accent); color: var(--t-accent); }
+/* 輸入元件 */
+input, select, textarea, .connection-panel input {
+  background: var(--t-bg2); color: var(--t-text); border-color: var(--t-line);
+}
+input::placeholder, textarea::placeholder { color: var(--t-faint); }
+:focus-visible { outline-color: var(--t-accent); }
+label { color: var(--t-text); }
+/* 按鈕 */
+.button.primary { background: linear-gradient(180deg, #06c2e0, #0797b1); color: #041016; box-shadow: var(--t-glow); }
+.button.secondary, .button.ghost { color: var(--t-accent); border-color: var(--t-line); background: transparent; }
+.button.warning { background: var(--t-warn); color: #241a05; }
+.button.danger { background: var(--t-danger); color: #1a0606; }
+/* 模組切換（導覽） */
+.module-switch button { background: var(--t-surface2); border-color: var(--t-line); color: var(--t-dim); }
+.module-switch button span { background: #0a1420; color: var(--t-dim); }
+.module-switch button[aria-current="page"] { background: linear-gradient(180deg, rgba(0,194,224,.18), rgba(0,194,224,.06)); border-color: var(--t-accent); color: #eaf6fb; box-shadow: var(--t-glow); }
+.module-switch button[aria-current="page"] span { background: var(--t-accent); color: #04121a; }
+.mode-switch { border-bottom-color: var(--t-line); }
+.mode-switch button { color: var(--t-dim); }
+.mode-switch button[aria-current="page"] { color: var(--t-accent); box-shadow: inset 0 -3px 0 var(--t-accent); }
+/* 標題/文字 */
+.section-heading { color: var(--t-text); border-bottom-color: var(--t-line); }
+.section-heading strong, .safety-status, .template-choice.selected { color: var(--t-accent); }
+.signed-out-state h2, .role-intro h2, .safety-detail-title h3, .empty-state b, .cop-stat b, .cop-shelterstat b { color: #eaf6fb; }
+.signed-out-state p, .empty-state, .template-choice small, .role-intro p, .cop-legend, .cop-note, .cop-stat span, .safety-facts dt, .safety-card small { color: var(--t-dim); }
+.signed-out-state > span, .role-intro h2 { font-family: var(--font-display); }
+/* 數字/ID/時間戳：等寬科技字＋對齊不跳動 */
+.cop-stat b, .cop-shelterstat b, .session-summary strong, .safety-facts dd, .event-id, .cop-nearest, .cop-searchres, .safety-live small, .cop-updated {
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+}
+/* 安全台卡片 */
+.safety-hero { background: linear-gradient(135deg, #0a1826, #0d2234); }
+.safety-filters { background: var(--t-bg2); border-bottom-color: var(--t-line); }
+.safety-card { background: var(--t-surface2); color: var(--t-text); border-color: var(--t-line); border-left-color: var(--t-faint); }
+.safety-card:hover, .safety-card.selected { border-color: var(--t-accent); box-shadow: var(--t-glow); }
+.safety-card-top em { background: #0a1420; color: var(--t-dim); }
+.safety-detail { background: var(--t-surface); }
+.safety-detail-title { background: var(--t-surface2); }
+.safety-next { background: var(--t-accent-soft); border-left-color: var(--t-accent); }
+.safety-boundary strong { color: var(--t-warn); }
+/* COP 側欄 HUD */
+.cop-head { background: linear-gradient(135deg, #0a1826, #0d2234); color: #eaf6fb; border-bottom: 1px solid var(--t-line); }
+.cop-side { border-right-color: var(--t-line); }
+.cop-layer { border-top-color: var(--t-line); }
+.cop-shelterstat, .cop-search, .cop-district select, .cop-viewtoggle, .cop-searchres button { background: var(--t-bg2); color: var(--t-text); border-color: var(--t-line); }
+.cop-shelterstat { box-shadow: inset 0 0 0 1px rgba(0,194,224,.08); }
+.cop-viewtoggle button { background: transparent; color: var(--t-dim); }
+.cop-viewtoggle button[aria-current="true"] { background: rgba(0,194,224,.18); color: #eaf6fb; }
+.cop-searchres button:hover { background: var(--t-accent-soft); }
+.cop-searchres small, .cop-heatlegend, .cop-nearest { color: var(--t-dim); }
+.cop-sim button { background: var(--t-surface2); color: var(--t-accent); border-color: var(--t-line); }
+.cop-card { background: var(--t-surface); color: var(--t-text); border-color: var(--t-line); box-shadow: var(--t-glow); }
+.cop-card dt, .cop-card-x { color: var(--t-dim); }
+.cop-mode button, .cop-controls select { background: var(--t-surface2); color: var(--t-text); border-color: var(--t-line); }
+.cop-mode button[aria-current="page"] { background: var(--t-accent); color: #04121a; }
+.status-message { background: var(--t-surface); color: var(--t-text); }
+/* 可存取性：對比度上線前自測 WCAG（見殘留） */
 @media (prefers-reduced-motion: reduce) { .cop-alert-banner { animation: none; } }
 @media (max-width: 720px) { .cop-body { grid-template-columns: 1fr; } .cop-side { border-right: 0; border-bottom: 1px solid var(--line); } .cop-map-wrap { min-height: 420px; } }
