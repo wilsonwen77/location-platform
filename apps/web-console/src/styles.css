@@ -1,5 +1,10 @@
-/* 科技字型（Google Fonts；離線/主權部署改自架，見殘留註記） */
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
+/* 科技字型（自架 woff2，離線/主權可用；檔在 public/fonts-ui/，由 scripts 下載 latin 子集） */
+@font-face{font-family:'Orbitron';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts-ui/orbitron-600.woff2) format('woff2');}
+@font-face{font-family:'Orbitron';font-style:normal;font-weight:800;font-display:swap;src:url(/fonts-ui/orbitron-800.woff2) format('woff2');}
+@font-face{font-family:'Rajdhani';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts-ui/rajdhani-500.woff2) format('woff2');}
+@font-face{font-family:'Rajdhani';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts-ui/rajdhani-600.woff2) format('woff2');}
+@font-face{font-family:'Rajdhani';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts-ui/rajdhani-700.woff2) format('woff2');}
+@font-face{font-family:'Share Tech Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts-ui/sharetechmono-400.woff2) format('woff2');}
 
 :root {
   font-family: Aptos, "Noto Sans TC", "Microsoft JhengHei", sans-serif;

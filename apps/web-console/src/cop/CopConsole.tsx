@@ -37,8 +37,8 @@ function buildBaseStyle(): StyleSpecification {
       { id: "water", type: "fill", source: "omt", "source-layer": "water", paint: { "fill-color": "#0a1f2e" } },
       { id: "waterway", type: "line", source: "omt", "source-layer": "waterway", paint: { "line-color": "#143b52", "line-width": 1 } },
       { id: "building", type: "fill", source: "omt", "source-layer": "building", minzoom: 13, paint: { "fill-color": "#111b27", "fill-opacity": 0.8 } },
-      { id: "road", type: "line", source: "omt", "source-layer": "transportation", paint: { "line-color": "#1d3647", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 14, 2, 18, 8] } },
-      { id: "road-major", type: "line", source: "omt", "source-layer": "transportation", filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]], paint: { "line-color": "#1b7f93", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1, 14, 4, 18, 14] } },
+      { id: "road", type: "line", source: "omt", "source-layer": "transportation", paint: { "line-color": "#17293a", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 14, 2, 18, 8] } },
+      { id: "road-major", type: "line", source: "omt", "source-layer": "transportation", filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]], paint: { "line-color": "#185563", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1, 14, 4, 18, 14] } },
       { id: "boundary", type: "line", source: "omt", "source-layer": "boundary", filter: ["<=", ["get", "admin_level"], 4], paint: { "line-color": "rgba(0,194,224,0.35)", "line-width": 1, "line-dasharray": [2, 2] } },
       { id: "place-label", type: "symbol", source: "omt", "source-layer": "place", layout: { "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 12, 16] }, paint: { "text-color": "#cfe3ee", "text-halo-color": "#05101a", "text-halo-width": 1.6 } },
       { id: "road-label", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13, layout: { "symbol-placement": "line", "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": 11 }, paint: { "text-color": "#8aa0b0", "text-halo-color": "#05101a", "text-halo-width": 1.4 } },
@@ -264,12 +264,12 @@ export function CopConsole({ token, siteIds }: Props) {
           id: "shelters-heatmap", type: "heatmap", source: "shelters-heat",
           layout: { visibility: "none" },
           paint: {
-            "heatmap-weight": ["interpolate", ["linear"], ["coalesce", ["get", "capacity"], 0], 0, 0.1, 2000, 0.5, 10000, 1],
-            "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 15, 1.4],
-            "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 9, 12, 13, 24, 16, 40],
-            "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.85, 16, 0.55],
+            "heatmap-weight": ["interpolate", ["linear"], ["coalesce", ["get", "capacity"], 0], 0, 0.15, 1000, 0.4, 5000, 0.8, 10000, 1],
+            "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2.2],
+            "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 9, 16, 13, 30, 16, 48],
+            "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.9, 16, 0.72],
             "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
-              0, "rgba(0,0,255,0)", 0.2, "#4a90d9", 0.4, "#49c35a", 0.6, "#f5d442", 0.8, "#f59c42", 1, "#e4572e"],
+              0, "rgba(0,0,255,0)", 0.15, "#1b64c7", 0.35, "#17b36a", 0.55, "#eaff3a", 0.78, "#ff9e2c", 1, "#ff3b2e"],
           },
         });
       }
