@@ -90,6 +90,8 @@ export function CopConsole({ token, siteIds }: Props) {
   const [districts, setDistricts] = useState<string[]>([]);
   const [districtFilter, setDistrictFilter] = useState<string>("");
   const [shelterStats, setShelterStats] = useState<{ count: number; capacity: number }>({ count: 0, capacity: 0 });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{ name: string; address: string; district: string; capacity?: number; lng: number; lat: number }[]>([]);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -180,6 +182,35 @@ export function CopConsole({ token, siteIds }: Props) {
     src.setData({ type: "FeatureCollection", features: filtered });
     const capacity = filtered.reduce((sum, f) => sum + (Number((f.properties as { capacity?: number } | null)?.capacity) || 0), 0);
     setShelterStats({ count: filtered.length, capacity });
+  }, []);
+
+  // 依名稱/地址搜尋避難所（全量比對，取前 10 筆）。
+  const runSearch = useCallback((q: string) => {
+    setSearchQuery(q);
+    const key = q.trim();
+    if (!key) { setSearchResults([]); return; }
+    const hits: typeof searchResults = [];
+    for (const f of allSheltersRef.current) {
+      const p = (f.properties ?? {}) as { name?: string; address?: string; district?: string; capacity?: number };
+      if ((p.name ?? "").includes(key) || (p.address ?? "").includes(key)) {
+        const c = (f.geometry as GeoJSON.Point).coordinates;
+        hits.push({ name: p.name ?? "", address: p.address ?? "", district: p.district ?? "", capacity: p.capacity, lng: c[0], lat: c[1] });
+        if (hits.length >= 10) break;
+      }
+    }
+    setSearchResults(hits);
+  }, []);
+
+  // 定位到某避難所：飛過去並開彈窗。
+  const focusShelter = useCallback((s: { name: string; address: string; district: string; capacity?: number; lng: number; lat: number }) => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.flyTo({ center: [s.lng, s.lat], zoom: 17 });
+    const cap = s.capacity != null && !Number.isNaN(Number(s.capacity)) ? `｜容納 ${s.capacity} 人` : "";
+    new maplibregl.Popup({ offset: 10 })
+      .setLngLat([s.lng, s.lat])
+      .setHTML(`<strong>${SHELTER_LABELS.air_raid}</strong>｜${s.name}${cap}<br/><small>${s.district}</small><br/><small>${s.address}</small>`)
+      .addTo(map);
   }, []);
 
   // 防護圖層：真實避難所（臺北市警察局 防空避難設備位置，data.taipei，6052 點）。
@@ -456,6 +487,21 @@ export function CopConsole({ token, siteIds }: Props) {
             <div className="cop-shelterstat">
               顯示 <b>{shelterStats.count.toLocaleString()}</b> 處｜可容納 <b>{shelterStats.capacity.toLocaleString()}</b> 人
             </div>
+            <input
+              className="cop-search"
+              type="search"
+              placeholder="搜尋避難所名稱／地址"
+              value={searchQuery}
+              onChange={(e) => runSearch(e.target.value)}
+            />
+            {searchResults.length > 0 && (
+              <ul className="cop-searchres">
+                {searchResults.map((s, i) => (
+                  <li key={i}><button onClick={() => focusShelter(s)}><b>{s.name}</b><small>{s.district}｜{s.address}</small></button></li>
+                ))}
+              </ul>
+            )}
+            {searchQuery.trim() && searchResults.length === 0 && <p className="cop-note">查無符合的避難所。</p>}
             <div className="cop-sim">
               <button onClick={() => setNearestMode((m) => !m)}>{nearestMode ? "✕ 結束找最近避難所" : "📍 找最近避難所"}</button>
             </div>

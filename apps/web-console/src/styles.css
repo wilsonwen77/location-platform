@@ -148,6 +148,11 @@ textarea { resize: vertical; line-height: 1.45; }
 .cop-asset { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid #999; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.3); padding: 0; }
 .cop-filter { display: flex; align-items: center; gap: 6px; font-size: .78rem; }
 .cop-planned { width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.6); border: 2px dashed #999; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; opacity: .75; padding: 0; }
+.cop-search { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: .8rem; margin: 2px 0; }
+.cop-searchres { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 3px; max-height: 180px; overflow-y: auto; }
+.cop-searchres button { width: 100%; text-align: left; background: #f3f7fa; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.cop-searchres button:hover { background: #e6eef5; }
+.cop-searchres small { color: #6b7a86; font-size: .68rem; }
 .cop-district { display: flex; align-items: center; gap: 6px; font-size: .78rem; margin: 6px 0 2px; }
 .cop-district select { flex: 1; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: .78rem; }
 .cop-shelterstat { font-size: .78rem; color: #334; background: #eef4f9; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; margin: 0 0 6px; }
