@@ -15,6 +15,7 @@ from sqlalchemy.engine import Connection, Engine
 from modules.identity.application import VerifiedPrincipal
 from modules.identity.context import build_context_statements
 from modules.identity.domain import AUTH_TOKEN_INVALID, AuthError, DenyReason
+from modules.authorization.adapters.role_sql import SqlRoleRepository
 
 
 def make_engine(dsn: str) -> Engine:
@@ -87,10 +88,13 @@ def load_current_user(conn: Connection, principal: VerifiedPrincipal) -> Optiona
         return None
     sid_setting = conn.execute(text("SELECT current_setting('app.site_ids', true)")).scalar()
     site_ids = [s for s in (sid_setting or "").split(",") if s]
+    # PLATFORM-RBAC-ME-ROLES：依 DB 實際有效角色指派計算（過期/撤銷/停用不計；RLS 隔離 tenant、
+    # site-scoped 指派僅當其 site 在當前情境 site_ids 內）。取代原寫死 roles:[]。後端為最終權限判斷。
+    roles = SqlRoleRepository(conn).roles_for_principal(principal.user_id, site_ids)
     return {
         "id": str(row[0]),
         "tenant_id": str(row[1]),
         "display_name": row[2] or "",
-        "roles": [],  # 殘留：角色/RBAC 屬後續任務；CurrentUser.roles 先回空陣列（契約允許）。
+        "roles": roles,
         "site_ids": site_ids,
     }

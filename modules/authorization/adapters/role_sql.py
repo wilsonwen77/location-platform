@@ -50,6 +50,27 @@ class SqlRoleRepository:
             "AND (ra.site_id IS NULL OR ra.site_id=CAST(:site AS uuid)))"
         ), {"principal": principal_id, "capability": capability_code, "site": site_id}).scalar())
 
+    def roles_for_principal(self, principal_id: str, site_ids: list | None = None) -> list[str]:
+        """回該 principal 於當前 tenant（RLS）之有效 active 角色 code（排序去重）。供 /v1/me 回 roles。
+
+        有效＝ra.status=active ＋ tr.status=active ＋ valid_from<=now ＋（valid_until 空或未來）；過期/撤銷/停用不計。
+        site scope：tenant-wide 指派（ra.site_id IS NULL）恆計；site-scoped 指派僅當 ra.site_id ∈ 當前情境 site_ids。
+        site_ids 為 None/空＝不納入 site-scoped（只 tenant-wide），避免未知情境誤授。RLS 已隔離 tenant。
+        """
+        from sqlalchemy import bindparam
+        sids = [s for s in (site_ids or []) if s]
+        rows = self._conn.execute(
+            text(
+                "SELECT DISTINCT tr.code FROM role_assignments ra "
+                "JOIN tenant_roles tr ON tr.tenant_id=ra.tenant_id AND tr.id=ra.role_id "
+                "WHERE ra.principal_id=CAST(:principal AS uuid) AND ra.status='active' AND tr.status='active' "
+                "AND ra.valid_from<=now() AND (ra.valid_until IS NULL OR ra.valid_until>now()) "
+                "AND (ra.site_id IS NULL OR ra.site_id = ANY(CAST(:sids AS uuid[])))"
+            ).bindparams(bindparam("sids")),
+            {"principal": principal_id, "sids": sids},
+        ).scalars()
+        return sorted(set(rows))
+
     def capabilities_for_principal(self, principal_id: str, site_id: str | None) -> set[str]:
         rows = self._conn.execute(text(
             "SELECT DISTINCT g.capability_code FROM role_assignments ra "
