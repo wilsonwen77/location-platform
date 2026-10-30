@@ -17,9 +17,11 @@
 ### 三方凍結 commit 互記
 | 方 | 角色 | frozen commit | 狀態 |
 |---|---|---|---|
-| PLE-Q | consumer（健康/遠距醫療/體感＋生物特徵權威） | 5bb606e | 已凍（對方回報） |
-| 長照 ltcs-ng | FHIR hub＋人員/機構主檔＋asset_id↔subject 解析 | （待長照 session Wilson GO 後回傳） | 待回傳 |
-| 定位平台 | 定位來源（RTLS 樓層/區域＋安全事件） | （本 commit） | 本檔即定位方凍結紀錄 |
+| PLE-Q | consumer（健康/遠距醫療/體感＋生物特徵權威） | 5bb606e | 🟢 已凍（Wilson 於 PLE-Q session GO） |
+| 長照 ltcs-ng | FHIR hub＋人員/機構主檔＋asset_id↔subject 解析 | 41bf176 | 🟢 已凍（Wilson 2026-10-31 於長照 session 親 GO） |
+| 定位平台 | 定位來源（RTLS 樓層/區域＋安全事件） | 7ef47ca | 🟢 已凍（Wilson 於定位 session「全做」GO、已 push） |
+
+> **三方帳本全綠（2026-10-31）：Contract B v0.1 三方同步凍結完成，canonical sha256 b19e6dd6 byte 一致。** 長照 canonical 檔名為 docs/design/CONTRACT-B-location-federation-v1.0.md（其側命名），內容 byte-identical。
 
 ### 資料主權分區
 - 定位/座標 → 定位平台授權
