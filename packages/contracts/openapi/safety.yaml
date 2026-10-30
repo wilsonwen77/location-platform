@@ -956,6 +956,9 @@ components:
       - geofence_enter
       - geofence_exit
       - dwell
+      - dispatch_available
+      - dispatch_assigned
+      - off_site
     SafetyEventStatus:
       type: string
       enum:

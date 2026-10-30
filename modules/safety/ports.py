@@ -74,6 +74,18 @@ class SafetyEventStore(Protocol):
         """久待門檻（safety_rule_profiles 規則參數）；site-scoped 覆寫 tenant；查無→None（不產 dwell）。"""
         ...
 
+    def asset_is_person(self, asset_id: str) -> bool:
+        """asset 是否為 person 型且在當前 site 情境內（人員調度僅對 person）。"""
+        ...
+
+    def get_dispatch_state_for_update(self, asset_id: str):
+        """載入人員調度狀態並序列化並行（advisory lock＋FOR UPDATE）；無則 None。回 DispatchState。"""
+        ...
+
+    def save_dispatch_state(self, asset_id: str, status: str, since) -> None:
+        """upsert 人員調度狀態（tenant 取情境、aggregate_version 遞增、purpose 固定 dispatch_safety）。"""
+        ...
+
     def insert_open_event(self, event: SafetyEvent, *,
                           evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """落庫一筆 open 安全事件（INSERT safety_events；status 由 schema 預設 open）。

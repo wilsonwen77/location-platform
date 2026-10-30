@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from .fhir_flag import MappingUnavailable, PiiLeakBlocked, ValidationError
+from .fhir_flag import MappingUnavailable, PiiLeakBlocked, PurposeViolation, ValidationError
 
 
 class ConsentRequired(Exception):
@@ -17,6 +17,7 @@ class ConsentRequired(Exception):
 _EXC_MAP = (
     (ConsentRequired, 403, "CONSENT_REQUIRED"),
     (PiiLeakBlocked, 422, "PII_LEAK_BLOCKED"),
+    (PurposeViolation, 422, "PURPOSE_VIOLATION"),
     (MappingUnavailable, 422, "FHIR_MAPPING_UNAVAILABLE"),
     (ValidationError, 400, "VALIDATION_FAILED"),
 )

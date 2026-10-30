@@ -32,6 +32,7 @@ from ..domain import (
     _restore_persisted_event,
 )
 from ..geofence import GeofenceState
+from ..dispatch import DispatchState, PURPOSE_DISPATCH_SAFETY
 
 # 事件之 device 須在當前 site 情境內（RLS 只隔離 tenant；site scope 另以 app.current_site_ids() 限制，
 # 否則同租戶跨 site 可互讀——Codex 模組複審 Major#1）。current_site_ids() 為 NULL＝全租戶 site 皆在情境。
@@ -313,6 +314,54 @@ class SqlSafetyStore:
              "ndz": state.candidate_zone_id,
              "nds": state.candidate_since.isoformat() if state.candidate_since is not None else None,
              "de": bool(state.dwell_emitted)},
+        )
+
+    # ── PLATFORM-DISPATCH-EVENTS：人員調度狀態持久化 ──────────────────────────
+    def asset_is_person(self, asset_id: str) -> bool:
+        """asset 是否為 person 型且在當前 site 情境內（人員調度僅對 person；跨租戶 RLS 下不可見→False）。"""
+        if not is_uuid(asset_id):
+            return False
+        row = self._conn.execute(
+            text("SELECT 1 FROM assets WHERE id = CAST(:a AS uuid) AND asset_type = 'person' "
+                 "AND (app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))"),
+            {"a": asset_id},
+        ).first()
+        return row is not None
+
+    def get_dispatch_state_for_update(self, asset_id: str) -> Optional[DispatchState]:
+        """載入人員 asset 調度狀態並序列化並行（per-asset advisory xact lock＋既有列 FOR UPDATE）；無則 None。"""
+        if not is_uuid(asset_id):
+            return None
+        self._conn.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended('dispatch:' || :a, 0))"),
+            {"a": asset_id},
+        )
+        row = self._conn.execute(
+            text("SELECT dispatch_status, since FROM dispatch_personnel_state "
+                 "WHERE asset_id = CAST(:a AS uuid) FOR UPDATE"),
+            {"a": asset_id},
+        ).first()
+        if row is None:
+            return None
+        return DispatchState(dispatch_status=row[0], since=row[1])
+
+    def save_dispatch_state(self, asset_id: str, status: str, since) -> None:
+        """upsert 人員調度狀態（tenant 取情境、不採信 body；更新時 aggregate_version 遞增；purpose 固定 dispatch_safety）。"""
+        if not is_uuid(asset_id):
+            raise ValidationError("asset_id 必須是 UUID")
+        self._conn.execute(
+            text(
+                "INSERT INTO dispatch_personnel_state "
+                "(installation_id, tenant_id, asset_id, dispatch_status, since, purpose) "
+                "VALUES (app.current_installation(), app.current_tenant(), CAST(:a AS uuid), :st, "
+                " CAST(:since AS timestamptz), :purpose) "
+                "ON CONFLICT (tenant_id, asset_id) DO UPDATE SET "
+                " dispatch_status = EXCLUDED.dispatch_status, since = EXCLUDED.since, "
+                " aggregate_version = dispatch_personnel_state.aggregate_version + 1, updated_at = now()"
+            ),
+            {"a": asset_id, "st": status,
+             "since": since.isoformat() if hasattr(since, "isoformat") else since,
+             "purpose": PURPOSE_DISPATCH_SAFETY},
         )
 
     def insert_open_event(self, event: SafetyEvent, *, evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

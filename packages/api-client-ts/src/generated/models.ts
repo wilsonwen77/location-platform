@@ -380,7 +380,7 @@ export interface Safety_SosServerReceipt {
   next_status_url?: string;
 }
 
-export type Safety_SafetyEventType = "sos" | "fall_suspected" | "immobility_suspected" | "temperature_high" | "temperature_low" | "tamper_suspected" | "battery_low" | "battery_critical" | "sensor_degraded" | "device_offline" | "binding_separation_suspected" | "geofence_enter" | "geofence_exit" | "dwell";
+export type Safety_SafetyEventType = "sos" | "fall_suspected" | "immobility_suspected" | "temperature_high" | "temperature_low" | "tamper_suspected" | "battery_low" | "battery_critical" | "sensor_degraded" | "device_offline" | "binding_separation_suspected" | "geofence_enter" | "geofence_exit" | "dwell" | "dispatch_available" | "dispatch_assigned" | "off_site";
 
 export type Safety_SafetyEventStatus = "open" | "acknowledged" | "in_progress" | "resolved" | "cancelled";
 

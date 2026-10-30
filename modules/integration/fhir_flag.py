@@ -37,9 +37,16 @@ EVENT_CODE_MAP: Dict[str, tuple] = {
     "fall_suspected": ("fall-suspected", "Fall suspected", "critical"),
     "immobility_suspected": ("immobility-suspected", "Prolonged immobility", "warning"),
     "geofence_exit": ("geofence-exit", "Geofence zone exit", "warning"),
+    # PLATFORM-DISPATCH-EVENTS（長照權威人員調度段碼；subject=Practitioner 語意由 hub 解析）。
+    "dispatch_available": ("dispatch-available", "Dispatch available", "info"),
+    "dispatch_assigned": ("dispatch-assigned", "Dispatch assigned", "info"),
+    "off_site": ("off-site", "Off site", "warning"),
 }
 # 無權威碼（R-FHIR-CODE-GAP、不捏碼、不產 Flag）：待 Contract B v1.1。
 CODE_GAP_EVENT_TYPES = ("geofence_enter", "dwell")
+# 人員調度事件：對外邊界硬性要求 purpose=dispatch_safety（緊態調度用途、非常態監控紅線）。
+DISPATCH_EVENT_TYPES = ("dispatch_available", "dispatch_assigned", "off_site")
+PURPOSE_DISPATCH_SAFETY = "dispatch_safety"
 
 SEVERITIES = ("info", "warning", "critical")
 FLAG_STATUSES = ("active", "inactive", "entered-in-error")
@@ -75,6 +82,10 @@ class MappingUnavailable(Exception):
 
 class PiiLeakBlocked(Exception):
     """去敏紅線：輸入帶座標/真名（任一層級）或 external_ref 非 opaque 或輸出含禁用鍵 → 阻擋（422 PII_LEAK_BLOCKED）。"""
+
+
+class PurposeViolation(Exception):
+    """用途紅線：人員調度事件對外必須 purpose=dispatch_safety（緊急調度、非常態監控）；缺/異 → 阻擋（422 PURPOSE_VIOLATION）。"""
 
 
 def _is_uuid(v: Any) -> bool:
@@ -130,6 +141,10 @@ def map_event_to_flag(event: Dict[str, Any]) -> Dict[str, Any]:
     if event_type not in EVENT_CODE_MAP:
         raise MappingUnavailable("event_type 無 phase1 權威碼: %r（geofence_enter/dwell 屬 R-FHIR-CODE-GAP，不捏碼）"
                                  % event_type)
+    # 用途紅線（人員調度）：對外必須 purpose=dispatch_safety；缺或異（如常態追蹤）→ 擋，不得冒充緊急調度對外。
+    if event_type in DISPATCH_EVENT_TYPES and event.get("purpose") != PURPOSE_DISPATCH_SAFETY:
+        raise PurposeViolation("人員調度事件對外需 purpose=dispatch_safety（緊急調度、非常態監控）；得 %r"
+                               % event.get("purpose"))
     code, code_text, severity = EVENT_CODE_MAP[event_type]
 
     subject_ref = event.get("subject_ref")

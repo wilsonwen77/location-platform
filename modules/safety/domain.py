@@ -43,6 +43,8 @@ EVENT_TYPES = (
     "binding_separation_suspected",
     # PLATFORM-GEOFENCE-DWELL-EVENTS（0022）：電子圍籬進出＋久待。
     "geofence_enter", "geofence_exit", "dwell",
+    # PLATFORM-DISPATCH-EVENTS（0024）：人員調度（緊急勞動力調度、非常態監控）。
+    "dispatch_available", "dispatch_assigned", "off_site",
 )
 # §9.1 對外 API 契約觸發來源（自動跌倒必標 auto_fall、不可偽裝人工 SOS）。
 API_TRIGGER_SOURCES = ("app_button", "hardware_button", "auto_fall", "caregiver", "api_integration", "simulator")
@@ -77,6 +79,8 @@ _DEFAULT_SEVERITY = {
     "device_offline": "warning", "binding_separation_suspected": "high",
     # 圍籬/久待預設 warning（profile 可覆寫；0022）。
     "geofence_enter": "warning", "geofence_exit": "warning", "dwell": "warning",
+    # 人員調度（0024）：off_site 預設 warning、available/assigned 預設 info。
+    "dispatch_available": "info", "dispatch_assigned": "info", "off_site": "warning",
 }
 # 合法狀態轉移（04 §9.2）。
 _VALID_TRANSITIONS = {

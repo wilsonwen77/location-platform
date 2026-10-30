@@ -27,6 +27,7 @@ from modules.authorization.application import require_capability
 from modules.authorization.domain import PermissionDenied
 from .domain import CONFIRM_CLASSIFICATIONS, ValidationError, build_event, is_uuid
 from .geofence import GeofenceParams, GeofenceState, evaluate_geofence
+from .dispatch import DispatchState, evaluate_dispatch
 from .ports import SafetyEventStore
 
 # SOS 由觸發端直接送、無 rule profile 評估：給確定性常數規則版本（schema varchar(32)）。
@@ -197,6 +198,38 @@ def evaluate_asset_geofence(store: SafetyEventStore, *, asset_id: str, site_id: 
     store.save_geofence_state(asset_id, new_state)
     return [{"event_type": e["event_type"], "zone_id": e["zone_id"],
              "subject_ref": asset_id, "occurred_at": now.isoformat()} for e in events]
+
+
+def evaluate_dispatch_transition(store: SafetyEventStore, *, asset_id: str, new_status: str,
+                                 now: datetime, floor_id: Optional[str] = None,
+                                 zone_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    """PLATFORM-DISPATCH-EVENTS 入口：人員 asset 調度狀態轉移 → 事件決策（緊急調度、非監控）。
+
+    流程（序列化並行）：驗 asset 為 person（否→SiteScopeDenied）→ FOR UPDATE 載入前狀態 → domain.evaluate_dispatch（純偵測轉移）
+    → 落庫新狀態。回事件決策（帶 subject_ref=asset_id＋floor/zone＋occurred_at＋purpose=dispatch_safety）。
+    不接 worker/endpoint（live 接線另卡）；對外輸出經 FHIR egress gateway 的 consent/去敏閘。去敏：不含原始座標/真名。"""
+    if not is_uuid(asset_id):
+        raise ValidationError("asset_id 須為 UUID")
+    if floor_id is not None and not is_uuid(floor_id):
+        raise ValidationError("floor_id 須為 UUID 或省略")
+    if zone_id is not None and not is_uuid(zone_id):
+        raise ValidationError("zone_id 須為 UUID 或省略")
+    # 人員調度僅對 person asset（跨租戶/非 person→擋）。
+    if not store.asset_is_person(asset_id):
+        raise api.SiteScopeDenied("asset 非 person 型或不在當前 site 情境")
+    # floor/zone 同受 site-scope（Codex Major：不得把任意外部 floor/zone 原樣帶入事件）。跨站/跨租戶→403。
+    if floor_id is not None and not store.floor_in_scope(floor_id):
+        raise api.SiteScopeDenied("floor 不在當前 site 情境")
+    if zone_id is not None and not store.zone_in_scope(zone_id):
+        raise api.SiteScopeDenied("zone 不在當前 site 情境")
+    prev = store.get_dispatch_state_for_update(asset_id)
+    prev_status = prev.dispatch_status if prev is not None else None
+    events, new_state = evaluate_dispatch(prev_status, new_status, now)
+    # 僅在實際轉移（或首見）時落庫；同狀態不重寫 since/不升版（避免常態輪詢痕跡，Codex Minor churn）。
+    if events or prev is None:
+        store.save_dispatch_state(asset_id, new_state, now)
+    return [{"event_type": e["event_type"], "purpose": e["purpose"], "subject_ref": asset_id,
+             "floor_id": floor_id, "zone_id": zone_id, "occurred_at": now.isoformat()} for e in events]
 
 
 def list_safety_events(store: SafetyEventStore, *, site_id: Optional[str] = None,

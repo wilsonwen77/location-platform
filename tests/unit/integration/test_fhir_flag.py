@@ -107,8 +107,9 @@ def main():
                   lambda: map_event_to_flag(ev(event_type="geofence_enter")))
     expect_raises("缺碼 dwell → MappingUnavailable（不捏碼）", MappingUnavailable,
                   lambda: map_event_to_flag(ev(event_type="dwell")))
-    record("碼表僅權威 4 碼、不含 geofence_enter/dwell",
-           set(EVENT_CODE_MAP) == {"sos", "fall_suspected", "immobility_suspected", "geofence_exit"})
+    record("碼表為權威碼（safety 4＋dispatch 3）、不含 geofence_enter/dwell",
+           set(EVENT_CODE_MAP) == {"sos", "fall_suspected", "immobility_suspected", "geofence_exit",
+                                   "dispatch_available", "dispatch_assigned", "off_site"})
 
     # ── 去敏/遮罩閘（紅線活證，含巢狀＋external_ref 真名）──
     expect_raises("deny 頂層 latitude → PiiLeakBlocked", PiiLeakBlocked,
