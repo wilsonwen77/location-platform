@@ -1,0 +1,74 @@
+PLEQ-LTCSNG-LOCATION-FEDERATION-CONTRACT-B
+version: v0.1
+status: draft (pending 3-party alignment + Wilson 3-session GO; formal 3-party inclusion = architecture north-star expansion -> Wilson decision)
+--- FIELDS (normalized, hash target; byte-identical all three sides; Contract-B hash INDEPENDENT from Contract-A 403c4046) ---
+[parties]
+pleq: consumer (health game / telemedicine / fitness + biometric authority)
+ltcs-ng: FHIR hub + person/org master + asset_id<->subject correlation authority
+location: positioning source (indoor RTLS; floor/zone + safety events)
+[data-sovereignty]
+location+coordinates -> location platform authority
+person/org master + asset_id<->subject mapping -> ltcs-ng authority
+biometric/pose -> pleq authority
+[subject-identity]
+location emits events keyed by asset_id (opaque; NOT FHIR id); optional external_ref (org opaque key)
+asset_id/external_ref -> subject resolution ONLY at ltcs-ng hub (holds person master)
+subject MAY be Patient (resident) OR Practitioner (staff) -- person-location for dispatch safety
+location platform holds NO real names (de-id redline)
+pleq consumes subject-keyed data from hub; pleq NEVER receives asset_id<->name mapping
+[location-event-model]
+event fields: subject_ref=asset_id, floor_id, zone_id, timestamp(ISO8601)
+zone_id from zones polygons (ltcs-location migration 0013); floor_id/zone_id = id references
+units: time=ISO8601; location=floor/zone id refs (NOT coordinates)
+raw coordinate trajectory: NEVER exported (redline)
+source card in progress: migration 0021 (fields follow landed version)
+[interface-transport]
+location core: own REST (FastAPI, /v1/safety-events ...) -- NOT consumed directly by federation
+federation ingress: location FHIR egress gateway (PLATFORM-FHIR-EGRESS-GATEWAY; frozen-not-built)
+routing: location -> FHIR egress -> ltcs-ng hub (single source of truth, per-object multi-tenant authz, fail-closed) -> pleq & other consumers
+pleq and other consumers READ location THROUGH hub; never hit location core directly (no N×N integration)
+scope/endpoints: defined at egress gateway build (TBD)
+[fhir-mapping]
+PHASE 1 (v1.0 target, egress committed form): location-safety-event -> FHIR Flag
+  Flag: status=active; category=safety; code=<ltc-location-event code>; subject=Patient|Practitioner(hub-resolved); period=event time; detail=floor_id/zone_id
+  examples: fall / bed-exit / zone-exit / wander-out
+PHASE 2 (deferred to Contract-B v1.1): hub richer model -> FHIR Location (floor/zone spatial entities) + Observation (position, subject=Patient|Practitioner)
+  v0.1/v1.0 freezes: Flag semantics + hub-mediated routing + ledger; Location/Observation detailed mapping NOT frozen yet (v1.1)
+interpretation: care-side only (risk Flag; clinical/dispatch judgment by care side) -- same principle as Contract A single-leg->fall-risk
+category isolation: location/safety dedicated; MUST NOT co-mingle with clinical/fitness Observation nor 36-scale ASSESSMENT_SYSTEM
+[redlines]
+de-id: location holds no real names; asset_id/external_ref opaque; no raw coords exported
+consent: fail-closed consent gate (no consent -> no emit)
+tenant: server-stamp + RLS; cross-tenant blocked (proof by 4-side tests)
+granularity: zone/floor only to unauthorized; precise coords require consent+authz and stay in location platform
+no-diagnosis: no Condition write; location Flags are risk/dispatch signals, not diagnoses
+[identity-authority]
+asset_id<->subject resolved ONLY at ltcs-ng hub; pleq never sees mapping
+[landing-status]
+design-aligned across 3 parties; byte-level landing verification PENDING location subject_ref card (migration 0021) + egress gateway build
+location-event-model fields are per-design; final field set follows landed migration 0021
+phase1 Flag: design-semantics aligned with ltcs-ng existing Flag location board; byte-level landed parity awaits 0021 + egress gateway
+[governance]
+formal 3-party inclusion = architecture north-star expansion + new location data domain -> Wilson decision (escalated by ltcs-ng + location + pleq)
+person-location pre-approved in principle by Wilson ("有我承擔你就開發"); UI MUST label "以人員調度安全為優先" (dispatch-safety-first)
+authz layering by data landing: location/coords -> location authz; person/org -> ltcs-ng authz; biometric -> pleq authz
+[dependencies]
+NOT-BUILT gates that block REAL data flow (freezing the contract does NOT open these; each L-level, await Wilson):
+- location FHIR egress gateway (PLATFORM-FHIR-EGRESS-GATEWAY; frozen-not-built)
+- ltcs-ng asset_id<->subject resolution component (mapping table + resolver endpoint; schema+privacy L-level; not yet built)
+- SMART-on-FHIR / OIDC authz gateway + granular consent service (ltcs-ng; not yet built)
+ALREADY-EXISTS (reduces build): ltcs-ng Flag-based location alert board (location module: category/subject/floor-zone extension) supports phase1 Flag
+[freeze]
+discipline: canonical block + sha256; Wilson in-person GO in all 3 sessions; 3-party cross-record frozen commits
+location internal: frozen intent + provenance.json sha256 (compatible)
+poc: file-exchange (FHIR Flag Bundle); real channel awaits egress gateway build + authz + consent gates
+[3way-ledger]
+each party keeps federation-ledger: per-contract {version, status, sha256, each-party frozen commit}
+auto cross-check by sha256; mismatch -> red alert + list differing fields; exchange full text only on mismatch
+Contract-B canonical hash is INDEPENDENT from Contract-A (403c4046) to avoid confusion
+version bump: any party proposes v(n+1) draft -> 3 sides recompute canonical -> Wilson 3-session GO -> sync freeze -> update ledgers
+[refs]
+contract-A: PLE-Q x ltcs-ng FHIR mapping v1.0 FROZEN (pleq 0102745 / ltcs-ng 62683c3; canonical sha256 403c4046)
+location-model-src: location platform control session reply 2026-10-30 (asset_id/floor/zone, FHIR egress gateway, RTLS IG, Flag phase1)
+hub-architecture-src: ltcs-ng control session reply 2026-10-30 (hub-mediated, Location/Observation phase2, Patient|Practitioner, ledger 3-way)
+--- END ---
