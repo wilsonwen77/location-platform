@@ -49,6 +49,33 @@ test("尚未存在的安全狀態操作不做假按鈕", () => {
   assert.match(consoleSource, /目前是唯讀監看/);
 });
 
+test("dependency：安全事件工作區元件存在且總控台有掛載", () => {
+  assert.equal(existsSync(resolve(src, "safety", "SafetyWorkspace.tsx")), true,
+    "SAFETY_WORKSPACE_DEPENDENCY_MISSING");
+  const app = readFileSync(resolve(src, "App.tsx"), "utf8");
+  assert.match(app, /import \{ SafetyWorkspace \}/);
+  assert.match(app, /<SafetyWorkspace/);
+  assert.match(app, /workspaceModule === "safety-ops"/);
+  assert.match(app, /setWorkspaceModule\("safety-ops"\)/);
+});
+
+test("工作區固定走同源 API 並重用既有 Safety 契約，不自帶網址或儲存 Token", () => {
+  const workspace = readFileSync(resolve(src, "safety", "SafetyWorkspace.tsx"), "utf8");
+  assert.match(workspace, /from "\.\/api"/);
+  assert.match(workspace, /from "\.\/model"/);
+  assert.doesNotMatch(workspace, /baseUrl|http:\/\/|https:\/\/|localStorage|sessionStorage/);
+  assert.match(workspace, /normalizeSafetyTransitions/);
+});
+
+test("工作區為唯讀監看：不做尚未存在的狀態操作假按鈕，保留收到≠確認的界線", () => {
+  const workspace = readFileSync(resolve(src, "safety", "SafetyWorkspace.tsx"), "utf8");
+  for (const route of [":acknowledge", ":start-response", ":confirm", ":resolve", ":cancel-intent"])
+    assert.doesNotMatch(workspace, new RegExp(route.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(workspace, /唯讀監看/);
+  assert.match(workspace, /伺服器已收到/);
+  assert.match(workspace, /不放假的操作按鈕/);
+});
+
 test("mutation：疑似跌倒必須保留非診斷文字", () => {
   let model = readFileSync(actualModelPath, "utf8");
   if (process.env.LOC_SAFETY_UI_MUTATION_FIXTURE === "1") {

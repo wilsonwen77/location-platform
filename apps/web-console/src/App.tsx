@@ -4,6 +4,7 @@ import { SessionApi } from "./shell/api";
 import { SessionPanel } from "./shell/SessionPanel";
 import type { CurrentUser } from "./shell/model";
 import { SafetyConsole } from "./safety/SafetyConsole";
+import { SafetyWorkspace } from "./safety/SafetyWorkspace";
 import { CopConsole } from "./cop/CopConsole";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
@@ -45,7 +46,7 @@ export default function App() {
   const [approvalReason, setApprovalReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: string; text: string } | null>(null);
-  const [workspaceModule, setWorkspaceModule] = useState<"roles" | "safety" | "cop">("roles");
+  const [workspaceModule, setWorkspaceModule] = useState<"roles" | "safety" | "safety-ops" | "cop">("roles");
   const [mode, setMode] = useState<"design" | "assign">("design");
   const [assignment, setAssignment] = useState({ tenantId: "", principalId: "", roleCode: "", siteId: "", validUntil: "", reason: "" });
   const [assignmentResult, setAssignmentResult] = useState<RoleAssignment | null>(null);
@@ -215,10 +216,11 @@ export default function App() {
     {currentUser ? <><nav className="module-switch" aria-label="總控台模組">
       <button aria-current={workspaceModule === "roles" ? "page" : undefined} onClick={() => setWorkspaceModule("roles")}><span>01</span>角色與權限</button>
       <button aria-current={workspaceModule === "safety" ? "page" : undefined} onClick={() => setWorkspaceModule("safety")}><span>02</span>安全事件</button>
-      {canViewCop(currentUser) && <button aria-current={workspaceModule === "cop" ? "page" : undefined} onClick={() => setWorkspaceModule("cop")}><span>03</span>區域防護地圖</button>}
+      <button aria-current={workspaceModule === "safety-ops" ? "page" : undefined} onClick={() => setWorkspaceModule("safety-ops")}><span>03</span>安全事件工作區</button>
+      {canViewCop(currentUser) && <button aria-current={workspaceModule === "cop" ? "page" : undefined} onClick={() => setWorkspaceModule("cop")}><span>04</span>區域防護地圖</button>}
     </nav>
 
-    {workspaceModule === "cop" && canViewCop(currentUser) ? <CopConsole key={`cop:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : <><nav className="mode-switch" aria-label="角色管理工作">
+    {workspaceModule === "cop" && canViewCop(currentUser) ? <CopConsole key={`cop:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety-ops" ? <SafetyWorkspace key={`ops:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : <><nav className="mode-switch" aria-label="角色管理工作">
       <button aria-current={mode === "design" ? "page" : undefined} onClick={() => setMode("design")}>設計／啟用</button>
       <button aria-current={mode === "assign" ? "page" : undefined} onClick={() => setMode("assign")}>指派／撤銷</button>
     </nav>
