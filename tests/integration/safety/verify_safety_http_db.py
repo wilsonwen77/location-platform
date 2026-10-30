@@ -390,31 +390,29 @@ INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capabili
                r.status_code == 200 and r.json().get("status") == "in_progress"
                and r.json().get("aggregate_version") == 4, "status=%s" % r.status_code)
 
+        # 🔴 resolve 已停用（Wilson 2026-10-27 裁 D-resolve=A；resolve=真人安全最終決策紅線）→ 403 SAFETY_RESOLVE_NOT_ENABLED。
         r = client.post("/v1/safety-events/%s:resolve" % ce_tr,
                         headers={**AH, "Idempotency-Key": "resolve-" + uuid.uuid4().hex, "If-Match": '"4"'},
                         json={"resolution_code": "handled", "note": "處理完成；此結案不代表醫療結果"})
-        record("ALLOW in_progress → resolved（v5）",
-               r.status_code == 200 and r.json().get("status") == "resolved"
-               and r.json().get("aggregate_version") == 5, "status=%s" % r.status_code)
-
-        r = client.post("/v1/safety-events/%s:resolve" % ce_tr,
-                        headers={**AH, "Idempotency-Key": "resolve-again", "If-Match": '"5"'},
-                        json={"resolution_code": "again", "note": "不可重複結案"})
-        record("DENY resolved 再結案 → 409 SAFETY_EVENT_TRANSITION_INVALID",
-               r.status_code == 409 and (r.json() or {}).get("code") == "SAFETY_EVENT_TRANSITION_INVALID",
+        record("🔴 Critical：resolve 入口已停用 → 403 SAFETY_RESOLVE_NOT_ENABLED（紅線、不進不可逆終態）",
+               r.status_code == 403 and (r.json() or {}).get("code") == "SAFETY_RESOLVE_NOT_ENABLED",
                "status=%s code=%s" % (r.status_code, (r.json() or {}).get("code")))
+        r = client.get("/v1/safety-events/%s" % ce_tr, headers=AH)
+        record("🔴 Critical：resolve 停用後事件仍停在 in_progress（v4、未被結案）",
+               (r.json() or {}).get("status") == "in_progress" and (r.json() or {}).get("aggregate_version") == 4,
+               "status=%s v=%s" % ((r.json() or {}).get("status"), (r.json() or {}).get("aggregate_version")))
 
-        # 原 acknowledgement 冪等請求即使事件後來已到 v5，仍須回當時保存的 v2 收據。
+        # 原 acknowledgement 冪等請求即使事件後來到 v4，仍須回當時保存的 v2 收據。
         r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr, headers=ack_headers, json=reason)
-        record("ALLOW 冪等重放回原 v2 response snapshot（不受後續 v5 影響）",
+        record("ALLOW 冪等重放回原 v2 response snapshot（不受後續影響）",
                r.status_code == 200 and r.json() == ack_snapshot, "status=%s v=%s" %
                (r.status_code, (r.json() or {}).get("aggregate_version")))
 
         r = client.get("/v1/safety-events/%s" % ce_tr, headers=AH)
         transitions = (r.json() or {}).get("transitions") or []
-        record("ALLOW 詳情查回 4 筆 append-only 歷史與人工分類",
-               r.status_code == 200 and len(transitions) == 4
-               and [x.get("action_code") for x in transitions] == ["acknowledge", "start_response", "confirm", "resolve"]
+        record("ALLOW 詳情查回 3 筆 append-only 歷史與人工分類（resolve 停用、無第 4 筆）",
+               r.status_code == 200 and len(transitions) == 3
+               and [x.get("action_code") for x in transitions] == ["acknowledge", "start_response", "confirm"]
                and transitions[2].get("classification") == "human_confirmed",
                "status=%s actions=%s" % (r.status_code, [x.get("action_code") for x in transitions]))
         record("人工流程仍未觸發外部傳輸／升級通知",

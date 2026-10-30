@@ -155,7 +155,10 @@ def register_safety_routes(app, require_principal) -> None:
     @app.post("/v1/safety-events/{event_id}:resolve")
     async def resolve_safety(event_id: str, request: Request,
                              principal: VerifiedPrincipal = Depends(require_principal)):
-        return await run_event_action(event_id, "resolve", request, principal)
+        # 🔴 停用（Wilson 2026-10-27 裁定 D-resolve=A）：resolve 將事件設為不可逆終態＝「真人安全最終決策」紅線
+        # （program-envelope 不做清單 :41，回 Wilson）。resolve 語意待 Wilson 另定才啟用；保留 acknowledge/start-response/confirm。
+        return _problem(403, "SAFETY_RESOLVE_NOT_ENABLED",
+                        "resolve（真人安全最終決策）為紅線、尚未啟用；待 Wilson 另定授權與流程")
 
     # dev-only 同源操作台（純 fetch、零 npm/React）：僅在環境變數 LOC_ENABLE_DEV_CONSOLE=1 時註冊，
     # 正式 create_app 預設不掛（Codex 模組複審 Minor：避免正式入口暴露 dev 操作台）。dev bootstrap 會設該旗標。
