@@ -589,7 +589,7 @@ export function CopConsole({ token, siteIds }: Props) {
               {simStep > 0 && <button className="cop-sim-reset" onClick={() => { setPlaying(false); setSimStep(0); }}>⟲ 歸零</button>}
             </div>
             <label className="cop-check"><input type="checkbox" checked={showPlanned} onChange={(e) => setShowPlanned(e.target.checked)} /> 未來配置（規劃佈署）</label>
-            <p className="cop-note">範例部署；之後接後端資產類型即換真資料（另卡）。</p>
+            <p className="cop-note">以人員調度安全為優先（非監控）；範例部署，之後接後端資產類型即換真資料（另卡）。</p>
           </div>
           <div className="cop-layer">
             <button className={`cop-alert-btn ${alertOn ? "on" : ""}`} onClick={() => { setAlertOn((a) => !a); if (!alertOn) setShowShelters(true); }}>
