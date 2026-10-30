@@ -41,6 +41,8 @@ EVENT_TYPES = (
     "sos", "fall_suspected", "immobility_suspected", "temperature_high", "temperature_low",
     "tamper_suspected", "battery_low", "battery_critical", "sensor_degraded", "device_offline",
     "binding_separation_suspected",
+    # PLATFORM-GEOFENCE-DWELL-EVENTS（0022）：電子圍籬進出＋久待。
+    "geofence_enter", "geofence_exit", "dwell",
 )
 # §9.1 對外 API 契約觸發來源（自動跌倒必標 auto_fall、不可偽裝人工 SOS）。
 API_TRIGGER_SOURCES = ("app_button", "hardware_button", "auto_fall", "caregiver", "api_integration", "simulator")
@@ -73,6 +75,8 @@ _DEFAULT_SEVERITY = {
     "temperature_high": "warning", "temperature_low": "warning", "tamper_suspected": "high",
     "battery_low": "warning", "battery_critical": "high", "sensor_degraded": "warning",
     "device_offline": "warning", "binding_separation_suspected": "high",
+    # 圍籬/久待預設 warning（profile 可覆寫；0022）。
+    "geofence_enter": "warning", "geofence_exit": "warning", "dwell": "warning",
 }
 # 合法狀態轉移（04 §9.2）。
 _VALID_TRANSITIONS = {

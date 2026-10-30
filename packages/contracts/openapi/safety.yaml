@@ -953,6 +953,9 @@ components:
       - sensor_degraded
       - device_offline
       - binding_separation_suspected
+      - geofence_enter
+      - geofence_exit
+      - dwell
     SafetyEventStatus:
       type: string
       enum:

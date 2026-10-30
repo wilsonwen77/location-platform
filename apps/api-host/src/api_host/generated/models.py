@@ -345,7 +345,7 @@ class Safety_SosServerReceipt(TypedDict):
     aggregate_version: int
     next_status_url: NotRequired[str]
 
-Safety_SafetyEventType = Literal["sos", "fall_suspected", "immobility_suspected", "temperature_high", "temperature_low", "tamper_suspected", "battery_low", "battery_critical", "sensor_degraded", "device_offline", "binding_separation_suspected"]
+Safety_SafetyEventType = Literal["sos", "fall_suspected", "immobility_suspected", "temperature_high", "temperature_low", "tamper_suspected", "battery_low", "battery_critical", "sensor_degraded", "device_offline", "binding_separation_suspected", "geofence_enter", "geofence_exit", "dwell"]
 
 Safety_SafetyEventStatus = Literal["open", "acknowledged", "in_progress", "resolved", "cancelled"]
 

@@ -31,6 +31,7 @@ from ..domain import (
     is_uuid,
     _restore_persisted_event,
 )
+from ..geofence import GeofenceState
 
 # 事件之 device 須在當前 site 情境內（RLS 只隔離 tenant；site scope 另以 app.current_site_ids() 限制，
 # 否則同租戶跨 site 可互讀——Codex 模組複審 Major#1）。current_site_ids() 為 NULL＝全租戶 site 皆在情境。
@@ -189,6 +190,130 @@ class SqlSafetyStore:
             {"z": zone_id},
         ).first()
         return row is not None
+
+    # ── PLATFORM-GEOFENCE-DWELL-EVENTS：圍籬命中與狀態機持久化 ──────────────────
+    def zone_containing(self, site_id: str, floor_id: str,
+                        local_x: float, local_y: float) -> Optional[str]:
+        """DB PostGIS ST_Contains 命中：同租戶（RLS）＋site-scope＋指定 floor，回優先權最高之 zone_id；無則 None。
+        讀 facilities(zones)，不直寫他表。本地座標點 SRID 0（對齊 zones.polygon_local geometry(Polygon,0)）。"""
+        if not is_uuid(site_id) or not is_uuid(floor_id):
+            return None
+        row = self._conn.execute(
+            text("SELECT id FROM zones WHERE site_id = CAST(:s AS uuid) AND floor_id = CAST(:f AS uuid) "
+                 "AND status = 'active' "  # 僅命中啟用中圍籬（Codex Major：不得命中 inactive）
+                 "AND (app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids())) "
+                 "AND ST_Contains(polygon_local, ST_SetSRID(ST_MakePoint(:x, :y), 0)) "
+                 "ORDER BY priority DESC, id ASC LIMIT 1"),
+            {"s": site_id, "f": floor_id, "x": float(local_x), "y": float(local_y)},
+        ).first()
+        return str(row[0]) if row is not None else None
+
+    def zone_dwell_params(self, zone_id: str) -> Optional[Tuple[float, float]]:
+        """回 zone 的 (entry_dwell_sec, exit_dwell_sec)（去抖動門檻，來自 zones(0013)）；查無→None。RLS 內。"""
+        if not is_uuid(zone_id):
+            return None
+        row = self._conn.execute(
+            text("SELECT entry_dwell_sec, exit_dwell_sec FROM zones WHERE id = CAST(:z AS uuid)"),
+            {"z": zone_id},
+        ).first()
+        return (float(row[0]), float(row[1])) if row is not None else None
+
+    def asset_site_id(self, asset_id: str) -> Optional[str]:
+        """回 asset 的 site_id（RLS＋site-scope 內）；查無/不在情境→None。供核對輸入 site 與 asset 實際 site 一致。"""
+        if not is_uuid(asset_id):
+            return None
+        row = self._conn.execute(
+            text("SELECT site_id FROM assets WHERE id = CAST(:a AS uuid) "
+                 "AND (app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))"),
+            {"a": asset_id},
+        ).first()
+        return str(row[0]) if row is not None and row[0] is not None else None
+
+    def geofence_stay_too_long_sec(self, site_id: str) -> Optional[float]:
+        """久待門檻（safety_rule_profiles 規則參數，D3）：active profile 之 rules#>>'{geofence,stay_too_long_sec}'；
+        site-scoped 覆寫 tenant-scoped；查無→None（則不產 dwell）。RLS 內、只讀。"""
+        if not is_uuid(site_id):
+            return None
+        row = self._conn.execute(
+            text("SELECT (rules #>> '{geofence,stay_too_long_sec}')::float8 AS v "
+                 "FROM safety_rule_profiles "
+                 "WHERE status = 'active' AND (rules #>> '{geofence,stay_too_long_sec}') IS NOT NULL "
+                 "AND (scope_type = 'tenant' OR (scope_type = 'site' AND scope_id = :site)) "
+                 "ORDER BY (scope_type = 'site') DESC, version DESC LIMIT 1"),
+            {"site": site_id},
+        ).first()
+        if row is None or row[0] is None:
+            return None
+        val = float(row[0])
+        return val if val > 0 else None
+
+    def get_geofence_state_for_update(self, asset_id: str) -> Optional["GeofenceState"]:
+        """同 get_geofence_state 但序列化並行評估（Codex Major：dwell 一次性）。先取 per-asset advisory xact lock
+        （比照 positioning_tick；涵蓋首次無列、FOR UPDATE 鎖不到的 race），再對既有列 FOR UPDATE。鎖隨交易結束釋放。"""
+        if not is_uuid(asset_id):
+            return None
+        self._conn.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended('geofence:' || :a, 0))"),
+            {"a": asset_id},
+        )
+        row = self._conn.execute(
+            text("SELECT confirmed_zone_id, confirmed_since, candidate_zone_id, candidate_since, dwell_emitted "
+                 "FROM geofence_zone_state WHERE asset_id = CAST(:a AS uuid) FOR UPDATE"),
+            {"a": asset_id},
+        ).first()
+        if row is None:
+            return None
+        return GeofenceState(
+            confirmed_zone_id=(str(row[0]) if row[0] is not None else None),
+            confirmed_since=row[1],
+            candidate_zone_id=(str(row[2]) if row[2] is not None else None),
+            candidate_since=row[3],
+            dwell_emitted=bool(row[4]),
+        )
+
+    def get_geofence_state(self, asset_id: str) -> Optional[GeofenceState]:
+        """載入 asset 圍籬狀態（RLS 內）；無則 None。時刻回 tz-aware datetime。"""
+        if not is_uuid(asset_id):
+            return None
+        row = self._conn.execute(
+            text("SELECT confirmed_zone_id, confirmed_since, candidate_zone_id, candidate_since, dwell_emitted "
+                 "FROM geofence_zone_state WHERE asset_id = CAST(:a AS uuid)"),
+            {"a": asset_id},
+        ).first()
+        if row is None:
+            return None
+        return GeofenceState(
+            confirmed_zone_id=(str(row[0]) if row[0] is not None else None),
+            confirmed_since=row[1],
+            candidate_zone_id=(str(row[2]) if row[2] is not None else None),
+            candidate_since=row[3],
+            dwell_emitted=bool(row[4]),
+        )
+
+    def save_geofence_state(self, asset_id: str, state: GeofenceState) -> None:
+        """upsert asset 圍籬狀態；installation/tenant 取情境、不採信 body；更新時 aggregate_version 遞增。"""
+        if not is_uuid(asset_id):
+            raise ValidationError("asset_id 必須是 UUID")
+        self._conn.execute(
+            text(
+                "INSERT INTO geofence_zone_state "
+                "(installation_id, tenant_id, asset_id, confirmed_zone_id, confirmed_since, "
+                " candidate_zone_id, candidate_since, dwell_emitted) "
+                "VALUES (app.current_installation(), app.current_tenant(), CAST(:a AS uuid), "
+                " CAST(:cz AS uuid), CAST(:cs AS timestamptz), CAST(:ndz AS uuid), CAST(:nds AS timestamptz), :de) "
+                "ON CONFLICT (tenant_id, asset_id) DO UPDATE SET "
+                " confirmed_zone_id = EXCLUDED.confirmed_zone_id, confirmed_since = EXCLUDED.confirmed_since, "
+                " candidate_zone_id = EXCLUDED.candidate_zone_id, candidate_since = EXCLUDED.candidate_since, "
+                " dwell_emitted = EXCLUDED.dwell_emitted, "
+                " aggregate_version = geofence_zone_state.aggregate_version + 1, updated_at = now()"
+            ),
+            {"a": asset_id,
+             "cz": state.confirmed_zone_id,
+             "cs": state.confirmed_since.isoformat() if state.confirmed_since is not None else None,
+             "ndz": state.candidate_zone_id,
+             "nds": state.candidate_since.isoformat() if state.candidate_since is not None else None,
+             "de": bool(state.dwell_emitted)},
+        )
 
     def insert_open_event(self, event: SafetyEvent, *, evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """INSERT 一筆 open 事件；租戶欄取 app.current_*()（不採信 body）。回落地列（含 server_received_at）。

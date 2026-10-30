@@ -26,6 +26,7 @@ from . import api
 from modules.authorization.application import require_capability
 from modules.authorization.domain import PermissionDenied
 from .domain import CONFIRM_CLASSIFICATIONS, ValidationError, build_event, is_uuid
+from .geofence import GeofenceParams, GeofenceState, evaluate_geofence
 from .ports import SafetyEventStore
 
 # SOS 由觸發端直接送、無 rule profile 評估：給確定性常數規則版本（schema varchar(32)）。
@@ -154,6 +155,48 @@ def _replay_or_conflict(existing: Dict[str, Any], payload_hash: str) -> SosServe
             aggregate_version=int(existing.get("aggregate_version", 1)),
         )
     raise api.DuplicateOpenEvent("同 client_event_id 不同 payload_hash（SAFE-SOS-002）→ 衝突")
+
+
+def evaluate_asset_geofence(store: SafetyEventStore, *, asset_id: str, site_id: str, floor_id: str,
+                            local_x: float, local_y: float, now: datetime) -> List[Dict[str, Any]]:
+    """PLATFORM-GEOFENCE-DWELL-EVENTS 規則切片入口：由定位點命中 zone、推進圍籬狀態機、回事件決策。
+
+    流程：store.zone_containing（PostGIS 命中、RLS＋site-scope）→ 載入/初始化狀態 → domain.evaluate_geofence（純判定）
+    → 落庫新狀態。回事件決策清單（帶 subject_ref=asset_id＋zone_id＋occurred_at）。不直寫他表、不自動對外發送。
+    live 接線（worker/endpoint）另開卡；本函式供整合測試與後續接線重用。去敏：事件不含原始座標、只有 zone_id＋時間。"""
+    if not is_uuid(asset_id):
+        raise ValidationError("asset_id 須為 UUID")
+    if not is_uuid(site_id):
+        raise ValidationError("site_id 須為 UUID")
+    if not is_uuid(floor_id):
+        raise ValidationError("floor_id 須為 UUID")
+    # asset 須在當前 site 情境、且實際隸屬輸入 site（Codex Major：多站點不得把 A 站 asset 推進 B 站 zone）。
+    asset_site = store.asset_site_id(asset_id)
+    if asset_site is None:
+        raise api.SiteScopeDenied("asset 不在當前 site 情境")
+    if asset_site != site_id:
+        raise api.SiteScopeDenied("asset 實際所屬 site 與輸入 site 不符")
+    # 序列化並行評估（advisory lock＋FOR UPDATE）；dwell 一次性不受並行破壞。
+    state = store.get_geofence_state_for_update(asset_id) or GeofenceState()
+    observed_zone = store.zone_containing(site_id, floor_id, local_x, local_y)
+    # D3 真接通：entry_dwell 取「欲進入之候選/命中 zone」、exit_dwell 取「欲離開之已確認 zone」門檻（zones 權威）；
+    # stay_too_long 取 safety_rule_profiles 規則參數。查無門檻則回退預設（GeofenceParams 內建 5/10）。
+    entry_dwell, exit_dwell = 5.0, 10.0
+    if observed_zone is not None:
+        dp = store.zone_dwell_params(observed_zone)
+        if dp is not None:
+            entry_dwell = dp[0]
+    if state.confirmed_zone_id is not None:
+        dp = store.zone_dwell_params(state.confirmed_zone_id)
+        if dp is not None:
+            exit_dwell = dp[1]
+    stay_too_long = store.geofence_stay_too_long_sec(site_id)
+    params = GeofenceParams(entry_dwell_sec=entry_dwell, exit_dwell_sec=exit_dwell,
+                            stay_too_long_sec=stay_too_long)
+    events, new_state = evaluate_geofence(state, observed_zone, now, params)
+    store.save_geofence_state(asset_id, new_state)
+    return [{"event_type": e["event_type"], "zone_id": e["zone_id"],
+             "subject_ref": asset_id, "occurred_at": now.isoformat()} for e in events]
 
 
 def list_safety_events(store: SafetyEventStore, *, site_id: Optional[str] = None,

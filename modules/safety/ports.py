@@ -44,6 +44,36 @@ class SafetyEventStore(Protocol):
         """zone 之 site 是否在當前 site 情境內；建立事件綁區域時同受 site-scope；否→403。"""
         ...
 
+    def zone_containing(self, site_id: str, floor_id: str,
+                        local_x: float, local_y: float) -> Optional[str]:
+        """圍籬命中（PLATFORM-GEOFENCE-DWELL-EVENTS）：以 DB PostGIS ST_Contains 於 RLS＋site-scope 情境內，
+        回該樓層內「包含此本地座標點」且優先權最高的 zone_id；無命中→None。讀 facilities、不直寫他表。"""
+        ...
+
+    def get_geofence_state(self, asset_id: str):
+        """載入 asset 的圍籬狀態機（geofence_zone_state）；無則回 None（呼叫端以初始狀態處理）。回 domain GeofenceState。"""
+        ...
+
+    def get_geofence_state_for_update(self, asset_id: str):
+        """同 get_geofence_state，但先取 per-asset advisory xact lock＋對既有列 FOR UPDATE，序列化並行評估。"""
+        ...
+
+    def save_geofence_state(self, asset_id: str, state) -> None:
+        """落庫/更新 asset 圍籬狀態（upsert；tenant 取情境、不採信 body；aggregate_version 遞增）。"""
+        ...
+
+    def zone_dwell_params(self, zone_id: str):
+        """回 zone 的 (entry_dwell_sec, exit_dwell_sec)（zones(0013) 去抖動門檻）；查無→None。"""
+        ...
+
+    def asset_site_id(self, asset_id: str) -> Optional[str]:
+        """回 asset 實際 site_id（RLS＋site-scope 內）；供核對輸入 site 與 asset 一致，否則 403。"""
+        ...
+
+    def geofence_stay_too_long_sec(self, site_id: str) -> Optional[float]:
+        """久待門檻（safety_rule_profiles 規則參數）；site-scoped 覆寫 tenant；查無→None（不產 dwell）。"""
+        ...
+
     def insert_open_event(self, event: SafetyEvent, *,
                           evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """落庫一筆 open 安全事件（INSERT safety_events；status 由 schema 預設 open）。
