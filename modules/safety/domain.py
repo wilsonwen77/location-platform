@@ -199,6 +199,11 @@ class SafetyEvent:
     rule_version: str
     aggregate_version: int
     asset_id: Optional[str] = None
+    # subject_ref（聯盟接通對象）＝ asset_id（既有欄）；external_ref＝機構自有 opaque 鍵（去敏：平台不存真名）；
+    # floor_id/zone_id＝事件樓層/區域（0013 facilities）。皆可空、相容舊資料。
+    external_ref: Optional[str] = None
+    floor_id: Optional[str] = None
+    zone_id: Optional[str] = None
     engineering_score: Optional[float] = None
     evidence: Tuple[Dict[str, Any], ...] = ()
     acknowledged_by: Optional[str] = None
@@ -268,7 +273,9 @@ def _require_evidence_coverage(event_type: str, ev: Tuple[Dict[str, Any], ...]) 
 def build_event(event_type: str, trigger_source: str, device_id: str, dedupe_key: str,
                 detected_at: str, rule_version: str, event_id: Optional[str] = None, *, evidence: Any = None,
                 asset_id: Optional[str] = None, severity: Optional[str] = None,
-                engineering_score: Optional[float] = None) -> SafetyEvent:
+                engineering_score: Optional[float] = None,
+                external_ref: Optional[str] = None, floor_id: Optional[str] = None,
+                zone_id: Optional[str] = None) -> SafetyEvent:
     """由觸發/證據建安全事件（status=open, aggregate_version=1）。純函式＋確定性：相同輸入必得相同事件。
 
     event_id 必填且須為穩定 UUID（由觸發端先產生 §9.3；domain 不自產隨機 ID，確保 §1 確定性）。
@@ -285,6 +292,17 @@ def build_event(event_type: str, trigger_source: str, device_id: str, dedupe_key
         raise ValidationError("device_id 必須是 UUID")
     if asset_id is not None and not is_uuid(asset_id):
         raise ValidationError("asset_id 必須是 UUID 或省略")
+    # 聯盟接通對象欄（PLATFORM-EVENT-SUBJECT-REF）：floor/zone 為 UUID（對齊 0013 facilities 複合 FK），
+    # zone 須隸屬 floor（domain 層亦擋，與 migration 0021 CHECK 一致、fail-closed）；
+    # external_ref＝機構自有 opaque 鍵（1..128；去敏：平台不解析語意、不存真名）。
+    if floor_id is not None and not is_uuid(floor_id):
+        raise ValidationError("floor_id 必須是 UUID 或省略")
+    if zone_id is not None and not is_uuid(zone_id):
+        raise ValidationError("zone_id 必須是 UUID 或省略")
+    if zone_id is not None and floor_id is None:
+        raise ValidationError("zone_id 需同時提供 floor_id（區域須隸屬樓層）")
+    if external_ref is not None and (not isinstance(external_ref, str) or not (1 <= len(external_ref) <= 128)):
+        raise ValidationError("external_ref 須為 1..128 字串或省略（機構自有 opaque 鍵）")
     if not isinstance(dedupe_key, str) or not (1 <= len(dedupe_key) <= 192):
         raise ValidationError("dedupe_key 須為 1..192 字串")
     if not isinstance(rule_version, str) or rule_version == "":
@@ -307,6 +325,9 @@ def build_event(event_type: str, trigger_source: str, device_id: str, dedupe_key
             trigger_source=stored_trigger, severity=severity, status="open", dedupe_key=dedupe_key,
             first_detected_at=detected_at, last_detected_at=detected_at, rule_version=rule_version,
             aggregate_version=1, asset_id=(str(uuid.UUID(asset_id)) if asset_id else None),
+            external_ref=external_ref,
+            floor_id=(str(uuid.UUID(floor_id)) if floor_id else None),
+            zone_id=(str(uuid.UUID(zone_id)) if zone_id else None),
             engineering_score=(float(engineering_score) if engineering_score is not None else None),
             evidence=ev,
         )

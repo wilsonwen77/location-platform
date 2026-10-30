@@ -38,7 +38,8 @@ _SITE_SCOPE_SQL = ("device_id IN (SELECT id FROM devices WHERE "
                    "app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))")
 
 _VIEW_COLS = ("id, event_type, trigger_source, severity, status, first_detected_at, "
-              "server_received_at, aggregate_version, engineering_score, acknowledged_at, evidence_summary")
+              "server_received_at, aggregate_version, engineering_score, acknowledged_at, evidence_summary, "
+              "asset_id, external_ref, floor_id, zone_id")
 
 
 def _pgcode(exc: Exception) -> str:
@@ -58,6 +59,12 @@ def _row_to_event(r) -> Dict[str, Any]:
         "engineering_score": (float(r[8]) if r[8] is not None else None),
         "acknowledged_at": _iso(r[9]),
         "evidence_summary": (r[10] if r[10] is not None else {}),
+        # 聯盟接通對象欄：subject_ref＝asset_id（既有欄以 subject_ref 曝露）；external_ref 為 opaque 字串原樣回；
+        # floor_id/zone_id 轉字串。舊資料（NULL）回 None，向後相容（dependency 面）。
+        "subject_ref": (str(r[11]) if r[11] is not None else None),
+        "external_ref": r[12],
+        "floor_id": (str(r[13]) if r[13] is not None else None),
+        "zone_id": (str(r[14]) if r[14] is not None else None),
     }
 
 
@@ -160,6 +167,29 @@ class SqlSafetyStore:
         ).first()
         return row is not None
 
+    def floor_in_scope(self, floor_id: str) -> bool:
+        """floor 之 site 是否在當前 site 情境內（比照 asset：建立事件時對象樓層須同受 site-scope）。
+        跨租戶 floor 於 RLS 下不可見→查無→False→403，不洩漏存在與否。current_site_ids() 為 NULL＝全租戶 site 皆在情境。"""
+        if not is_uuid(floor_id):
+            return False
+        row = self._conn.execute(
+            text("SELECT 1 FROM floors WHERE id = CAST(:f AS uuid) "
+                 "AND (app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))"),
+            {"f": floor_id},
+        ).first()
+        return row is not None
+
+    def zone_in_scope(self, zone_id: str) -> bool:
+        """zone 之 site 是否在當前 site 情境內（比照 floor）。跨租戶 zone RLS 下不可見→False→403。"""
+        if not is_uuid(zone_id):
+            return False
+        row = self._conn.execute(
+            text("SELECT 1 FROM zones WHERE id = CAST(:z AS uuid) "
+                 "AND (app.current_site_ids() IS NULL OR site_id = ANY(app.current_site_ids()))"),
+            {"z": zone_id},
+        ).first()
+        return row is not None
+
     def insert_open_event(self, event: SafetyEvent, *, evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """INSERT 一筆 open 事件；租戶欄取 app.current_*()（不採信 body）。回落地列（含 server_received_at）。
 
@@ -174,6 +204,8 @@ class SqlSafetyStore:
             "rv": event.rule_version, "escore": event.engineering_score,
             "agg": event.aggregate_version,
             "esum": json.dumps(evidence_summary or {}, ensure_ascii=False),
+            # 聯盟接通對象欄（0021）：external_ref opaque 字串；floor/zone 為 UUID（tenant-composite FK 於 DB 防繞）。
+            "eref": event.external_ref, "floor": event.floor_id, "zone": event.zone_id,
         }
         row = None
         try:
@@ -185,10 +217,11 @@ class SqlSafetyStore:
                         "INSERT INTO safety_events "
                         "(id, installation_id, tenant_id, device_id, asset_id, event_type, trigger_source, "
                         " severity, status, dedupe_key, first_detected_at, last_detected_at, rule_version, "
-                        " engineering_score, aggregate_version, evidence_summary) "
+                        " engineering_score, aggregate_version, evidence_summary, external_ref, floor_id, zone_id) "
                         "VALUES (CAST(:id AS uuid), app.current_installation(), app.current_tenant(), "
                         " CAST(:device AS uuid), CAST(:asset AS uuid), :etype, :trig, :sev, :status, :dk, "
-                        " CAST(:fda AS timestamptz), CAST(:lda AS timestamptz), :rv, :escore, :agg, CAST(:esum AS jsonb)) "
+                        " CAST(:fda AS timestamptz), CAST(:lda AS timestamptz), :rv, :escore, :agg, CAST(:esum AS jsonb), "
+                        " :eref, CAST(:floor AS uuid), CAST(:zone AS uuid)) "
                         "RETURNING " + _VIEW_COLS
                     ),
                     params,

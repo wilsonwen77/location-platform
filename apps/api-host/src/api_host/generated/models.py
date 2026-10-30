@@ -333,6 +333,9 @@ class Safety_CreateSosRequest(TypedDict):
     position_snapshot: NotRequired[Optional[Dict[str, Any]]]
     payload_hash: str
     simulated: NotRequired[bool]
+    external_ref: NotRequired[Optional[str]]
+    floor_id: NotRequired[Optional[str]]
+    zone_id: NotRequired[Optional[str]]
 
 class Safety_SosServerReceipt(TypedDict):
     sos_event_id: str
@@ -357,6 +360,10 @@ class Safety_SafetyEvent(TypedDict):
     server_received_at: str
     acknowledged_at: NotRequired[Optional[str]]
     aggregate_version: int
+    subject_ref: NotRequired[Optional[str]]
+    external_ref: NotRequired[Optional[str]]
+    floor_id: NotRequired[Optional[str]]
+    zone_id: NotRequired[Optional[str]]
 
 class Safety_SafetyEventDetail(TypedDict):
     id: str
@@ -369,6 +376,10 @@ class Safety_SafetyEventDetail(TypedDict):
     server_received_at: str
     acknowledged_at: NotRequired[Optional[str]]
     aggregate_version: int
+    subject_ref: NotRequired[Optional[str]]
+    external_ref: NotRequired[Optional[str]]
+    floor_id: NotRequired[Optional[str]]
+    zone_id: NotRequired[Optional[str]]
     evidence_summary: Dict[str, Any]
     transitions: List["Safety_EventTransition"]
 

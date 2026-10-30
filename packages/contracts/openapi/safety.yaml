@@ -895,6 +895,23 @@ components:
         simulated:
           type: boolean
           default: false
+        external_ref:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+          description: Opaque org-internal subject key (de-identified; platform stores no real name / Patient / Practitioner identity, mapping stays at the consumer).
+        floor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        zone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
     SosServerReceipt:
       type: object
       required:
@@ -1001,6 +1018,28 @@ components:
         aggregate_version:
           type: integer
           minimum: 1
+        subject_ref:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        external_ref:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+          description: Opaque org-internal subject key (de-identified; platform stores no real name / Patient / Practitioner identity, mapping stays at the consumer).
+        floor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        zone_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
     SafetyEventDetail:
       allOf:
       - $ref: '#/components/schemas/SafetyEvent'

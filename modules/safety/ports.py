@@ -36,6 +36,14 @@ class SafetyEventStore(Protocol):
         """asset 之 site 是否在當前 site 情境內；建立事件時與 device 同受 site-scope；否→403。"""
         ...
 
+    def floor_in_scope(self, floor_id: str) -> bool:
+        """floor 之 site 是否在當前 site 情境內；建立事件綁樓層時同受 site-scope；否→403。"""
+        ...
+
+    def zone_in_scope(self, zone_id: str) -> bool:
+        """zone 之 site 是否在當前 site 情境內；建立事件綁區域時同受 site-scope；否→403。"""
+        ...
+
     def insert_open_event(self, event: SafetyEvent, *,
                           evidence_summary: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """落庫一筆 open 安全事件（INSERT safety_events；status 由 schema 預設 open）。

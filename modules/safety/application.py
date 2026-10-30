@@ -65,7 +65,9 @@ def create_sos_event(store: SafetyEventStore, body: Dict[str, Any], *, principal
     if not isinstance(body, dict):
         raise ValidationError("request body 必須是物件")
     allowed = {"client_event_id", "device_id", "asset_id", "trigger_source",
-               "triggered_at", "position_snapshot", "payload_hash", "simulated"}
+               "triggered_at", "position_snapshot", "payload_hash", "simulated",
+               # 聯盟接通對象欄（PLATFORM-EVENT-SUBJECT-REF）：由來源（positioning/ingestion 的 asset/binding）推得、選配。
+               "external_ref", "floor_id", "zone_id"}
     extra = set(body.keys()) - allowed
     if extra:
         raise ValidationError("不允許的欄位: %s" % ",".join(sorted(extra)))
@@ -75,6 +77,9 @@ def create_sos_event(store: SafetyEventStore, body: Dict[str, Any], *, principal
     triggered_at = body.get("triggered_at")
     payload_hash = body.get("payload_hash")
     asset_id = body.get("asset_id")
+    external_ref = body.get("external_ref")
+    floor_id = body.get("floor_id")
+    zone_id = body.get("zone_id")
     simulated = body.get("simulated", False)
     if not is_uuid(client_event_id):
         raise ValidationError("client_event_id 必填且須為 UUID")
@@ -91,6 +96,7 @@ def create_sos_event(store: SafetyEventStore, body: Dict[str, Any], *, principal
         "sos", trigger_source, device_id, dedupe_key=client_event_id,
         detected_at=triggered_at, rule_version=SOS_RULE_VERSION,
         event_id=client_event_id, asset_id=asset_id,
+        external_ref=external_ref, floor_id=floor_id, zone_id=zone_id,
     )
     # device/asset site-scope 不變量（Codex R3 asset／R4 device）：下沉至 application 邊界、route 不再單獨把關；
     # 內部直呼亦擋跨站 device/asset（RLS 只隔租戶）。build_event 已驗 uuid（400）；此處純 scope（403）。
@@ -98,6 +104,12 @@ def create_sos_event(store: SafetyEventStore, body: Dict[str, Any], *, principal
         raise api.SiteScopeDenied("device 不在當前情境")
     if event.asset_id is not None and not store.asset_in_scope(event.asset_id):
         raise api.SiteScopeDenied("asset 不在當前 site 情境")
+    # 聯盟接通對象 floor/zone 同受 site-scope（與 asset 一致）：跨站/跨租戶（RLS 不可見）→403，不洩漏。
+    # DB 層另有 tenant-composite FK（0021）防繞；此處為 app 邊界的 403 語意。
+    if event.floor_id is not None and not store.floor_in_scope(event.floor_id):
+        raise api.SiteScopeDenied("floor 不在當前 site 情境")
+    if event.zone_id is not None and not store.zone_in_scope(event.zone_id):
+        raise api.SiteScopeDenied("zone 不在當前 site 情境")
     # application 邊界強制授權，避免其他內部 caller 繞過 HTTP route。
     # 回覆只說權限不足，不透露裝置、人裝 grant、角色或硬體能力究竟哪一項不存在。
     if not store.sos_trigger_authorized(principal_id, event.device_id, trigger_source):

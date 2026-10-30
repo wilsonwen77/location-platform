@@ -155,6 +155,12 @@ def safety_event_view(row: Dict[str, Any]) -> Dict[str, Any]:
     }
     out["engineering_score"] = row.get("engineering_score")
     out["acknowledged_at"] = row.get("acknowledged_at")
+    # 聯盟接通對象欄（PLATFORM-EVENT-SUBJECT-REF）：subject_ref(=asset_id)、external_ref(opaque)、floor_id、zone_id。
+    # 可空；舊資料回 null，契約新欄 nullable、舊消費端不受影響（相容面）。去敏：external_ref 不解析、平台不存真名。
+    out["subject_ref"] = row.get("subject_ref")
+    out["external_ref"] = row.get("external_ref")
+    out["floor_id"] = row.get("floor_id")
+    out["zone_id"] = row.get("zone_id")
     return out
 
 

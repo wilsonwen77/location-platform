@@ -366,6 +366,9 @@ export interface Safety_CreateSosRequest {
   position_snapshot?: (Record<string, unknown>) | null;
   payload_hash: string;
   simulated?: boolean;
+  external_ref?: (string) | null;
+  floor_id?: (string) | null;
+  zone_id?: (string) | null;
 }
 
 export interface Safety_SosServerReceipt {
@@ -392,6 +395,10 @@ export interface Safety_SafetyEvent {
   server_received_at: string;
   acknowledged_at?: (string) | null;
   aggregate_version: number;
+  subject_ref?: (string) | null;
+  external_ref?: (string) | null;
+  floor_id?: (string) | null;
+  zone_id?: (string) | null;
 }
 
 export interface Safety_SafetyEventDetail {
@@ -405,6 +412,10 @@ export interface Safety_SafetyEventDetail {
   server_received_at: string;
   acknowledged_at?: (string) | null;
   aggregate_version: number;
+  subject_ref?: (string) | null;
+  external_ref?: (string) | null;
+  floor_id?: (string) | null;
+  zone_id?: (string) | null;
   evidence_summary: Record<string, unknown>;
   transitions: Array<Safety_EventTransition>;
 }

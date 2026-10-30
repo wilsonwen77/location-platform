@@ -1,6 +1,6 @@
 {
   "schemaVersion": "location-contracts-provenance.v1",
-  "taskId": "PLATFORM-FAST-FACTORY-BUILDINGS-CRUD-20261025",
+  "taskId": "PLATFORM-EVENT-SUBJECT-REF-20261030",
   "generatorVersion": "0.1.0",
   "sources": [
     {
@@ -12,7 +12,7 @@
     {
       "id": "safety-openapi",
       "path": "construction-blueprint/06_safety_openapi.yaml",
-      "sha256": "1ff6adb53d42f9024652854de41dbb18c9c57afd07d3812d83867da60eafd662",
+      "sha256": "e4c5fa33c4c7dca8b24f5391fc5610555edaf8eccd63c3cc8515e534e0e864e7",
       "role": "Authoritative safety HTTP contract; injected into packages/contracts/openapi/safety.yaml."
     },
     {

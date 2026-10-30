@@ -236,6 +236,101 @@ def main():
     record("M1 公開 helper 名不外露：無 D.replace_event", not hasattr(D, "replace_event"))
     record("M1 私有 _replace_event 仍存在（僅內部用）", hasattr(D, "_replace_event"))
 
+    # ── PLATFORM-EVENT-SUBJECT-REF：聯盟接通對象欄（subject_ref=asset_id、external_ref、floor_id、zone_id）──
+    FLOOR = "41000000-0000-0000-0000-0000000000a1"
+    ZONE = "21000000-0000-0000-0000-0000000000a1"
+    # allow：合法新欄齊備 → 落於 event；subject_ref 語意＝asset_id（domain 不另設欄）。
+    srf = mk("sos", "app_button", "subj|%s" % DEV, asset_id=ASSET, floor_id=FLOOR, zone_id=ZONE,
+             external_ref="org-opaque-001")
+    record("subject-ref allow：build 帶 asset/floor/zone/external_ref → 落於事件",
+           srf.asset_id == ASSET and srf.floor_id == FLOOR and srf.zone_id == ZONE
+           and srf.external_ref == "org-opaque-001")
+    # 省略新欄 → 皆 None（向後相容；dependency 面的 domain 對應）。
+    bare = mk("sos", "app_button", "subj|bare|%s" % DEV)
+    record("subject-ref dependency：省略新欄 → external_ref/floor_id/zone_id 皆 None",
+           bare.external_ref is None and bare.floor_id is None and bare.zone_id is None)
+    # deny：floor/zone 非 UUID、zone 無 floor、external_ref 長度界（故意違規）。
+    expect_raises("deny floor_id 非 UUID → ValidationError", ValidationError,
+                  lambda: mk("sos", "app_button", "k", floor_id="not-a-uuid"))
+    expect_raises("deny zone_id 非 UUID → ValidationError", ValidationError,
+                  lambda: mk("sos", "app_button", "k", floor_id=FLOOR, zone_id="not-a-uuid"))
+    expect_raises("deny zone 無 floor（zone-needs-floor）→ ValidationError", ValidationError,
+                  lambda: mk("sos", "app_button", "k", zone_id=ZONE))
+    expect_raises("deny external_ref 超過 128 → ValidationError", ValidationError,
+                  lambda: mk("sos", "app_button", "k", external_ref="x" * 129))
+    expect_raises("deny external_ref 空字串（1..128）→ ValidationError", ValidationError,
+                  lambda: mk("sos", "app_button", "k", external_ref=""))
+    # view：api.safety_event_view 曝露新欄；缺欄回 None（契約 nullable、相容面）。
+    from modules.safety.api import safety_event_view  # noqa: E402
+    full_row = {"id": EVID, "event_type": "sos", "trigger_source": "app_button", "severity": "critical",
+                "status": "open", "first_detected_at": AT, "server_received_at": AT, "aggregate_version": 1,
+                "subject_ref": ASSET, "external_ref": "org-opaque-001", "floor_id": FLOOR, "zone_id": ZONE}
+    v = safety_event_view(full_row)
+    record("view 曝露 subject_ref/external_ref/floor_id/zone_id",
+           v.get("subject_ref") == ASSET and v.get("external_ref") == "org-opaque-001"
+           and v.get("floor_id") == FLOOR and v.get("zone_id") == ZONE)
+    v_bare = safety_event_view({"id": EVID, "event_type": "sos", "trigger_source": "app_button",
+                                "severity": "critical", "status": "open", "first_detected_at": AT,
+                                "server_received_at": AT, "aggregate_version": 1})
+    record("view 缺新欄 → 回 None（契約 nullable、舊消費端相容）",
+           v_bare.get("subject_ref") is None and v_bare.get("external_ref") is None
+           and v_bare.get("floor_id") is None and v_bare.get("zone_id") is None)
+
+    # ── 映射鏈回歸（Codex Major#3）：adapter _row_to_event 位置映射 r[11..14] 固定回歸 ──
+    from modules.safety.adapters.sql import _row_to_event  # noqa: E402
+    # _VIEW_COLS 順序：id,event_type,trigger_source,severity,status,first_detected_at,server_received_at,
+    #   aggregate_version,engineering_score,acknowledged_at,evidence_summary,asset_id,external_ref,floor_id,zone_id
+    row = (EVID, "sos", "app_button", "critical", "open", None, None, 1, None, None, {},
+           ASSET, "org-opaque-001", FLOOR, ZONE)
+    mapped = _row_to_event(row)
+    record("adapter _row_to_event：r[11..14] → subject_ref/external_ref/floor_id/zone_id 正確映射",
+           mapped["subject_ref"] == ASSET and mapped["external_ref"] == "org-opaque-001"
+           and mapped["floor_id"] == FLOOR and mapped["zone_id"] == ZONE)
+    row_null = (EVID, "sos", "app_button", "critical", "open", None, None, 1, None, None, {},
+                None, None, None, None)
+    mapped_null = _row_to_event(row_null)
+    record("adapter _row_to_event：新欄 NULL → None（相容）",
+           mapped_null["subject_ref"] is None and mapped_null["external_ref"] is None
+           and mapped_null["floor_id"] is None and mapped_null["zone_id"] is None)
+
+    # ── 生產鏈回歸（Codex Major#3）：create_sos_event → allowlist → build_event → store.insert_open_event ──
+    from modules.safety.application import create_sos_event  # noqa: E402
+    CLIENT = "b0000000-0000-0000-0000-0000000000a1"
+
+    class _FakeStore:
+        """最小假 store：捕捉傳入 insert_open_event 的事件，驗新欄是否穿過生產鏈。"""
+        def __init__(self):
+            self.captured = None
+        def device_in_scope(self, d):
+            return True
+        def asset_in_scope(self, a):
+            return True
+        def floor_in_scope(self, f):
+            return True
+        def zone_in_scope(self, z):
+            return True
+        def sos_trigger_authorized(self, p, d, t):
+            return True
+        def find_open_by_dedupe(self, et, dk):
+            return None
+        def insert_open_event(self, event, *, evidence_summary=None):
+            self.captured = event
+            return {"server_received_at": AT, "aggregate_version": 1}
+
+    store = _FakeStore()
+    body = {"client_event_id": CLIENT, "device_id": DEV, "trigger_source": "app_button",
+            "triggered_at": AT, "payload_hash": "a" * 64, "asset_id": ASSET,
+            "external_ref": "org-opaque-001", "floor_id": FLOOR, "zone_id": ZONE}
+    create_sos_event(store, body, principal_id=ACTOR_ID)
+    record("create_sos_event：新欄經 allowlist→build→insert 穿過生產鏈",
+           store.captured is not None and store.captured.asset_id == ASSET
+           and store.captured.external_ref == "org-opaque-001"
+           and store.captured.floor_id == FLOOR and store.captured.zone_id == ZONE)
+    expect_raises("create_sos_event：未知欄位（allowlist 外）→ ValidationError", ValidationError,
+                  lambda: create_sos_event(_FakeStore(),
+                      {"client_event_id": CLIENT, "device_id": DEV, "trigger_source": "app_button",
+                       "triggered_at": AT, "payload_hash": "a" * 64, "bogus": 1}, principal_id=ACTOR_ID))
+
     ok = all(r[1] for r in results)
     print("\n==== 總結 %d/%d PASS ====" % (sum(1 for x in results if x[1]), len(results)), flush=True)
     return 0 if ok else 1
