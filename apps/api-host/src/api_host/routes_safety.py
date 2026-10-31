@@ -2,7 +2,8 @@
 - POST /v1/sos-events（createSosEvent）：建立一筆 open SOS 事件，回 201 SosServerReceipt。
 - GET  /v1/safety-events（listSafetyEvents）：列出當前情境事件，回 200 {items,next_cursor}。
 - GET  /v1/safety-events/{eventId}（getSafetyEvent）：單一事件詳情，回 200 SafetyEventDetail。
-- POST /v1/safety-events/{eventId}:acknowledge|start-response|confirm|resolve：具權限真人處理流程。
+- POST /v1/safety-events/{eventId}:acknowledge|start-response|confirm：具權限真人處理流程。
+  :resolve 已停用（回 403 SAFETY_RESOLVE_NOT_ENABLED；Wilson 2026-10-27 D-resolve=A 紅線、不進不可逆終態、待 Wilson 另定）。
 - GET  /console/safety（dev-only 同源）：純 fetch 的最小操作台（建立 SOS＋列表＋詳情）。
 
 對外實作 packages/contracts/openapi/safety.yaml 已凍結契約（本 slice 不改契約/generated）。沿 db.request_context 的

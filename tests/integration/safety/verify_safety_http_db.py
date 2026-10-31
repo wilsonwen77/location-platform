@@ -16,7 +16,7 @@ HTTP Bearer→auth→per-request SET LOCAL app.*→FORCE RLS→SqlSafetyStore→
 - SOS 冪等（blueprint/08）：SAFE-SOS-001 同 client_event_id＋同 payload_hash 重送（10 次）→每次回原 receipt、DB count=1；
   SAFE-SOS-002 同 client_event_id＋異 payload_hash → 409 SOS_IDEMPOTENCY_CONFLICT。
 - 驗證不觸發紅線：建立後 sos_transmissions / safety_escalation_steps 皆 0 列。
-- 人工處理：acknowledge → start-response → confirm（只分類）→ resolve；權限、版本、冪等與歷史均落真庫。
+- 人工處理：acknowledge → start-response → confirm（只分類）；resolve 已停用（回 403 SAFETY_RESOLVE_NOT_ENABLED，Wilson D-resolve=A 紅線、不進不可逆終態）；權限、版本、冪等與歷史均落真庫。
 
 退出碼：全 PASS=0；任一 FAIL 或基礎設施問題=非零（fail-closed）。
 """
