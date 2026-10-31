@@ -1,0 +1,6 @@
+# 民防資料門：大型原始下載放 raw/（不入庫）；bundled 小檔入庫供離線確定性 demo。
+# 入庫：worldpop/twn_ppp_2020_1km_UNadj.tif (~238KB 真資料)、congestion/*.json（快照）。
+raw/
+*.tmp
+*.part
+# 若日後下載 100m/全解析度等大檔，放 raw/ 或在此逐一忽略（避免入庫）。

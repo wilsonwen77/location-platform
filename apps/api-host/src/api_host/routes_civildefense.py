@@ -19,7 +19,9 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from api_host import security
-from modules.civildefense.application import build_evac_plan
+from modules.civildefense.application import (
+    build_evac_plan, civildef_realdata_enabled, resolve_congestion, resolve_population,
+)
 from modules.civildefense.domain import ValidationError
 from modules.identity.application import VerifiedPrincipal
 
@@ -102,6 +104,8 @@ def register_civildefense_routes(app, require_principal) -> None:
 
         # 檔案 I/O（讀開放資料避難所）＋重運算皆卸載到 threadpool，避免阻塞事件迴圈（Codex round2 Minor）。
         # 缺檔/解析失敗→DemoDataMissing→503；impact 等輸入錯誤→ValidationError→400（由 build_evac_plan 驗證）。
+        use_realdata = civildef_realdata_enabled()
+
         def _compute() -> Dict[str, Any]:
             try:
                 shelters = load_shelters(limit=shelter_limit)
@@ -111,6 +115,20 @@ def register_civildefense_routes(app, require_principal) -> None:
                 raise _DemoDataMissing("避難所開放資料不可用")
             imp = impact if impact is not None else centroid_threat(
                 shelters, radius_km=_DEFAULT_THREAT_RADIUS_KM)
+            if use_realdata:
+                # 真資料路徑：WorldPop 網格人口＋壅塞模型（TDX 即時/快照/mock 分級 fallback）。
+                try:
+                    cells, pop_source = resolve_population(shelters, use_realdata=True)
+                except Exception as exc:  # noqa: BLE001
+                    raise _DemoDataMissing("真資料人口來源不可用（WorldPop）") from exc
+                if not cells:
+                    raise _DemoDataMissing("真資料人口格點在 bbox 內為空")
+                congestion = resolve_congestion(use_realdata=True)
+                plan = build_evac_plan(cells, shelters, impact=imp,
+                                       supply_budget=supply_budget, congestion=congestion)
+                plan["data_source"] = {"population": pop_source, "realdata": True}
+                return plan
+            # 旗標 off：既有合成路徑（與既有 demo payload 逐鍵逐序位元一致；不套壅塞、不加 data_source/congestion）。
             cells = synthetic_population(shelters, cells=cells_n)
             return build_evac_plan(cells, shelters, impact=imp, supply_budget=supply_budget)
 

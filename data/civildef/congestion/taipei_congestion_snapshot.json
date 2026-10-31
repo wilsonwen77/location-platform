@@ -1,0 +1,13 @@
+{
+  "_note": "台北都會國道壅塞『快照』示範資料（非即時）。TDX 需免費金鑰；無金鑰時 civildef 以此快照 fallback。hotspots：聚合路段壅塞點（lat/lng/影響半徑km/level＝正規化嚴重度，0=暢通、數值越大越嚴重），無車輛/個人資料（去識別）。有 TDX 金鑰且具路段幾何對照時由 scripts/tdx_fetch.py 覆寫為即時。",
+  "source": "snapshot",
+  "captured_at": "2026-10-31T09:00:00+08:00",
+  "crs": "EPSG:4326",
+  "hotspots": [
+    {"lat": 25.0478, "lng": 121.5170, "radius_km": 3.0, "level": 4.0, "segment": "國道1號圓山-台北交流道"},
+    {"lat": 25.0330, "lng": 121.5654, "radius_km": 2.5, "level": 3.0, "segment": "市中心幹道"},
+    {"lat": 25.1200, "lng": 121.4800, "radius_km": 2.5, "level": 3.0, "segment": "國道1號五股-泰山"},
+    {"lat": 24.9700, "lng": 121.5400, "radius_km": 2.5, "level": 2.0, "segment": "國道3號新店段"},
+    {"lat": 25.0690, "lng": 121.6400, "radius_km": 2.0, "level": 2.0, "segment": "國道1號南港段"}
+  ]
+}

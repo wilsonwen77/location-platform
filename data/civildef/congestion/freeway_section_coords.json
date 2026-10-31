@@ -1,0 +1,14 @@
+{
+  "_note": "⚠️ PLACEHOLDER 示範對照表（非官方 TDX SectionID）。國道路段 SectionID→代表座標（質心）；供 TDX Live/Freeway（僅回 SectionID+CongestionLevel、無座標）即時壅塞定位用。真實即時接線須以『官方 TDX 國道路段幾何資料集』產生可追溯的 SectionID→座標表取代本檔（官方 SectionID 形如 BB13001068K500066K750），且需 Wilson 的 TDX 免費金鑰。本 placeholder 僅證明 runtime 接線通；P1 支援路徑為快照/mock（Wilson 明示 TDX 選配、不設金鑰）。lat/lng＝WGS84、公共路網幾何、非個資。",
+  "source": "placeholder-section-centroids",
+  "official_sectionid_example": "BB13001068K500066K750",
+  "crs": "EPSG:4326",
+  "sections": {
+    "0010-0020": [25.0478, 121.5170],
+    "0020-0030": [25.0330, 121.5654],
+    "0030-0040": [25.1200, 121.4800],
+    "0040-0050": [24.9700, 121.5400],
+    "0050-0060": [25.0690, 121.6400],
+    "0060-0070": [25.0100, 121.4600]
+  }
+}

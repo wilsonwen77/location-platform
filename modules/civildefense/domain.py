@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
+
+# 壅塞倍率函式型別：(起 lat, 起 lng, 終 lat, 終 lng) -> 倍率(>=1，1.0＝暢通)。None＝不加權（旗標 off 位元一致）。
+CongestionFactor = Optional[Callable[[float, float, float, float], float]]
 
 _EARTH_KM = 6371.0088
 # 疏散步行速度預設（公尺/分）：約 4 km/h 成人避難步速（保守）。
@@ -103,16 +106,26 @@ def _in_impact(cell: PopCell, impact: Optional[Dict]) -> bool:
 
 def allocate_capacity_aware(cells: List[PopCell], shelters: List[Shelter], *,
                             impact: Optional[Dict] = None,
-                            walk_m_per_min: float = DEFAULT_WALK_M_PER_MIN) -> Dict:
-    """AI 最佳化疏散分配：容量感知（硬約束不超載）＋就近成本＋滿則溢至次近（負載自然分散）。
+                            walk_m_per_min: float = DEFAULT_WALK_M_PER_MIN,
+                            congestion_factor: CongestionFactor = None) -> Dict:
+    """AI 最佳化疏散分配：容量感知（硬約束不超載）＋壅塞感知就近成本＋滿則溢至次近（負載自然分散）。
 
-    流程（確定性）：影響範圍內人口區，依 (人口降序, id) 處理；每區人口依 (距離, shelter id) 就近指派，
-    滿則溢至次近；任一 shelter assigned 不得超過 capacity（硬約束）。總容量不足才有 unplaced（真實缺口）。
+    流程（確定性）：影響範圍內人口區，依 (人口降序, id) 處理；每區人口依「有效成本(距離×壅塞倍率), shelter id」
+    排序就近指派，滿則溢至次近；任一 shelter assigned 不得超過 capacity（硬約束）。總容量不足才有 unplaced。
+    壅塞：congestion_factor 為 None 時倍率恆 1.0＝純距離排序（與無壅塞版位元一致，保旗標 off 回歸）；
+    有壅塞時 AI 會繞開壅塞避難所（naive 仍只看純距離，對比凸顯壅塞感知價值）。距離統計仍為實體 haversine。
     回：assignments、per_cell_unplaced、utilization、balance_utils（僅容量>0）、max/avg 距離/時間、
-    unplaced_total（未安置人數＝真實缺口）、overcrowding_total（超載人數，硬約束下恆 0）、capacity_respected。
+    unplaced_total、overcrowding_total（硬約束下恆 0）、capacity_respected、congestion_aware（是否套壅塞）。
     """
     _validate(cells, shelters)
     validate_impact(impact)
+
+    def _eff(cell: PopCell, s: Shelter) -> float:
+        d = haversine_km(cell.lat, cell.lng, s.lat, s.lng)
+        if congestion_factor is None:
+            return d
+        return d * congestion_factor(cell.lat, cell.lng, s.lat, s.lng)
+
     rem: Dict[str, int] = {s.id: s.capacity for s in shelters}
     assigned_total: Dict[str, int] = {s.id: 0 for s in shelters}
     sh_by_id = {s.id: s for s in shelters}
@@ -121,7 +134,7 @@ def allocate_capacity_aware(cells: List[PopCell], shelters: List[Shelter], *,
     served = [c for c in cells if _in_impact(c, impact)]
     for cell in sorted(served, key=lambda c: (-c.population, c.id)):
         need = cell.population
-        cands = sorted(shelters, key=lambda s: (haversine_km(cell.lat, cell.lng, s.lat, s.lng), s.id))
+        cands = sorted(shelters, key=lambda s: (_eff(cell, s), s.id))
         for s in cands:
             if need <= 0:
                 break
@@ -159,6 +172,7 @@ def allocate_capacity_aware(cells: List[PopCell], shelters: List[Shelter], *,
         "max_evac_minutes": round(max_dist * 1000 / walk_m_per_min, 2),
         "avg_evac_minutes": round(avg_dist * 1000 / walk_m_per_min, 2),
         "capacity_respected": overcrowding_total == 0,
+        "congestion_aware": congestion_factor is not None,
     }
 
 
