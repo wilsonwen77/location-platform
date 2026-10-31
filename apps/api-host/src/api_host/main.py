@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
-from api_host import db, routes_bindings, routes_observations, routes_positions, routes_resources, routes_safety, security
+from api_host import db, routes_bindings, routes_civildefense, routes_observations, routes_positions, routes_resources, routes_safety, security
 from modules.identity.application import VerifiedPrincipal
 from modules.identity.domain import AUTH_TOKEN_INVALID, AuthError, DenyReason
 
@@ -111,6 +111,10 @@ def create_app(
     # PLATFORM-T09B slice 2/3：/v1/sos-events（建立）、/v1/safety-events（列出/詳情）、/console/safety（dev）。
     # device/site 不在情境→403；engine 未設→503。只建立 open 事件；不含對外發送/升級/狀態轉移（紅線，另卡）。
     routes_safety.register_safety_routes(app, require_principal)
+
+    # PLATFORM-CIVILDEF-EVAC-DEMO：民防疏散最佳化 demo（POST /v1/civildef/evac-plan）。
+    # 🔴 旗標預設 off（LOC_ENABLE_CIVILDEF_DEMO=1 才註冊）；合成資料、不碰 DB/真人個資；無武器/targeting。
+    routes_civildefense.register_civildefense_routes(app, require_principal)
 
     return app
 
