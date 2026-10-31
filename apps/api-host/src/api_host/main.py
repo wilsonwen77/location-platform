@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
-from api_host import db, routes_bindings, routes_civildefense, routes_observations, routes_positions, routes_resources, routes_safety, security
+from api_host import db, routes_auth_dev, routes_bindings, routes_civildefense, routes_observations, routes_positions, routes_resources, routes_safety, security
 from modules.identity.application import VerifiedPrincipal
 from modules.identity.domain import AUTH_TOKEN_INVALID, AuthError, DenyReason
 
@@ -115,6 +115,10 @@ def create_app(
     # PLATFORM-CIVILDEF-EVAC-DEMO：民防疏散最佳化 demo（POST /v1/civildef/evac-plan）。
     # 🔴 旗標預設 off（LOC_ENABLE_CIVILDEF_DEMO=1 才註冊）；合成資料、不碰 DB/真人個資；無武器/targeting。
     routes_civildefense.register_civildefense_routes(app, require_principal)
+
+    # PLATFORM-T11-DEV-LOGIN：dev 登入端點（GET/POST /v1/auth/dev-login*）。
+    # 🔴 旗標預設 off（LOC_ENABLE_DEV_LOGIN=1 才註冊）；僅用測試 issuer 密鑰簽發示範帳號 token，正式不啟用。
+    routes_auth_dev.register_dev_login_routes(app)
 
     return app
 
