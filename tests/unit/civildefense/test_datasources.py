@@ -87,22 +87,30 @@ def test_congestion_model():
 
 
 def test_road_congestion_adapter():
-    print("[road_congestion adapter／分級 fallback]")
-    snap = rc.load_snapshot()
-    _check("快照讀入 source=snapshot", snap.source == "snapshot")
+    print("[road_congestion adapter／NFB 免金鑰為主＋分級 fallback（離線安全）]")
+    # 預設（prefer_live=False、離線）→ NFB bundled 真快照（零金鑰、不觸網路）。
+    default = rc.resolve_congestion()
+    _check("預設 resolve→nfb-snapshot（NFB 真快照、零金鑰）", default.source == "nfb-snapshot", default.source)
+    nfb = rc.load_nfb_snapshot()
+    _check("NFB 快照讀入 source=nfb-snapshot＋captured_at", nfb is not None and nfb.source == "nfb-snapshot"
+           and nfb.captured_at is not None)
+    coords = rc._load_section_coords()
+    _check("NFB 真路段座標表（數百段）", isinstance(coords, dict) and len(coords) > 100, str(len(coords or {})))
     mock = rc.mock_congestion()
-    _check("mock source=mock", mock.source == "mock")
-    _check("mock 確定性", mock == rc.mock_congestion())
-    # 無金鑰（清掉 env）→ resolve 不走即時、用快照
+    _check("mock source=mock＋確定性", mock.source == "mock" and mock == rc.mock_congestion())
+    # 無 TDX 金鑰＝正常（NFB 免金鑰已足）；且預設不觸網路。
     saved = {k: os.environ.pop(k, None) for k in ("TDX_CLIENT_ID", "TDX_CLIENT_SECRET")}
     try:
-        _check("無金鑰→tdx_credentials_present False", rc.tdx_credentials_present() is False)
-        _check("無金鑰→tdx_live_or_none 回 None", rc.tdx_live_or_none() is None)
-        resolved = rc.resolve_congestion(prefer_live=True)
-        _check("無金鑰 resolve→snapshot（非即時）", resolved.source == "snapshot", resolved.source)
-        # 快照缺→mock fallback
-        missing = rc.resolve_congestion(prefer_live=True, snapshot_path=PLATFORM_ROOT / "data" / "nope.json")
-        _check("快照缺→mock fallback", missing.source == "mock", missing.source)
+        _check("無 TDX 金鑰→credentials_present False", rc.tdx_credentials_present() is False)
+        _check("無 TDX 金鑰→tdx_live_or_none None", rc.tdx_live_or_none() is None)
+        # NFB 快照＋taipei 快照皆缺（且不 prefer_live）→ mock fallback。
+        orig_nfb = rc.load_nfb_snapshot
+        try:
+            rc.load_nfb_snapshot = lambda **kw: None  # type: ignore
+            missing = rc.resolve_congestion(snapshot_path=PLATFORM_ROOT / "data" / "nope.json")
+            _check("NFB+taipei 快照皆缺→mock fallback", missing.source == "mock", missing.source)
+        finally:
+            rc.load_nfb_snapshot = orig_nfb
     finally:
         for k, v in saved.items():
             if v is not None:
@@ -211,27 +219,108 @@ def test_tdx_normalize_severity():
     _check("無路段座標對照→誠實回空（P1 不定位）", _normalize_live(payload, None) == [])
 
 
-def test_tdx_live_wiring():
-    print("[TDX 即時接線 section_coords→可定位（Codex round2 Major1）]")
-    coords = rc._load_section_coords()
-    _check("路段座標表載入（bundle）", isinstance(coords, dict) and len(coords) >= 4, str(type(coords)))
-    from scripts.tdx_fetch import _normalize_live
-    # 以 bundle 表的真實 SectionID 構造即時回應→應產出可定位熱點（證明接線通）。
-    sids = list(coords.keys())[:2]
-    payload = {"LiveTraffics": [{"SectionID": sids[0], "CongestionLevel": 3},
-                                {"SectionID": sids[1], "CongestionLevel": 4}]}
-    hs = _normalize_live(payload, coords)
-    _check("有座標表→即時產出熱點（非空）", len(hs) == 2, str(hs))
-    _check("熱點座標取自路段表", hs[0]["lat"] == coords[sids[0]][0])
-    # resolve 偏好 live：monkeypatch tdx_live_or_none 回 tdx 模型 → source=tdx 勝過快照。
-    orig = rc.tdx_live_or_none
+def test_nfb_live_wiring():
+    print("[NFB 免金鑰即時接線 SectionShape＋LiveTraffic join（勘查成果）]")
+    from scripts.nfb_freeway_fetch import parse_section_shapes, parse_live_traffic, build_hotspots
+    # 以 MOTC2.0 標準 XML 片段驗純函式解析＋join（離線、不觸網路）。
+    shape_xml = ('<SectionShape><SectionID>0001</SectionID>'
+                 '<Geometry>LINESTRING(121.70 25.10,121.73 25.12,121.76 25.14)</Geometry></SectionShape>'
+                 '<SectionShape><SectionID>0003</SectionID>'
+                 '<Geometry>LINESTRING(121.50 25.05,121.52 25.06)</Geometry></SectionShape>')
+    coords = parse_section_shapes(shape_xml)
+    c0001 = coords.get("0001")
+    _check("SectionShape 解析（SectionID→弧長中點座標）",
+           c0001 is not None and abs(c0001[0] - 25.12) < 1e-3 and abs(c0001[1] - 121.73) < 1e-3, str(c0001))
+    live_xml = ('<LiveTraffic><SectionID>0001</SectionID><CongestionLevel>1</CongestionLevel></LiveTraffic>'
+                '<LiveTraffic><SectionID>0003</SectionID><CongestionLevel>4</CongestionLevel></LiveTraffic>')
+    live = parse_live_traffic(live_xml)
+    _check("LiveTraffic 解析（SectionID+等級）", len(live) == 2 and live[0]["CongestionLevel"] == 1)
+    hs = build_hotspots(coords, live)
+    # 0001 等級1=暢通→嚴重度0→略過；0003 等級4→嚴重度3→保留。
+    _check("join：暢通(1)略過、壅塞(4)→嚴重度3 保留", len(hs) == 1 and hs[0]["segment"] == "0003"
+           and hs[0]["level"] == 3.0, str(hs))
+    _check("熱點座標取自 SectionShape", hs[0]["lat"] == coords["0003"][0])
+    # resolve 偏好 live：monkeypatch nfb_live_or_none 回 nfb-live 模型 → 勝過快照（不觸網路）。
+    orig = rc.nfb_live_or_none
     try:
-        rc.tdx_live_or_none = lambda **kw: CongestionModel(  # type: ignore
-            [{"lat": 25.0, "lng": 121.5, "radius_km": 2.0, "level": 2.0}], source="tdx")
+        rc.nfb_live_or_none = lambda **kw: CongestionModel(  # type: ignore
+            [{"lat": 25.0, "lng": 121.5, "radius_km": 2.0, "level": 2.0}], source="nfb-live")
         resolved = rc.resolve_congestion(prefer_live=True)
-        _check("有即時→resolve 用 source=tdx（偏好即時）", resolved.source == "tdx", resolved.source)
+        _check("prefer_live→resolve 用 source=nfb-live（免金鑰即時優先）", resolved.source == "nfb-live", resolved.source)
     finally:
-        rc.tdx_live_or_none = orig
+        rc.nfb_live_or_none = orig
+
+
+def test_nfb_fixes_regression():
+    print("[NFB 修補回歸（Codex NFB 輪 M1-M4）]")
+    from scripts.nfb_freeway_fetch import (_SEVERITY, _arc_midpoint, _download_gz, build_hotspots,
+                                           parse_section_shapes)
+    import scripts.nfb_freeway_fetch as nfb
+    # M1：道路封閉 -1→嚴重度 4（疏散須避開），不得被當暢通略過。
+    _check("CongestionLevel -1→嚴重度 4", _SEVERITY.get(-1) == 4.0)
+    hs = build_hotspots({"S1": (25.0, 121.5)}, [{"SectionID": "S1", "CongestionLevel": -1}])
+    _check("封閉路段→產生熱點(嚴重度4)", len(hs) == 1 and hs[0]["level"] == 4.0, str(hs))
+    # M2：弧長中點（非頂點索引中點）。長末段情境：索引中點會偏前，弧長中點落長段中央。
+    pts = [(121.50, 25.00), (121.501, 25.00), (121.502, 25.00), (121.60, 25.00)]
+    amid = _arc_midpoint(pts)
+    _check("弧長中點落長段中央(~121.55)", abs(amid[0] - 121.55) < 0.01, str(amid))
+    sx = ('<SectionShape><SectionID>L</SectionID>'
+          '<Geometry>LINESTRING(121.50 25.00,121.501 25.00,121.502 25.00,121.60 25.00)</Geometry></SectionShape>')
+    _check("SectionShape 用弧長中點", abs(parse_section_shapes(sx)["L"][1] - 121.55) < 0.01)
+    # M3：gzip 串流解壓上限 fail-closed（file:// 無網路；暫調低上限）。
+    import gzip
+    import tempfile
+    d = Path(tempfile.mkdtemp())
+    gzp = d / "big.gz"
+    with gzip.open(gzp, "wb") as f:
+        f.write(b"X" * 200000)
+    saved_lim = nfb._MAX_DECOMPRESS
+    raised = False
+    try:
+        nfb._MAX_DECOMPRESS = 1000  # 解壓上限 1000 bytes < 200000
+        try:
+            nfb._download_gz(gzp.resolve().as_uri(), timeout=10)
+        except ValueError:
+            raised = True
+    finally:
+        nfb._MAX_DECOMPRESS = saved_lim
+    _check("gzip 解壓超限→raise（串流 fail-closed）", raised)
+    # M4：壞 NFB 快照（壞等級）→ load_nfb_snapshot 降級回 None（不拋、API 可 fallback）。
+    bad = d / "bad_live.json"
+    bad.write_text('{"live":[{"SectionID":"0001","CongestionLevel":"bad"}]}', encoding="utf-8")
+    got = rc.load_nfb_snapshot(live_path=bad)
+    _check("壞快照(壞等級)→load_nfb_snapshot 回 None（降級、不拋）", got is None, str(got))
+    # M4b（Codex round2/3）：壞『座標』逐項容錯（含字串/超大值/NaN/Inf/越界），好的保留、不整體拋。
+    coords_bad = d / "coords_bad.json"
+    coords_bad.write_text('{"sections":{"S1":["bad","x"],"OVF":["9e999","1"],"NAN":["NaN","1"],'
+                          '"OOB":[999,500],"S2":[25.0,121.5]}}', encoding="utf-8")
+    sc = rc._load_section_coords(coords_bad)
+    _check("壞座標(字串/超大/NaN/越界)逐項跳過、只保留好的 S2", sc == {"S2": (25.0, 121.5)}, str(sc))
+    # 混合好壞座標走完整 load_nfb_snapshot：S2 有即時→仍產出熱點（好的不被壞的拖垮）。
+    live_s2 = d / "live_s2.json"
+    live_s2.write_text('{"live":[{"SectionID":"S2","CongestionLevel":3}],"captured_at":"2026-10-31T12:00:00+08:00"}',
+                       encoding="utf-8")
+    mixed = rc.load_nfb_snapshot(live_path=live_s2, coords_path=coords_bad)
+    _check("混合好壞座標→S2 仍產熱點(nfb-snapshot)", mixed is not None and mixed.source == "nfb-snapshot"
+           and mixed.factor(25.0, 121.5, 25.0, 121.5) > 1.0, str(mixed))
+    coords_allbad = d / "coords_allbad.json"
+    coords_allbad.write_text('{"sections":{"S1":["bad","x"]}}', encoding="utf-8")
+    allbad = rc.load_nfb_snapshot(live_path=bad, coords_path=coords_allbad)
+    _check("全壞座標→load_nfb_snapshot 回 None（降級）", allbad is None, str(allbad))
+    # Minor（Codex round2/3）：午夜 URL 日期＋HHMM 同取自回退後時刻（固定時鐘斷言）。
+    import datetime as _dt
+    class _FrozenDT(_dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2027, 1, 1, 0, 0, 30)  # 午夜後 30 秒
+    saved_dt = _dt.datetime
+    try:
+        _dt.datetime = _FrozenDT  # type: ignore  _latest_live_url 內 import datetime → 取模組層名
+        url = nfb._latest_live_url()
+        _check("午夜後30秒→URL 日期回退至前日 20261231", "/20261231/" in url, url[-45:])
+        _check("午夜後30秒→URL 時間回退至 2358", "LiveTraffic_2358" in url, url[-45:])
+    finally:
+        _dt.datetime = saved_dt  # type: ignore
 
 
 def test_worldpop_bbox_exact():
@@ -303,8 +392,8 @@ def test_realdata_flag():
 def main():
     print("=== PLATFORM-CIVILDEF-DATASOURCES-P1 資料門承重 ===")
     for t in (test_worldpop_adapter, test_congestion_model, test_congestion_model_validation,
-              test_road_congestion_adapter, test_tdx_normalize_severity, test_tdx_live_wiring,
-              test_worldpop_bbox_exact, test_download_failclosed,
+              test_road_congestion_adapter, test_tdx_normalize_severity, test_nfb_live_wiring,
+              test_nfb_fixes_regression, test_worldpop_bbox_exact, test_download_failclosed,
               test_domain_congestion_aware, test_synthetic_source_bit_identical, test_realdata_flag):
         t()
     print("=== PASS=%d FAIL=%d ===" % (_PASS, _FAIL))

@@ -223,9 +223,9 @@ INSERT INTO active_contexts (id, installation_id, tenant_id, principal_id, site_
         # population_in_impact＝影響圈(預設 3km)內人口；真 WorldPop 遠高於合成 demo（~2萬）→門檻 10 萬。
         record("旗標 on → 人口來自真 WorldPop（影響圈內 >10萬、遠高於合成）",
                b.get("population_in_impact", 0) > 100_000, "pop=%s" % b.get("population_in_impact"))
-        record("旗標 on＋無金鑰 → congestion.aware True 且 source=snapshot（fallback）",
+        record("旗標 on → congestion.aware True 且 source=nfb-snapshot（高公局免金鑰真實路況）",
                b.get("congestion", {}).get("aware") is True
-               and b.get("congestion", {}).get("source") == "snapshot", str(b.get("congestion")))
+               and b.get("congestion", {}).get("source") == "nfb-snapshot", str(b.get("congestion")))
         record("旗標 on → AI 容量硬約束 respected（overcrowding==0）",
                ev.get("capacity_respected") is True and ev.get("overcrowding_total") == 0,
                "respected=%s overcrowding=%s" % (ev.get("capacity_respected"), ev.get("overcrowding_total")))

@@ -1,0 +1,2735 @@
+{
+ "_note": "高公局(NFB) LiveTraffic 即時壅塞快照（SectionID+CongestionLevel，去識別），供離線確定性測試。",
+ "source": "nfb-tisvcloud-livetraffic",
+ "captured_at": "2026-10-31T20:16:11.266253+08:00",
+ "live": [
+  {
+   "SectionID": "0001",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0003",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0005",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0419",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0007",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0011",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0013",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0015",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0017",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0019",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0021",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0023",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0025",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0027",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0029",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0031",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0425",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0033",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0035",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0037",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0039",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0041",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0427",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0429",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0043",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0045",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0047",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0049",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0431",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0053",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0055",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0057",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0059",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0061",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0063",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0445",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0067",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0443",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0069",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0071",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0073",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0077",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0079",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0493",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0081",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0083",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0085",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0087",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0089",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0091",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0093",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0095",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0099",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0101",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0103",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0423",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0105",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0107",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0111",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0421",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0113",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0115",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0117",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0121",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0123",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0415",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0125",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0127",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0131",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "5111",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0133",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0467",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0135",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0137",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0139",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0141",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0413",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0145",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0147",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0149",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0151",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0153",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0155",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0157",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0455",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0457",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0002",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0004",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0006",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0420",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0008",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0012",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0014",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0016",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0018",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0020",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0022",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0024",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0026",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0028",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0030",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0032",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0426",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0034",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0036",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0038",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0040",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0042",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0428",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0430",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0044",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0046",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0048",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0050",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0432",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0054",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0056",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0058",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0060",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0062",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0064",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0446",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0068",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0444",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0070",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0072",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0074",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0078",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0080",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0494",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0082",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0084",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0086",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0088",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0090",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0092",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0094",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0096",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0100",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0102",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0104",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0424",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0106",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0108",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0112",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0422",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0114",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0116",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0118",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0122",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0124",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0416",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0126",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0128",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0132",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "5112",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0134",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0468",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0136",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0138",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0140",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0142",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0414",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0146",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0148",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0150",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0152",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0154",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0156",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0158",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0456",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0458",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0475",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0477",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "0479",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0481",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "0476",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0478",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0480",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0482",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0159",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0161",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0163",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0165",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0433",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0435",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0437",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0439",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "5109",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0471",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0441",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0489",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0160",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0162",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0164",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0166",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0434",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0436",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0438",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0440",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "5110",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0472",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0442",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0490",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0167",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0169",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0171",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0173",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0175",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0177",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0168",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0170",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0172",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0174",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0176",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0178",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0491",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0492",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0179",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0181",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0185",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0187",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0189",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0191",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0193",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0195",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0197",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0199",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0201",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0203",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0205",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0469",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0209",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0211",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0213",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0215",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0217",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0219",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0221",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0223",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0225",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0227",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0229",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0231",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0233",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0235",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0237",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0241",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0243",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0245",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0247",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0249",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0253",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0255",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0257",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0259",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0261",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0263",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0265",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0267",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0269",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0271",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0273",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0411",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0275",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0277",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0279",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0451",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0281",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0285",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0287",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0461",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0289",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0463",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0291",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0465",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0295",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0297",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0299",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0301",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0303",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0305",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0309",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0449",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0311",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0313",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0315",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0319",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0321",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0323",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0325",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0327",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0331",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0333",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0473",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0335",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0337",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0341",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0343",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0345",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0347",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0180",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0182",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0186",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0188",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0190",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0192",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0194",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0196",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0198",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0200",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0202",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0204",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0206",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0470",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0210",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0212",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0214",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0216",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0218",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0220",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0222",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0224",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0226",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0228",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0230",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0232",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0234",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0236",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0238",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0242",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0244",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0246",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0248",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0250",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0254",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0256",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0258",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0260",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0262",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0264",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0266",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0268",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0270",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0272",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0274",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0412",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0276",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0278",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0280",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0452",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0282",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0286",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0288",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0462",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0290",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0464",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "0292",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0466",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0296",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0298",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0300",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0302",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0304",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0306",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0310",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0450",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0312",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0314",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0316",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0320",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0322",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0324",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0326",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0328",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0332",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0334",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0474",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0336",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0338",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0342",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0344",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0346",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0348",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0349",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0351",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0353",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "0350",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0352",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0354",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "1006",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "1004",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "1002",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "1005",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "1003",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "1001",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "1007",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "1008",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0355",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0357",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0359",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0361",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0483",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0485",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0487",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0356",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0358",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0360",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0362",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0484",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0486",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0488",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0365",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0367",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0369",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0373",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0375",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0377",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0366",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0368",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0370",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0374",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0376",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0378",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0379",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0417",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0381",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0495",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0383",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0447",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0385",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0387",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0380",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0418",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0382",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0496",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0384",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0448",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0386",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0388",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0389",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0391",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0393",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0395",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0397",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0390",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0392",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0394",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0396",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0398",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0399",
+   "CongestionLevel": 2
+  },
+  {
+   "SectionID": "0401",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0403",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0405",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0407",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0409",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0453",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0400",
+   "CongestionLevel": 3
+  },
+  {
+   "SectionID": "0402",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0404",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0406",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0408",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0410",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "0454",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "2001",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2003",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2005",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2269",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2007",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2009",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2267",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2011",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2002",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2004",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2006",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2270",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2008",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2010",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2268",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2012",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2235",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2013",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2015",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2017",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2019",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2021",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2023",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2025",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2027",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2029",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2031",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2236",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2014",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2016",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2018",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2020",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2022",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2024",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2026",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2028",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2030",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2032",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2033",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2041",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2047",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2271",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2055",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2057",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2059",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2061",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2034",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2042",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2048",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2272",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2056",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2058",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2060",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2062",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2065",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2067",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2069",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2071",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2073",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2273",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2075",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2066",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2068",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2070",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2072",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2074",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2274",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2076",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2077",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2079",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2081",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2083",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2085",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2087",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2089",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2091",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2093",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2095",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2097",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2099",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2078",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2080",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2082",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2084",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2086",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2088",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2090",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2092",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2094",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2096",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2098",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2100",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2107",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2109",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2111",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2113",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2115",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2117",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2119",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2121",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2123",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2251",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2253",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2255",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "2275",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "2257",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2259",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2261",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2263",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2265",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2108",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2110",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2112",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2114",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2116",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2118",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2120",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2122",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2124",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2252",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2254",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2256",
+   "CongestionLevel": 1
+  },
+  {
+   "SectionID": "2276",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2258",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2260",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2262",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2264",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2266",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2246",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2245",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2131",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2133",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2135",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2137",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2139",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2132",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2134",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2136",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2138",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2140",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2141",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2145",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2243",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2147",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2149",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2151",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2153",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2155",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2142",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2146",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2244",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2148",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2150",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2152",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2154",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2156",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2157",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2163",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2165",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2167",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2169",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2171",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2173",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2175",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2158",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2164",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2166",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2168",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2170",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2172",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2174",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2176",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2179",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2185",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2187",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2189",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2191",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2193",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2195",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2197",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2199",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2180",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2186",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2188",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2190",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2192",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2194",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2196",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2198",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2200",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2203",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2205",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2207",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2209",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2211",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2213",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2215",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2217",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2204",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2206",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2208",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2210",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2212",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2214",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2216",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2218",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2221",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2223",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2225",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2227",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2229",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2233",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2222",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2224",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2226",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2228",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2230",
+   "CongestionLevel": 0
+  },
+  {
+   "SectionID": "2234",
+   "CongestionLevel": 0
+  }
+ ]
+}
