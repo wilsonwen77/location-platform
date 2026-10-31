@@ -359,3 +359,28 @@ label { color: var(--t-text); }
   .safety-ws-colhead { display: none; }
   .safety-ws-row { grid-template-columns: 1fr 1fr; }
 }
+
+/* ── 民防疏散演示（CivilDefDemo）──────────────────────────── */
+.civildef { display: flex; flex-direction: column; gap: 12px; }
+.civildef-controls { display: flex; flex-direction: column; gap: 8px; }
+.civildef-params { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.civildef-params label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; color: #8aa0b0; }
+.civildef-params input { width: 90px; }
+.civildef-stage { display: grid; grid-template-columns: 1fr 340px; gap: 12px; min-height: 60vh; }
+@media (max-width: 860px) { .civildef-stage { grid-template-columns: 1fr; } }
+.civildef-map { min-height: 55vh; border: 1px solid rgba(0,194,224,0.25); border-radius: 6px; overflow: hidden; }
+.civildef-panel { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; max-height: 72vh; }
+.civildef-hero { background: linear-gradient(160deg, rgba(0,194,224,0.12), rgba(7,11,17,0.4)); border: 1px solid rgba(0,194,224,0.4); border-radius: 8px; padding: 14px; text-align: center; }
+.civildef-hero-label { font-size: 12px; letter-spacing: 1px; color: #8aa0b0; display: block; }
+.civildef-hero-num { font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 40px; color: #00c2e0; line-height: 1.1; display: block; }
+.civildef-hero-sub { font-size: 12px; color: #9fb4c4; }
+.civildef-metrics { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.civildef-metrics > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 4px; }
+.civildef-metrics dt { color: #8aa0b0; margin: 0; }
+.civildef-metrics dd { margin: 0; font-family: "Share Tech Mono", ui-monospace, monospace; color: #cfe3ee; text-align: right; }
+.civildef-supply ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.civildef-supply li { display: flex; align-items: center; gap: 6px; }
+.supply-dot { width: 10px; height: 10px; border: 2px solid #ffba08; border-radius: 50%; display: inline-block; }
+.civildef-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #9fb4c4; }
+.civildef-legend span { display: flex; align-items: center; gap: 4px; }
+.civildef-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
