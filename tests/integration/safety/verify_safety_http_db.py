@@ -360,7 +360,9 @@ INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capabili
                         headers={**A3H, "Idempotency-Key": "ack-no-capability", "If-Match": '"1"'}, json=reason)
         no_cap_body = (r.json() if "json" in r.headers.get("content-type", "").lower() else {})
         record("DENY 無 safety.event.acknowledge 權限 → 403 PERMISSION_DENIED",
-               r.status_code == 403 and no_cap_body.get("code") == "PERMISSION_DENIED",
+               r.status_code == 403
+               and r.headers.get("content-type", "").lower().startswith("application/problem+json")
+               and no_cap_body.get("code") == "PERMISSION_DENIED",
                "status=%s body=%s" % (r.status_code, no_cap_body))
 
         r = client.post("/v1/safety-events/%s:acknowledge" % ce_tr,
@@ -403,7 +405,9 @@ INSERT INTO device_capabilities (installation_id, tenant_id, device_id, capabili
                         json=confirm_body)
         confirm_denied_body = (r.json() if "json" in r.headers.get("content-type", "").lower() else {})
         record("DENY 只有 safety.event.confirm capability、沒有有效資格 → 403",
-               r.status_code == 403 and confirm_denied_body.get("code") == "PERMISSION_DENIED",
+               r.status_code == 403
+               and r.headers.get("content-type", "").lower().startswith("application/problem+json")
+               and confirm_denied_body.get("code") == "PERMISSION_DENIED",
                "status=%s body=%s" % (r.status_code, confirm_denied_body))
 
         rc_qual, _, err_qual = psql_script(cn, f"""
