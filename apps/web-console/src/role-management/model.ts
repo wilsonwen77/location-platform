@@ -89,7 +89,7 @@ export function capabilityLabel(code: string): string {
 export function groupCapabilities(capabilities: string[]) {
   const groups = new Map<string, string[]>();
   for (const capability of [...new Set(capabilities)].sort()) {
-    const module = capability.split(".")[0];
+    const module = capability.split(".")[0] ?? "other";
     groups.set(module, [...(groups.get(module) ?? []), capability]);
   }
   return [...groups.entries()].map(([module, items]) => ({

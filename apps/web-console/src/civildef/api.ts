@@ -40,7 +40,7 @@ export class CivilDefApi {
         },
         body: JSON.stringify(body ?? {}),
       });
-    } catch (err) {
+    } catch {
       throw new CivilDefApiProblem(0, "NETWORK", "無法連線到後端（dev server 是否啟動？）");
     }
     if (res.status === 404) {

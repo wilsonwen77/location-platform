@@ -102,6 +102,11 @@ if all(hasattr(domain, name) for name in required_domain) and all(hasattr(applic
 
     check("If-Match quoted version accepted", domain.parse_if_match('"7"') == 7)
     try:
+        domain.parse_if_match("7")
+        check("unquoted If-Match rejected", False)
+    except domain.VersionConflict:
+        check("unquoted If-Match rejected", True)
+    try:
         domain.parse_if_match(None)
         check("missing If-Match rejected", False)
     except domain.VersionConflict:
@@ -115,7 +120,7 @@ if all(hasattr(domain, name) for name in required_domain) and all(hasattr(applic
     for outcome, expected in (("not_found", domain.BuildingNotFound),
                               ("version_conflict", domain.VersionConflict)):
         try:
-            application.update_building(Repo(update_outcome=outcome), BUILDING, SITE, "1", {"name": "N"})
+            application.update_building(Repo(update_outcome=outcome), BUILDING, SITE, '"1"', {"name": "N"})
             check("update maps " + outcome, False)
         except expected:
             check("update maps " + outcome, True)
@@ -126,7 +131,7 @@ if all(hasattr(domain, name) for name in required_domain) and all(hasattr(applic
         ("update rejects invalid status", {"status": "deleted"}),
     ):
         try:
-            application.update_building(Repo(), BUILDING, SITE, "1", body)
+            application.update_building(Repo(), BUILDING, SITE, '"1"', body)
             check(label, False)
         except domain.ValidationError:
             check(label, True)

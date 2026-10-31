@@ -24,7 +24,7 @@ export function routePosition(route: [number, number][], step: number): [number,
   const local = fwd ? p : cycle - p; // 0..segs
   const i = Math.min(Math.floor(local), segs - 1);
   const f = local - i;
-  const a = route[i], b = route[i + 1];
+  const a = route[i]!, b = route[i + 1]!;
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 }
 

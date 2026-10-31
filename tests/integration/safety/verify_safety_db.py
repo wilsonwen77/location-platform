@@ -7,8 +7,8 @@
 承重（對齊 0005_safety.sql／05 §6-§7）：
   safety_events：
     - status/event_type/severity/trigger_source CHECK（23514）、engineering_score/aggregate_version CHECK（23514）；
-    - open-dedupe partial 唯一：open/acknowledged/in_progress 三態皆擋同 (tenant,event_type,dedupe)（23505），cancelled/resolved 放行；
-    - aggregate_version 樂觀鎖 CAS（UPDATE ... WHERE aggregate_version=expected → 版本不符 0 列）；
+    - open-dedupe partial 唯一：open 擋同 (tenant,event_type,dedupe)（23505），索引定義仍覆蓋三個未結狀態；
+    - 0026 防繞：直接 INSERT 非 open 或直接 UPDATE 狀態 → 45010；版本不符的 UPDATE 命中 0 列；
     - 複合 FK (tenant,device)/(tenant,asset)/(tenant,rule_profile) 23503；RLS 隔離、不採信 body(WITH CHECK 42501)、無情境 fail-closed(42501)。
   safety_event_evidence：複合 FK (tenant,event) 23503、跨租戶隔離；append-only：app_api 無 UPDATE/DELETE 權(42501)＋owner 經 forbid_mutation trigger(0A000)。
   mutation（另見 verify_safety_db_mutation.py）：移除具名約束→對應斷言翻紅＋中性對照存活。
@@ -197,6 +197,22 @@ def main():
                 record("migration 套用 " + f.name, False, (e.strip().splitlines() or ["rc=%d" % rc])[-1])
                 return 1
 
+        _, fn_acl, _ = psql_script(cn, """
+SELECT count(*)::text || '|' ||
+       bool_and(has_function_privilege('app_api', p.oid, 'EXECUTE'))::text || '|' ||
+       bool_or(has_function_privilege('app_worker', p.oid, 'EXECUTE'))::text
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='app' AND p.proname = ANY (ARRAY[
+  'safety_actor_has_capability','safety_actor_is_qualified',
+  'enforce_safety_event_insert','enforce_safety_event_update',
+  'validate_safety_transition_insert','require_safety_transition_history'
+]);
+""")
+        fn_acl_value = next((line.replace(" ", "").strip() for line in fn_acl.splitlines()
+                             if "|" in line), "")
+        record("0026 函式權限：app_api 只執行流程所需函式，app_worker／PUBLIC 不繼承",
+               fn_acl_value == "6|true|false", "acl=" + fn_acl_value)
+
         rc, _, e = psql_script(cn, f"""
 INSERT INTO installations (id, code, display_name) VALUES ('{INST}','inst1','I1');
 INSERT INTO tenants (id, installation_id, code, display_name) VALUES
@@ -219,39 +235,23 @@ INSERT INTO safety_rule_profiles (id, installation_id, tenant_id, profile_code, 
         _, sv, _ = run_as_api(cn, CTX_A, "SELECT status||'/'||aggregate_version FROM safety_events WHERE id='%s';" % EVT_A)
         record("預設 status=open/aggregate_version=1", last(sv) == "open/1", "got=" + last(sv))
 
-        # open-dedupe partial 三態皆擋（修 R1 M2）。
+        # open-dedupe＋0026 狀態防繞。
         deny(cn, CTX_A, ins_event("f9000000-0000-0000-0000-0000000000d1", DEV_A, dedupe="sos|A"), "23505",
              "DENY dedupe 第二筆（現 open）→ 23505")
-        cas(cn, CTX_A, "status='acknowledged', acknowledged_by='%s', acknowledged_at=now()" % ACTOR, EVT_A, 1)
-        deny(cn, CTX_A, ins_event("f9000000-0000-0000-0000-0000000000d2", DEV_A, dedupe="sos|A"), "23505",
-             "DENY dedupe（現 acknowledged）→ 23505")
-        cas(cn, CTX_A, "status='in_progress'", EVT_A, 2)
-        deny(cn, CTX_A, ins_event("f9000000-0000-0000-0000-0000000000d3", DEV_A, dedupe="sos|A"), "23505",
-             "DENY dedupe（現 in_progress）→ 23505")
-
-        # 樂觀鎖 CAS：命中 1 列；版本不符 0 列。
-        r1 = cas(cn, CTX_A, "status='resolved', resolution_code='h', resolution_note='n'", EVT_A, 3)
-        record("樂觀鎖 CAS：WHERE version=3 命中 1 列（轉 resolved）", r1 == "1", "rows=" + r1)
-        r0 = cas(cn, CTX_A, "status='cancelled'", EVT_A, 3)
-        record("樂觀鎖 CAS：版本不符（WHERE version=3、現為 4）命中 0 列", r0 == "0", "rows=" + r0)
-
-        # 結案(resolved)後同 key 可再開（partial 不含 resolved）。
-        rc, _, e = run_as_api(cn, CTX_A, ins_event(EVT_A3, DEV_A, dedupe="sos|A", asset_id=ASSET_A))
-        record("resolved 後同 key 可再開一筆 open → 成功", rc == 0, (e.strip().splitlines() or [""])[-1] if rc != 0 else "")
-        # cancelled 後亦可再開（另一 key 驗 cancelled 不佔 partial）。
-        # 前態須可靠成立並被計數斷言（修 R3 M2：原前置兩步未驗 rc/rowcount，換成空操作仍假綠）。
-        rc, _, e = run_as_api(cn, CTX_A, ins_event("f9000000-0000-0000-0000-0000000000c9", DEV_A, dedupe="cx|A"))
-        record("前置：建 cx|A open 事件 → 成功", rc == 0, (e.strip().splitlines() or [""])[-1] if rc != 0 else "")
-        _, cxu, _ = run_as_api(cn, CTX_A,
-            "WITH u AS (UPDATE safety_events SET status='cancelled', aggregate_version=aggregate_version+1, "
-            "cancel_source='s', cancel_reason='r' WHERE dedupe_key='cx|A' AND status='open' RETURNING 1) "
-            "SELECT count(*) FROM u;")
-        record("前置：cx|A open→cancelled 命中 1 列", last(cxu) == "1", "rows=" + last(cxu))
-        _, cxc, _ = run_as_api(cn, CTX_A,
-            "SELECT count(*) FROM safety_events WHERE dedupe_key='cx|A' AND status='cancelled';")
-        record("前置：cx|A 確為 cancelled 前態（count=1）", last(cxc) == "1", "count=" + last(cxc))
-        rc, _, e = run_as_api(cn, CTX_A, ins_event("f9000000-0000-0000-0000-0000000000ca", DEV_A, dedupe="cx|A"))
-        record("cancelled 後同 key 可再開 → 成功", rc == 0, (e.strip().splitlines() or [""])[-1] if rc != 0 else "")
+        deny(cn, CTX_A,
+             "UPDATE safety_events SET status='resolved', aggregate_version=aggregate_version+1 "
+             "WHERE id='%s';" % EVT_A,
+             "45010", "BLOCKED 直接 open→resolved 繞過流程 → 45010")
+        deny(cn, CTX_A,
+             ins_event(EVT_A3, DEV_A, status="resolved", dedupe="sos|terminal-seed",
+                       asset_id=ASSET_A, aggregate_version=4),
+             "45010", "BLOCKED 直接 INSERT resolved/version4 → 45010")
+        _, idx, _ = run_as_api(cn, CTX_A,
+            "SELECT indexdef FROM pg_indexes WHERE indexname='safety_events_open_dedupe';")
+        record("open-dedupe 索引仍覆蓋 open/acknowledged/in_progress",
+               all(x in idx for x in ("open", "acknowledged", "in_progress")), idx.strip()[-140:])
+        r0 = cas(cn, CTX_A, "status='acknowledged'", EVT_A, 99)
+        record("樂觀鎖：錯誤版本 WHERE version=99 命中 0 列、不觸發狀態更新", r0 == "0", "rows=" + r0)
 
         # CHECK 列舉／數值（修 R1 M4）。
         deny(cn, CTX_A, ins_event("f9000000-0000-0000-0000-0000000000e1", DEV_A, status="bogus", dedupe="k1"), "23514",
@@ -287,19 +287,19 @@ INSERT INTO safety_rule_profiles (id, installation_id, tenant_id, profile_code, 
         record("ISOLATION B 看不到 A 的事件（0）", last(cbo) == "0", "B見A=" + last(cbo))
 
         # evidence 複合 FK／跨租戶／append-only（修 R1 M1/M4）。
-        rc, _, e = run_as_api(cn, CTX_A, ins_evidence(EVT_A3, EVID1))
+        rc, _, e = run_as_api(cn, CTX_A, ins_evidence(EVT_A, EVID1))
         record("ALLOW A 建 evidence → 成功", rc == 0, (e.strip().splitlines() or [""])[-1] if rc != 0 else "")
         deny(cn, CTX_A, ins_evidence("f9000000-0000-0000-0000-00000000dead", "e9000000-0000-0000-0000-0000000000e2"), "23503",
              "DENY evidence 指不存在 event → 複合 FK (tenant,event) 23503")
-        deny(cn, CTX_B, ins_evidence(EVT_A3, "e9000000-0000-0000-0000-0000000000e3"), "23503",
+        deny(cn, CTX_B, ins_evidence(EVT_A, "e9000000-0000-0000-0000-0000000000e3"), "23503",
              "DENY B 為 A 的 event 建 evidence → 跨租戶 FK/RLS 擋 23503")
-        deny(cn, CTX_A, "UPDATE safety_event_evidence SET role='contradicting' WHERE event_id='%s';" % EVT_A3, "42501",
+        deny(cn, CTX_A, "UPDATE safety_event_evidence SET role='contradicting' WHERE event_id='%s';" % EVT_A, "42501",
              "DENY evidence app_api UPDATE → 無權 42501")
-        deny(cn, CTX_A, "DELETE FROM safety_event_evidence WHERE event_id='%s';" % EVT_A3, "42501",
+        deny(cn, CTX_A, "DELETE FROM safety_event_evidence WHERE event_id='%s';" % EVT_A, "42501",
              "DENY evidence app_api DELETE → 無權 42501")
-        deny_super(cn, "UPDATE safety_event_evidence SET role='contradicting' WHERE event_id='%s';" % EVT_A3, "0A000",
+        deny_super(cn, "UPDATE safety_event_evidence SET role='contradicting' WHERE event_id='%s';" % EVT_A, "0A000",
                    "DENY evidence owner UPDATE → append-only trigger 0A000")
-        deny_super(cn, "DELETE FROM safety_event_evidence WHERE event_id='%s';" % EVT_A3, "0A000",
+        deny_super(cn, "DELETE FROM safety_event_evidence WHERE event_id='%s';" % EVT_A, "0A000",
                    "DENY evidence owner DELETE → append-only trigger 0A000")
 
         # MUTATION：關 safety_events RLS → A 穿透見 B → 復原 FORCE 又擋。

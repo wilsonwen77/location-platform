@@ -91,6 +91,21 @@ class SqlSafetyStore:
         ).first()
         return str(row[0]) if row is not None else None
 
+    def is_confirm_qualified(self, principal_id: str, site_id: str) -> bool:
+        """人工分類的第二道門檻；角色 capability 不能取代個人有效資格。"""
+        value = self._conn.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM safety_confirmation_qualifications q "
+                "WHERE q.principal_id=CAST(:principal AS uuid) "
+                "AND q.principal_id=app.current_user_id() AND q.site_id=CAST(:site AS uuid) "
+                "AND q.qualification_code='safety_event_confirmation' AND q.status='active' "
+                "AND q.valid_from<=CURRENT_TIMESTAMP "
+                "AND (q.valid_until IS NULL OR q.valid_until>CURRENT_TIMESTAMP))"
+            ),
+            {"principal": principal_id, "site": site_id},
+        ).scalar()
+        return bool(value)
+
     def sos_trigger_authorized(self, principal_id: str, device_id: str, trigger_source: str) -> bool:
         """Fail-closed SOS 授權：RBAC＋用途限定的人裝 grant＋來源所需裝置能力。"""
         if not is_uuid(principal_id) or not is_uuid(device_id):
@@ -493,6 +508,10 @@ class SqlSafetyStore:
                            classification: Optional[str], idempotency_key: str,
                            request_hash: str) -> Dict[str, Any]:
         """原子人工處理：事件列鎖、domain 狀態機、樂觀鎖、冪等收據與 append-only 歷史。"""
+        # resolve 是真人安全不可逆終態；HTTP 雖已停用，adapter 也必須 fail-closed，
+        # 避免內部呼叫或未來新 route 繞過紅線。
+        if action == "resolve":
+            raise PermissionDenied("safety.event.resolve.disabled")
         capability = {
             "acknowledge": "safety.event.acknowledge",
             "start_response": "safety.event.start_response",
@@ -509,6 +528,8 @@ class SqlSafetyStore:
             raise PermissionDenied(capability)
         if not self.has_capability(actor_id, capability, site_id):
             raise PermissionDenied(capability)
+        if action == "confirm" and not self.is_confirm_qualified(actor_id, site_id):
+            raise PermissionDenied("safety.event.confirm.qualified")
 
         params = {"id": event_id, "actor": actor_id, "reason": reason_code, "note": note,
                   "classification": classification, "ikey": idempotency_key,

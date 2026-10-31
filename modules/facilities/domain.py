@@ -121,6 +121,6 @@ def validate_update_building(body: Any) -> Dict[str, Any]:
 
 
 def parse_if_match(value: Any) -> int:
-    if not isinstance(value, str) or not re.fullmatch(r'"?[1-9][0-9]*"?', value):
-        raise VersionConflict("If-Match 必須是正整數版本")
-    return int(value.strip('"'))
+    if not isinstance(value, str) or not re.fullmatch(r'"[1-9][0-9]*"', value):
+        raise VersionConflict('If-Match 必須是加上雙引號的正整數版本，例如 "3"')
+    return int(value[1:-1])

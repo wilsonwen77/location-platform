@@ -3,7 +3,7 @@ import maplibregl, { type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
 import { CivilDefApi, CivilDefApiProblem } from "./api";
-import { loadColor, loadLabel, pct, type EvacPlan, type ShelterUtil } from "./model";
+import { loadColor, loadLabel, type EvacPlan, type ShelterUtil } from "./model";
 
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
 
@@ -97,27 +97,36 @@ export function CivilDefDemo({ token }: Props) {
     const shelters = plan.shelter_utilization;
     const byId: Record<string, ShelterUtil> = {};
     for (const s of shelters) byId[s.shelter_id] = s;
-    map.getSource("shelters") && (map.getSource("shelters") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: shelters.map((s) => ({
-        type: "Feature",
-        geometry: { type: "Point", coordinates: [s.lng, s.lat] },
-        properties: { color: loadColor(s.utilization), cap: s.capacity, id: s.shelter_id },
-      })),
-    } as never);
-    map.getSource("supply") && (map.getSource("supply") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: plan.rescue_supply_prepositioning
-        .map((p) => byId[p.shelter_id])
-        .filter((s): s is ShelterUtil => !!s)
-        .map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lng, s.lat] }, properties: {} })),
-    } as never);
+    const shelterSource = map.getSource("shelters") as maplibregl.GeoJSONSource | undefined;
+    if (shelterSource) {
+      shelterSource.setData({
+        type: "FeatureCollection",
+        features: shelters.map((s) => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [s.lng, s.lat] },
+          properties: { color: loadColor(s.utilization), cap: s.capacity, id: s.shelter_id },
+        })),
+      } as never);
+    }
+    const supplySource = map.getSource("supply") as maplibregl.GeoJSONSource | undefined;
+    if (supplySource) {
+      supplySource.setData({
+        type: "FeatureCollection",
+        features: plan.rescue_supply_prepositioning
+          .map((p) => byId[p.shelter_id])
+          .filter((s): s is ShelterUtil => !!s)
+          .map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lng, s.lat] }, properties: {} })),
+      } as never);
+    }
     if (plan.impact) {
       const { lat, lng, radius_km } = plan.impact;
-      map.getSource("impact") && (map.getSource("impact") as maplibregl.GeoJSONSource).setData({
-        type: "FeatureCollection",
-        features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [circlePolygon(lat, lng, radius_km)] }, properties: {} }],
-      } as never);
+      const impactSource = map.getSource("impact") as maplibregl.GeoJSONSource | undefined;
+      if (impactSource) {
+        impactSource.setData({
+          type: "FeatureCollection",
+          features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [circlePolygon(lat, lng, radius_km)] }, properties: {} }],
+        } as never);
+      }
       map.easeTo({ center: [lng, lat], zoom: Math.max(9, 12 - radius_km), duration: 600 });
     }
   }, [plan, ready]);

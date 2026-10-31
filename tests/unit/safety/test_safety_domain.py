@@ -43,7 +43,7 @@ IMMOBILITY_COND = ("device_online", "carrier_bound", "motion_quality_ok",
 STATES = ("open", "acknowledged", "in_progress", "resolved", "cancelled")
 ALLOWED = {
     "open": ("acknowledged", "cancelled"),
-    "acknowledged": ("in_progress", "resolved", "cancelled"),
+    "acknowledged": ("in_progress", "cancelled"),
     "in_progress": ("resolved", "cancelled"),
     "resolved": (),
     "cancelled": (),
@@ -198,8 +198,9 @@ def main():
                   lambda: apply_transition(e_open, "cancelled", 1, cancel_source="s", cancel_reason="r"))
     expect_raises("gate acknowledged→in_progress 無 actor", HumanConfirmationRequired,
                   lambda: apply_transition(e_ack, "in_progress", 2))
-    expect_raises("gate acknowledged→resolved 無 actor", HumanConfirmationRequired,
-                  lambda: apply_transition(e_ack, "resolved", 2, resolution_code="h", resolution_note="n"))
+    expect_raises("deny acknowledged→resolved 跳步", InvalidTransition,
+                  lambda: apply_transition(e_ack, "resolved", 2, actor=ACTOR,
+                                           resolution_code="h", resolution_note="n"))
     expect_raises("gate acknowledged→cancelled 無 actor", HumanConfirmationRequired,
                   lambda: apply_transition(e_ack, "cancelled", 2, cancel_source="s", cancel_reason="r"))
     expect_raises("gate in_progress→resolved 無 actor", HumanConfirmationRequired,

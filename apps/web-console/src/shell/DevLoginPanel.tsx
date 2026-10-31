@@ -2,6 +2,7 @@
 // 風格對齊 Wilson 2026-11-01 定調：指揮中心會議感＋立體深度＋環狀 HUD＋分割面板。
 // 僅做 dev 登入；正式 IdP 另案（DG-IDP-001）。
 import { useEffect, useState } from "react";
+import { classifyDevLoginProbe, shouldRenderDevLoginPanel } from "./devLoginModel";
 
 type DevUser = { username: string; display_name: string };
 
@@ -27,8 +28,13 @@ export function DevLoginPanel({ busy, onToken }: Props) {
     fetch("/v1/auth/dev-login/users", { headers: { Accept: "application/json" } })
       .then(async (res) => {
         if (aborted) return;
-        if (res.status === 404) { setStatus({ kind: "disabled" }); return; }
-        if (!res.ok) { setStatus({ kind: "error", message: `探測失敗（${res.status}）` }); return; }
+        const ct = res.headers.get("content-type") || "";
+        const probe = classifyDevLoginProbe(res.status, ct);
+        if (probe === "disabled") { setStatus({ kind: "disabled" }); return; }
+        if (probe === "error") {
+          setStatus({ kind: "error", message: `後端未啟動或探測失敗（${res.status}）` });
+          return;
+        }
         const data = (await res.json()) as { users?: DevUser[] };
         setStatus({ kind: "ready", users: data.users ?? [] });
       })
@@ -58,7 +64,7 @@ export function DevLoginPanel({ busy, onToken }: Props) {
     }
   }
 
-  if (status.kind === "disabled") return null;
+  if (!shouldRenderDevLoginPanel(status.kind)) return null;
 
   return (
     <section className="cmd-login" aria-labelledby="cmd-login-title">

@@ -221,7 +221,10 @@ export function CopConsole({ token, siteIds }: Props) {
       const p = (f.properties ?? {}) as { name?: string; address?: string; district?: string; capacity?: number };
       if ((p.name ?? "").includes(key) || (p.address ?? "").includes(key)) {
         const c = (f.geometry as GeoJSON.Point).coordinates;
-        hits.push({ name: p.name ?? "", address: p.address ?? "", district: p.district ?? "", capacity: p.capacity, lng: c[0], lat: c[1] });
+        const lng = c[0];
+        const lat = c[1];
+        if (typeof lng !== "number" || typeof lat !== "number") continue;
+        hits.push({ name: p.name ?? "", address: p.address ?? "", district: p.district ?? "", capacity: p.capacity, lng, lat });
         if (hits.length >= 10) break;
       }
     }
@@ -305,6 +308,7 @@ export function CopConsole({ token, siteIds }: Props) {
       // 點叢集 → 放大展開
       map.on("click", "shelters-clusters", (e) => {
         const f = map.queryRenderedFeatures(e.point, { layers: ["shelters-clusters"] })[0];
+        if (!f) return;
         const clusterId = f?.properties?.cluster_id;
         const src = map.getSource(SRC) as maplibregl.GeoJSONSource;
         if (clusterId == null || !src?.getClusterExpansionZoom) return;
@@ -356,10 +360,13 @@ export function CopConsole({ token, siteIds }: Props) {
         if (!alive) return;
         const feats = fc.features ?? [];
         allSheltersRef.current = feats;
-        shelterPtsRef.current = feats.map((f) => {
+        shelterPtsRef.current = feats.flatMap((f) => {
           const c = (f.geometry as GeoJSON.Point).coordinates;
+          const lng = c[0];
+          const lat = c[1];
+          if (typeof lng !== "number" || typeof lat !== "number") return [];
           const p = (f.properties ?? {}) as { name?: string; district?: string; capacity?: number };
-          return { lng: c[0], lat: c[1], name: p.name ?? "", district: p.district, capacity: p.capacity };
+          return [{ lng, lat, name: p.name ?? "", district: p.district, capacity: p.capacity }];
         });
         const uniq = [...new Set(feats.map((f) => (f.properties as { district?: string } | null)?.district).filter((d): d is string => !!d))].sort();
         setDistricts(uniq);

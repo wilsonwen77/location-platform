@@ -272,10 +272,16 @@ INSERT INTO buildings (installation_id, tenant_id, site_id, code, name, display_
                          headers=ah, json={"name": "Renamed"})
         record("DENY 缺 If-Match → 428", r.status_code == 428, "status=%s" % r.status_code)
 
+        bare_headers = dict(ah, **{"If-Match": "1"})
+        r = client.patch("/v1/buildings/%s?site_id=%s" % (new_id, SITE_A1),
+                         headers=bare_headers, json={"name": "Renamed"})
+        record("DENY 未加雙引號的 If-Match → 428", r.status_code == 428,
+               "status=%s" % r.status_code)
+
         wrong_headers = dict(ah, **{"If-Match": '"9"'})
         r = client.patch("/v1/buildings/%s?site_id=%s" % (new_id, SITE_A1),
                          headers=wrong_headers, json={"name": "Renamed"})
-        record("DENY 舊版本 → 428", r.status_code == 428, "status=%s" % r.status_code)
+        record("DENY 不相符的未來版本 → 428", r.status_code == 428, "status=%s" % r.status_code)
 
         patch_headers = dict(ah, **{"If-Match": '"1"'})
         r = client.patch("/v1/buildings/%s?site_id=%s" % (new_id, SITE_A1),
@@ -283,6 +289,13 @@ INSERT INTO buildings (installation_id, tenant_id, site_id, code, name, display_
         record("ALLOW 修改後版本 +1",
                r.status_code == 200 and r.json().get("name") == "Renamed"
                and r.json().get("row_version") == 2, "status=%s" % r.status_code)
+
+        stale_headers = dict(ah, **{"If-Match": '"1"'})
+        r = client.patch("/v1/buildings/%s?site_id=%s" % (new_id, SITE_A1),
+                         headers=stale_headers, json={"name": "Stale Writer"})
+        record("DENY 更新後重送舊版本 → 428（真的 stale writer）",
+               r.status_code == 428 and r.json().get("code") == "AGGREGATE_VERSION_CONFLICT",
+               "status=%s code=%s" % (r.status_code, r.json().get("code")))
 
         patch_headers = dict(ah, **{"If-Match": '"2"'})
         r = client.patch("/v1/buildings/%s?site_id=%s" % (new_id, SITE_A1),

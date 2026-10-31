@@ -85,7 +85,7 @@ _DEFAULT_SEVERITY = {
 # 合法狀態轉移（04 §9.2）。
 _VALID_TRANSITIONS = {
     "open": ("acknowledged", "cancelled"),
-    "acknowledged": ("in_progress", "resolved", "cancelled"),
+    "acknowledged": ("in_progress", "cancelled"),
     "in_progress": ("resolved", "cancelled"),
     "resolved": (),
     "cancelled": (),
