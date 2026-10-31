@@ -384,3 +384,52 @@ label { color: var(--t-text); }
 .civildef-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #9fb4c4; }
 .civildef-legend span { display: flex; align-items: center; gap: 4px; }
 .civildef-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+/* T11-DEV-LOGIN：指揮中心登入面板（暗底+青藍發光+環狀 HUD+分割）。*/
+.cmd-login {
+  display: grid; grid-template-columns: 220px 1fr; gap: 22px;
+  padding: 22px 24px; margin: 0 0 18px;
+  background: linear-gradient(145deg, rgba(6,16,28,0.95) 0%, rgba(10,26,42,0.88) 100%);
+  border: 1px solid rgba(29,211,255,0.22);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(29,211,255,0.04) inset, 0 10px 40px rgba(0,0,0,0.4);
+  position: relative;
+}
+.cmd-login::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 10px;
+  background: radial-gradient(600px 240px at 20% -10%, rgba(29,211,255,0.08), transparent 60%);
+}
+.cmd-login__hud { position: relative; aspect-ratio: 1; max-width: 220px; align-self: center; }
+.cmd-login__body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cmd-login__header { display: flex; flex-direction: column; gap: 4px; }
+.cmd-login__badge {
+  display: inline-block; align-self: flex-start; font-size: 10px; letter-spacing: 2px;
+  color: #1dd3ff; background: rgba(29,211,255,0.08); border: 1px solid rgba(29,211,255,0.3);
+  padding: 2px 8px; border-radius: 3px; font-family: ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.cmd-login h2 { margin: 0; font-size: 20px; color: #e8f6ff; font-weight: 600; letter-spacing: 1px; }
+.cmd-login p { margin: 0; color: #8aa4bc; font-size: 12px; line-height: 1.6; }
+.cmd-login__roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cmd-login__pick {
+  width: 100%; display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 12px;
+  padding: 10px 14px; background: rgba(13,30,48,0.6); border: 1px solid rgba(29,211,255,0.18);
+  border-left: 3px solid rgba(29,211,255,0.5); border-radius: 4px; color: #e8f6ff;
+  cursor: pointer; transition: all 0.15s ease; font-family: inherit; font-size: 13px; text-align: left;
+}
+.cmd-login__pick:hover:not(:disabled) {
+  background: rgba(29,211,255,0.08); border-color: rgba(29,211,255,0.6); border-left-color: #1dd3ff;
+  box-shadow: 0 0 20px rgba(29,211,255,0.15);
+}
+.cmd-login__pick:disabled { opacity: 0.5; cursor: wait; }
+.cmd-login__pick-tag {
+  font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size: 11px; color: #1dd3ff;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.cmd-login__pick-name { color: #e8f6ff; }
+.cmd-login__pick-arrow { color: #1dd3ff; font-size: 16px; font-family: ui-monospace,SFMono-Regular,Menlo,monospace; }
+.cmd-login__wait, .cmd-login__empty { color: #8aa4bc; font-size: 12px; padding: 10px; font-family: ui-monospace,SFMono-Regular,Menlo,monospace; }
+.cmd-login__err { color: #ff6b6b; font-size: 12px; padding: 10px; border: 1px solid rgba(255,107,107,0.3); border-radius: 4px; background: rgba(255,107,107,0.05); }
+@media (max-width: 640px) {
+  .cmd-login { grid-template-columns: 1fr; }
+  .cmd-login__hud { max-width: 140px; margin: 0 auto; }
+}

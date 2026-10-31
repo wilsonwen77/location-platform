@@ -2,6 +2,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { ApiProblem, RoleApi, type RoleAssignment } from "./role-management/api";
 import { SessionApi } from "./shell/api";
 import { SessionPanel } from "./shell/SessionPanel";
+import { DevLoginPanel } from "./shell/DevLoginPanel";
 import type { CurrentUser } from "./shell/model";
 import { SafetyConsole } from "./safety/SafetyConsole";
 import { SafetyWorkspace } from "./safety/SafetyWorkspace";
@@ -211,6 +212,7 @@ export default function App() {
       <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷；安全事件也遵守同一原則</div>
     </header>
 
+    {!currentUser && <DevLoginPanel busy={busy} onToken={(tok) => { handleTokenChange(tok); setTimeout(() => connectSession(), 0); }} />}
     <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />
     <StatusMessage message={message} />
 
