@@ -341,6 +341,54 @@ def build_event(event_type: str, trigger_source: str, device_id: str, dedupe_key
         )
 
 
+# 規則衍生（圍籬/久待）事件型別：非 API 觸發、持久化 trigger_source='auto_rule'。
+_RULE_EVENT_TYPES = ("geofence_enter", "geofence_exit", "dwell")
+
+
+def build_geofence_event(event_type: str, device_id: str, dedupe_key: str, detected_at: str,
+                         rule_version: str, event_id: str, *, asset_id: Optional[str] = None,
+                         floor_id: Optional[str] = None, zone_id: Optional[str] = None) -> SafetyEvent:
+    """規則衍生（圍籬/久待）事件建構：持久化 trigger_source='auto_rule'（規則引擎產生、非 API 觸發）。
+
+    PLATFORM-LIVE-WIRING-DEV：供 worker tick 把 evaluate_asset_geofence 之決策落成 safety_event。
+    純新增、不改既有 build_event/評估決策。沿用 build_event 之 uuid/zone-floor/dedupe/rule_version/timestamp/severity
+    驗證與 SafetyEvent 狀態機建構守衛。僅接受圍籬/久待事件型別——杜絕以本函式繞過 SOS 家族之 API trigger 把關
+    （auto_fall 跌倒專用 trigger 不得由此挪用；語意紅線）。status=open、aggregate_version=1、確定性（相同輸入同事件）。
+    """
+    if event_type not in _RULE_EVENT_TYPES:
+        raise ValidationError("build_geofence_event 僅接受規則衍生事件型別（geofence_enter/geofence_exit/dwell）: %r" % event_type)
+    if not is_uuid(event_id):
+        raise ValidationError("event_id 必填且須為 UUID（確定性；穩定事件 ID 由觸發端產生）")
+    if not is_uuid(device_id):
+        raise ValidationError("device_id 必須是 UUID")
+    if asset_id is not None and not is_uuid(asset_id):
+        raise ValidationError("asset_id 必須是 UUID 或省略")
+    if floor_id is not None and not is_uuid(floor_id):
+        raise ValidationError("floor_id 必須是 UUID 或省略")
+    if zone_id is not None and not is_uuid(zone_id):
+        raise ValidationError("zone_id 必須是 UUID 或省略")
+    if zone_id is not None and floor_id is None:
+        raise ValidationError("zone_id 需同時提供 floor_id（區域須隸屬樓層）")
+    if not isinstance(dedupe_key, str) or not (1 <= len(dedupe_key) <= 192):
+        raise ValidationError("dedupe_key 須為 1..192 字串")
+    if not isinstance(rule_version, str) or rule_version == "":
+        raise ValidationError("rule_version 必填")
+    validate_timestamp(detected_at)
+    severity = _DEFAULT_SEVERITY[event_type]
+    if severity not in SEVERITIES:  # 沿用 build_event 之 severity 驗證（防 _DEFAULT_SEVERITY 漂移）
+        raise ValidationError("severity 不在列舉: %r" % severity)
+    with _internal_construction():
+        return SafetyEvent(
+            id=str(uuid.UUID(event_id)), device_id=str(uuid.UUID(device_id)), event_type=event_type,
+            trigger_source="auto_rule", severity=severity, status="open", dedupe_key=dedupe_key,
+            first_detected_at=detected_at, last_detected_at=detected_at, rule_version=rule_version,
+            aggregate_version=1, asset_id=(str(uuid.UUID(asset_id)) if asset_id else None),
+            floor_id=(str(uuid.UUID(floor_id)) if floor_id else None),
+            zone_id=(str(uuid.UUID(zone_id)) if zone_id else None),
+            evidence=(),
+        )
+
+
 def apply_transition(event: SafetyEvent, new_status: str, expected_version: int, *,
                      actor: Optional[ActorContext] = None, resolution_code: Optional[str] = None,
                      resolution_note: Optional[str] = None, cancel_source: Optional[str] = None,

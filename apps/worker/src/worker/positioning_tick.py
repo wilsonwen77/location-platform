@@ -27,6 +27,7 @@ from modules.positioning.application import NoActiveProfile, estimate_position
 from modules.positioning.domain import NoUsableObservation, ValidationError
 
 from .db import worker_context
+from .safety_wiring import safety_wiring_enabled, wire_geofence_for_asset
 
 # 候選觀測欄位（對齊 estimate_position._to_candidate 允許集；None 鍵省略）。
 _OBS_COLS = ("id, source_type, observed_at, simulated, accuracy_m, latitude, longitude, "
@@ -114,6 +115,17 @@ def run_tick(conn: Connection, now_iso: str, window_limit: int = DEFAULT_WINDOW_
                 continue
             result = estimate_position(store, asset_id, site_id, observations, now_iso)
             store.persist_estimate_and_promote(result.estimate)
+            # PLATFORM-LIVE-WIRING-DEV：位置更新→自動產圍籬事件（復用既有評估）。旗標 gate、預設 off（正式啟用紅線）。
+            # 以子 SAVEPOINT 隔離：接線失敗只回滾接線、不丟已落地估算（估算為主、事件為衍生）。
+            if safety_wiring_enabled():
+                wsp = conn.begin_nested()
+                try:
+                    wire_geofence_for_asset(conn, asset_id, site_id, now_iso)
+                    wsp.commit()
+                except Exception as wexc:  # noqa: BLE001
+                    wsp.rollback()
+                    skipped.append({"asset_id": asset_id, "reason": "safety_wiring:" + type(wexc).__name__,
+                                    "detail": str(wexc)[:200]})
             sp.commit()
             processed += 1
         except (NoActiveProfile, NoUsableObservation, ValidationError) as exc:
