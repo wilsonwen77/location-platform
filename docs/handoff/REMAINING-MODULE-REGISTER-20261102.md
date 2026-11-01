@@ -42,7 +42,7 @@ assets、audit、authorization、bindings、civildefense、devices、facilities�
 | 11. 場景與多國語言 | 六大場景整合、字典資料表、五語系、語系切換 | 4 |
 | 12. 最終交付驗收 | 新鮮 QF manifest、異質審查、端到端驗收、正式交付包 | 4 |
 
-**合計：35 個可施工小模組。**（Round 25 完成 10 個：五語系基礎與 3D 預覽安全／效能控制）
+**合計：5 個可施工小模組。**（Round 22–25 共完成 40 個；Round 25 完成五語系基礎與 3D 預覽安全／效能控制 10 個）
 
 ## 三、計數規則
 
