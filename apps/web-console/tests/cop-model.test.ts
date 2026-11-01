@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizeLatestPositions, positionCoordinateLabel, positionDisplayState, positionIsStale } from "../src/cop/model.ts";
+import { indoorFloorIds, indoorPositions, normalizeLatestPositions, positionCoordinateLabel, positionDisplayState, positionIsStale } from "../src/cop/model.ts";
 
 test("室外座標且品質正常時顯示 live", () => {
   const [position] = normalizeLatestPositions({
@@ -59,4 +59,18 @@ test("時間超過 60 秒時和 stale 品質共用同一套過期判定", () => 
   const now = Date.parse("2026-11-01T12:00:00Z");
   assert.equal(positionIsStale(old, now), true);
   assert.equal(positionDisplayState(old, now), "stale");
+});
+
+test("室內點可依樓層整理，沒有樓層編號的點不會被硬塞進樓層", () => {
+  const positions = normalizeLatestPositions({
+    items: [
+      { id: "p9", asset_id: "a9", floor_id: "2F", local_x: 1, local_y: 2 },
+      { id: "p10", asset_id: "a10", floor_id: "B1", local_x: 3, local_y: 4 },
+      { id: "p11", asset_id: "a11", local_x: 5, local_y: 6 },
+      { id: "p12", asset_id: "a12", floor_id: "2F", local_x: 7, local_y: 8 },
+    ]
+  }).items;
+  assert.deepEqual(indoorFloorIds(positions), ["2F", "B1"].sort((a, b) => a.localeCompare(b, "zh-Hant")));
+  assert.deepEqual(indoorPositions(positions, "2F").map((p) => p.assetId), ["a9", "a12"]);
+  assert.deepEqual(indoorPositions(positions, "3F"), []);
 });

@@ -90,6 +90,19 @@ export function geoPositions(items: LivePosition[]): LivePosition[] {
   return items.filter((p) => p.latitude !== null && p.longitude !== null);
 }
 
+/** 只整理真的有樓層編號的室內點；沒有樓層的資料保留在 unknown 狀態。 */
+export function indoorFloorIds(items: LivePosition[]): string[] {
+  return [...new Set(items
+    .filter((p) => p.localX !== null && p.localY !== null && p.floorId !== null)
+    .map((p) => p.floorId as string))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+}
+
+export function indoorPositions(items: LivePosition[], floorId: string): LivePosition[] {
+  return items.filter((p) =>
+    p.localX !== null && p.localY !== null && p.floorId === floorId,
+  );
+}
+
 export function positionIsStale(position: LivePosition, nowMs = Date.now()): boolean {
   if (position.qualityBand === "stale") return true;
   const measuredMs = Date.parse(position.estimatedAt);

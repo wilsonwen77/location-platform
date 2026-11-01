@@ -7,7 +7,7 @@ import { Protocol } from "pmtiles";
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
 import { CopApi, CopApiProblem } from "./api";
 import {
-  geoPositions, positionCoordinateLabel, positionDisplayState, positionIsStale, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
+  geoPositions, indoorFloorIds, indoorPositions, positionCoordinateLabel, positionDisplayState, positionIsStale, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
 import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
@@ -72,6 +72,7 @@ export function CopConsole({ token, siteIds }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<LivePosition | null>(null);
+  const [selectedFloorId, setSelectedFloorId] = useState("");
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [showShelters, setShowShelters] = useState(true);
   const [showDeployment, setShowDeployment] = useState(true);
@@ -498,6 +499,12 @@ export function CopConsole({ token, siteIds }: Props) {
   }
 
   const geo = data ? geoPositions(data.items) : [];
+  const indoor = data ? data.items.filter((p) => positionDisplayState(p) === "indoor") : [];
+  const indoorFloors = data ? indoorFloorIds(data.items) : [];
+  const selectedFloorPositions = selectedFloorId ? indoorPositions(indoor, selectedFloorId) : [];
+  useEffect(() => {
+    if (!indoorFloors.includes(selectedFloorId)) setSelectedFloorId(indoorFloors[0] ?? "");
+  }, [indoorFloors.join("|"), selectedFloorId]);
   const counts = {
     total: data?.items.length ?? 0,
     onMap: geo.length,
@@ -537,6 +544,16 @@ export function CopConsole({ token, siteIds }: Props) {
           <div className="cop-stat"><b>{counts.indoor}</b><span>室內定位</span></div>
           <div className="cop-stat"><b>{counts.stale}</b><span>位置過期</span></div>
           <div className="cop-stat"><b>{counts.unknown}</b><span>待補位置</span></div>
+          {indoorFloors.length > 0 && (
+            <div className="cop-layer">
+              <label className="cop-district">室內樓層
+                <select value={selectedFloorId} onChange={(e) => setSelectedFloorId(e.target.value)}>
+                  {indoorFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}
+                </select>
+              </label>
+              <p className="cop-note">{selectedFloorId} 目前有 {selectedFloorPositions.length} 個室內定位點；2D 戶外地圖不會把它們畫成 GPS。</p>
+            </div>
+          )}
           <div className="cop-layer">
             <label className="cop-check"><input type="checkbox" checked={showShelters} onChange={(e) => setShowShelters(e.target.checked)} /> 防護圖層（避難所）</label>
             <div className="cop-legend">
