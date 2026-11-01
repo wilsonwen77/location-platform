@@ -611,8 +611,11 @@ export function CopConsole({ token, siteIds }: Props) {
           {data && <p className="cop-updated">最後更新：{new Date(data.serverTime).toLocaleTimeString()}</p>}
           {loading && !data && <p className="cop-skel">載入中…</p>}
           {error && <p className="cop-error" role="alert">{error}</p>}
-          {data && counts.onMap === 0 && !error && (
-            <p className="cop-empty">尚未收到位置。請確認裝置上報與站點選擇。</p>
+          {data && counts.total === 0 && !error && (
+            <p className="cop-empty">尚未收到任何位置。請確認裝置上報與站點選擇。</p>
+          )}
+          {data && counts.total > 0 && counts.onMap === 0 && counts.indoor > 0 && !error && (
+            <p className="cop-empty">目前都是室內座標，請切換室內樓層視圖查看。</p>
           )}
         </aside>
 
