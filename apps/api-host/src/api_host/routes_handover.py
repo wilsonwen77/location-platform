@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import Depends, Query, Request
@@ -10,7 +11,11 @@ from modules.handover import application as handover_app
 from modules.handover.adapters.sql_read import SqlHandoverReadRepository
 from modules.handover.adapters.sql_write import HandoverWriteContext, SqlHandoverWriteRepository
 from modules.handover.domain import ValidationError, is_uuid
+from modules.handover.domain import AggregateVersionConflict, cancel_handover
 from modules.identity.application import VerifiedPrincipal
+from modules.authorization.application import require_capability
+from modules.authorization.adapters.sql import SqlCapabilityRepository
+from modules.authorization import domain as authorization_domain
 
 
 def _problem(status: int, code: str, detail: str = "") -> JSONResponse:
@@ -36,19 +41,59 @@ def register_handover_routes(app, require_principal) -> None:
             args = handover_app.parse_handover_request(body)
             handover = handover_app.create_shift_handover(**args)
             with db.request_context(app.state.engine, principal) as conn:
+                require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                                   capability_code="handover.record.manage", site_id=site_id)
                 SqlHandoverWriteRepository(conn, HandoverWriteContext(site_id)).save(handover)
             return handover_app.handover_contract(handover)
+        except authorization_domain.PermissionDenied:
+            return _problem(403, "PERMISSION_DENIED")
         except ValidationError as exc:
             return _problem(400, "VALIDATION_FAILED", str(exc))
         except ValueError as exc:
             return _problem(400, "VALIDATION_FAILED", str(exc))
 
     @app.get("/v1/handovers/{handover_id}")
-    def get_handover(handover_id: str, principal: VerifiedPrincipal = Depends(require_principal)):
+    def get_handover(handover_id: str, principal: VerifiedPrincipal = Depends(require_principal),
+                     site_id: Optional[str] = Query(default=None)):
         if app.state.engine is None:
             return _problem(503, "HANDOVER_STORAGE_UNAVAILABLE", "資料庫尚未設定")
-        if not is_uuid(handover_id):
-            return _problem(400, "VALIDATION_FAILED", "handover_id 必須是 UUID")
+        if not is_uuid(handover_id) or not is_uuid(site_id):
+            return _problem(400, "VALIDATION_FAILED", "handover_id 與 site_id 必須是 UUID")
         with db.request_context(app.state.engine, principal) as conn:
+            try:
+                require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                                   capability_code="handover.record.manage", site_id=site_id)
+            except authorization_domain.PermissionDenied:
+                return _problem(403, "PERMISSION_DENIED")
             handover = SqlHandoverReadRepository(conn).get(handover_id)
         return _problem(404, "HANDOVER_NOT_FOUND") if handover is None else handover_app.handover_contract(handover)
+
+    @app.post("/v1/handovers/{handover_id}/cancel")
+    def cancel_handover_route(
+        handover_id: str, request: Request, principal: VerifiedPrincipal = Depends(require_principal),
+        site_id: Optional[str] = Query(default=None),
+    ):
+        if app.state.engine is None:
+            return _problem(503, "HANDOVER_STORAGE_UNAVAILABLE", "資料庫尚未設定")
+        if not is_uuid(handover_id) or not is_uuid(site_id):
+            return _problem(400, "VALIDATION_FAILED", "handover_id 與 site_id 必須是 UUID")
+        expected = request.headers.get("If-Match")
+        if expected is None or not expected.isdigit():
+            return _problem(428, "AGGREGATE_VERSION_CONFLICT", "需要 If-Match 版本號")
+        try:
+            with db.request_context(app.state.engine, principal) as conn:
+                require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                                   capability_code="handover.record.manage", site_id=site_id)
+                repo = SqlHandoverReadRepository(conn)
+                current = repo.get(handover_id)
+                if current is None:
+                    return _problem(404, "HANDOVER_NOT_FOUND")
+                if current.row_version != int(expected):
+                    return _problem(428, "AGGREGATE_VERSION_CONFLICT")
+                updated = cancel_handover(current, datetime.now(timezone.utc).isoformat(), int(expected))
+                SqlHandoverWriteRepository(conn, HandoverWriteContext(site_id)).update(updated, int(expected))
+                return handover_app.handover_contract(updated)
+        except authorization_domain.PermissionDenied:
+            return _problem(403, "PERMISSION_DENIED")
+        except AggregateVersionConflict:
+            return _problem(428, "AGGREGATE_VERSION_CONFLICT")

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from ..domain import Handover
+from ..domain import AggregateVersionConflict, Handover
 
 
 @dataclass(frozen=True)
@@ -73,3 +73,20 @@ class SqlHandoverWriteRepository:
                 "recomputed_return_state": item.recomputed_return_state,
             })
 
+    def update(self, handover: Handover, expected_version: int) -> None:
+        """以 row_version 做樂觀鎖更新；0 rows 一律視為版本衝突。"""
+        result = self._conn.execute(text(
+            """UPDATE handovers SET status = :status, rejection_reason = :rejection_reason,
+                submitted_at = CAST(:submitted_at AS timestamptz),
+                accepted_at = CAST(:accepted_at AS timestamptz),
+                rejected_at = CAST(:rejected_at AS timestamptz),
+                row_version = row_version + 1
+            WHERE id = CAST(:id AS uuid) AND row_version = :expected_version"""
+        ), {
+            "id": handover.id, "status": handover.status,
+            "rejection_reason": handover.rejection_reason,
+            "submitted_at": handover.submitted_at, "accepted_at": handover.accepted_at,
+            "rejected_at": handover.rejected_at, "expected_version": expected_version,
+        })
+        if getattr(result, "rowcount", 0) != 1:
+            raise AggregateVersionConflict("交接版本已變更，請重新讀取後再操作")

@@ -1,4 +1,4 @@
-import { normalizeRoutePreview, RoutePreview, RoutePoint } from "./model";
+import { normalizeRoutePreview, type RoutePreview, type RoutePoint } from "./model";
 
 export async function requestRoute(siteId: string, start: RoutePoint | null, destination: RoutePoint,
   connectors: Record<string, unknown>[] = []): Promise<RoutePreview> {

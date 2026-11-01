@@ -1,4 +1,4 @@
-import { getSceneConfig, type SceneCode, type SceneConfig } from "./model.ts";
+import { getSceneConfig, type SceneCode, type SceneConfig } from "./model";
 
 export type SceneSelection = { active: SceneCode; config: SceneConfig };
 

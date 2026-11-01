@@ -32,17 +32,17 @@ function splitCsvRecords(text: string): string[][] {
 export function parseCsv(text: string): CsvRow[] {
   const rows = splitCsvRecords(text);
   if (rows.length === 0) return [];
-  const headers = rows[0].map((header) => header.trim());
+  const headers = rows[0]!.map((header) => header.trim());
   if (headers.some((header) => !header)) throw new Error("CSV 欄位名稱不可空白");
   if (new Set(headers).size !== headers.length) throw new Error("CSV 欄位名稱不可重複");
   return rows.slice(1).map((values, index) => {
     if (values.length !== headers.length) throw new Error(`CSV 第 ${index + 2} 列欄位數不符`);
-    return Object.fromEntries(headers.map((header, i) => [header, values[i]]));
+    return Object.fromEntries(headers.map((header, i) => [header, values[i] ?? ""])) as CsvRow;
   });
 }
 
 export function requireCsvColumns(rows: readonly CsvRow[], required: readonly string[]): void {
-  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const headers = rows.length > 0 ? Object.keys(rows[0]!) : [];
   const missing = required.filter((column) => !headers.includes(column));
   if (missing.length > 0) throw new Error(`CSV 缺少必要欄位：${missing.join("、")}`);
 }
