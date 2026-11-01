@@ -21,5 +21,21 @@ def accept_shift_handover(handover: Handover, actor: ActorContext | None, receip
     return accept_handover(handover, actor, receipts, recompute_inputs, accepted_at, expected_version)
 
 
-__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover",
+def handover_contract(handover: Handover) -> dict:
+    """轉成 API 可用的純資料，保留版本與差異說明欄位。"""
+    return {
+        "id": handover.id, "code": handover.code, "from_user_id": handover.from_user_id,
+        "to_user_id": handover.to_user_id, "shift_label": handover.shift_label,
+        "status": handover.status, "inventory_session_id": handover.inventory_session_id,
+        "row_version": handover.row_version,
+        "items": [{"asset_id": item.asset_id, "condition_from": item.condition_from,
+                   "return_state_snapshot": item.return_state_snapshot,
+                   "condition_to": item.condition_to, "position_id": item.position_id,
+                   "discrepancy_note": item.discrepancy_note,
+                   "recomputed_return_state": item.recomputed_return_state}
+                  for item in handover.items],
+    }
+
+
+__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover", "handover_contract",
            "reject_handover", "cancel_handover", "PositionSnapshot"]

@@ -12,12 +12,11 @@ export async function readBoundLocation(location: LocationPort, ble: BleScannerP
   mac: string | null): Promise<BoundLocation> {
   if (await location.permission() !== "granted") throw new Error("LOCATION_PERMISSION_DENIED");
   const point = await location.read();
-  if (point.evidence === "simulated") {
-    return { ...point, mac };
-  }
   if (mac !== null) {
     const binding = await ble.bindMac(mac);
-    return { ...point, mac: binding.mac, evidence: binding.evidence === "hardwareVerified" ? "hardwareVerified" : "simulated" };
+    return { ...point, mac: binding.mac,
+      evidence: point.evidence === "hardwareVerified" && binding.evidence === "hardwareVerified"
+        ? "hardwareVerified" : "simulated" };
   }
   return { ...point, mac };
 }

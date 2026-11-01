@@ -29,5 +29,18 @@ def finish_count(session: InventorySession, actor: ActorContext | None,
     return complete_inventory_session(session, actor, completed_at)
 
 
-__all__ = ["start_count", "classify_asset", "review_asset", "finish_count",
+def session_contract(session: InventorySession) -> dict:
+    """轉成 API 可用的純資料；不把 domain 物件直接暴露給 HTTP 層。"""
+    return {
+        "id": session.id, "code": session.code, "scope_zone_ids": list(session.scope_zone_ids),
+        "cutoff_at": session.cutoff_at, "status": session.status,
+        "items": [{"asset_id": item.asset_id, "expected_zone_id": item.expected_zone_id,
+                   "result": item.result, "observed_zone_id": item.observed_zone_id,
+                   "evidence_position_id": item.evidence_position_id,
+                   "reviewed_by": item.reviewed_by, "reviewed_at": item.reviewed_at,
+                   "note": item.note} for item in session.items],
+    }
+
+
+__all__ = ["start_count", "classify_asset", "review_asset", "finish_count", "session_contract",
            "evaluate_return_state", "start_inventory_session", "to_review"]
