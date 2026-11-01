@@ -19,6 +19,30 @@
 - 模組完成測試、組合測試、階段情境測試分層執行。
 - 每一個交付都要有明確 commit、測試輸出與剩餘風險。
 
+## 模組邊界修正版（2026-11-01）
+
+近期施工曾連續在 COP 畫面加入定位狀態、樓層清單與 CSV 預覽。這些小步驟測試都有通過，但若沒有模組收口，會讓功能看起來零散。因此從本段開始採用以下硬規則：
+
+- 每一輪只能有一個「主模組」；其他模組只能修正阻塞主模組的契約，不得順手加入新功能。
+- 每個工作項目先登記在本計畫的 Task 與施工卡，再開始寫程式；沒有施工卡的功能列入 backlog，不直接施工。
+- 共用工具（例如 CSV 解析、匯出、匯入檢查）歸入 Task 1 共用底座，不再散落於 COP、民防或場景畫面各自重寫。
+- 主模組必須完成「模組測試 → 組合測試 → 白話情境驗收」三關，才可切換下一個模組。
+- 尚未完成的模組只允許留下清楚的入口或資料契約，不製作看似完成的假畫面。
+- 每輪結束必須更新本計畫的進度 ledger，寫明目前主模組、已完成、未完成與下一個唯一入口。
+
+### 目前模組收口狀態
+
+| 模組 | 負責範圍 | 目前狀態 | 下一個允許動作 |
+|---|---|---|---|
+| Task 1 共用底座 | 定位、資產、CSV、權限、站點資料 | 定位／資產 API 已驗證；CSV 前端工具已建立但尚未接後端 | 完成 CSV 契約與權限邊界，再交 Task 1 驗收 |
+| Task 2 地圖樓層 | 2D 地圖、室內樓層、位置狀態 | 位置狀態、樓層選擇、室內清單已完成；平面圖幾何未完成 | 只做樓層幾何資料契約與 2D 顯示，不新增 CSV 功能 |
+| Task 3 導航 | 室內外路線與導航 API | 尚未開始 | 先建立子施工卡與錯誤碼 |
+| Task 4 盤點交接 | 清點、歸位、班別交接 | 尚未開始 | 先完成 application/domain 測試 |
+| Task 5 App | React Native、BLE、GPS、SOS | 尚未開始 | 先建立平台介面契約 |
+| Task 6–7 場景與 3D | 場景包、3D、轉場 | 依賴前置模組 | 不得提前施工 |
+
+本次修正版不回滾已通過的 COP 與 CSV 程式；改用模組歸屬與施工閘門，避免後續繼續零散擴張。
+
 ## Review Focus
 
 - 跨租戶資料：A 租戶不可看到 B 租戶的位置、資產或事件；由共用底座任務加入負向測試。
@@ -31,6 +55,7 @@
 
 **Files:**
 - Modify only after task card confirmation: `modules/positioning/**`, `modules/assets/**`, `apps/api-host/src/api_host/routes_positions.py`, `apps/api-host/src/api_host/routes_resources.py`
+- Shared utility target: `apps/web-console/src/shared/csv.ts`（CSV 格式、欄位檢查、匯入分類；不得由各畫面另造版本）
 - Test: `tests/integration/positioning/**`, `tests/integration/assets/**`
 - Evidence: `qf/evidence/LOCATION-CORE/**`
 
@@ -49,6 +74,7 @@
 **Files:**
 - Modify: `apps/web-console/src/cop/model.ts`, `apps/web-console/src/cop/api.ts`, `apps/web-console/src/cop/CopConsole.tsx`
 - Modify: `apps/web-console/src/civildef/model.ts`, `apps/web-console/src/civildef/api.ts` only for shared map contracts
+- CSV 不屬於本 Task 2；若地圖需要匯入／匯出，只能呼叫 Task 1 的 shared CSV utility。
 - Test: `apps/web-console/src/**/*.test.*` or existing web test locations
 
 **Interfaces:**
