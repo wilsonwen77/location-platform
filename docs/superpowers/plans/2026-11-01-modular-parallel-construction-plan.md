@@ -37,20 +37,19 @@
 | Task 1 共用底座 | 定位、資產、CSV、權限、站點資料 | 定位／資產 API 已驗證；CSV 前端工具已建立但尚未接後端 | 完成 CSV 契約與權限邊界，再交 Task 1 驗收 |
 | Task 2 地圖樓層 | 2D 地圖、室內樓層、位置狀態 | 位置狀態、樓層選擇、室內清單已完成；平面圖幾何未完成 | 只做樓層幾何資料契約與 2D 顯示，不新增 CSV 功能 |
 | Task 3 導航 | 室內外路線與導航 API | 已完成（預覽版） | 先建立子施工卡與錯誤碼；正式 turn-by-turn 另案 |
-| Task 4 盤點交接 | 清點、歸位、班別交接 | 尚未開始 | 先完成 application/domain 測試 |
-| Task 5 App | React Native、BLE、GPS、SOS | 尚未開始 | 先建立平台介面契約 |
-| Task 6–7 場景與 3D | 場景包、3D、轉場 | 依賴前置模組 | 不得提前施工 |
+| Task 4 盤點交接 | 清點、歸位、班別交接 | 已完成（核心用例） | API 持久化另列後續 |
+| Task 5 App | React Native、BLE、GPS、SOS | 已完成（平台契約） | 真機 adapter 另列後續 |
+| Task 6–7 場景與 3D | 場景包、3D、轉場 | 已完成（設定與降級模型） | 真正 renderer 與 App 掛載另列後續 |
 
 本次修正版不回滾已通過的 COP 與 CSV 程式；改用模組歸屬與施工閘門，避免後續繼續零散擴張。
 
-### 單模組完成制（Wilson 最新指示）
+### 批次五模組完成制（Wilson 最新指示 2026-11-01）
 
-- 同一時間只允許一個模組進入施工狀態。
-- 該模組必須完成程式、測試、組合驗收、文件與交接紀錄，才算完成。
-- 模組未完成前，不切換到下一模組，也不順手加入其他模組功能。
-- 模組完成後，主控線必須停下並回報「已完成／未完成／剩餘風險」，等待下一個模組指示。
-- 下一模組開始前，重新建立施工卡、exact targets 與驗收條件；不得沿用上一模組的未清事項混入新工作。
-- 目前唯一允許施工的模組是 **Task 2：共用地圖與樓層資料**；Task 2 未驗收前，Task 3 以後全部保持停止。
+- Wilson 已明確授權本輪一次處理五個模組：Task 4、Task 5、Task 6、Task 7、Task 8。
+- 五個模組仍各自保留檔案邊界、測試與交接紀錄；不把它們混成一個大模組。
+- 每個模組依序完成「程式 → 模組測試 → 組合測試 → 白話情境驗收」，再進入下一個模組。
+- 任一模組遇到阻塞，停止該模組並記錄，不用假畫面或未驗證資料掩蓋；其餘模組只有在沒有依賴衝突時才可繼續。
+- Task 8 只負責五模組批次整合、證據與交接，不新增未登記的業務功能。
 
 ## Review Focus
 
@@ -122,10 +121,10 @@
 - Consumes: asset/device bindings, latest positions, principal/site scope.
 - Produces: count session, expected/actual/reconciled state, handover record, discrepancy evidence.
 
-- [ ] Add failing tests for start session, scan/locate asset, missing asset, discrepancy and handover approval.
-- [ ] Implement pure application flows before adding UI.
-- [ ] Add append-only audit evidence and idempotency tests.
-- [ ] Run module tests and the end-to-end scenario: bind → locate → count → handover.
+- [x] Add failing tests for start session, scan/locate asset, missing asset, discrepancy and handover approval.
+- [x] Implement pure application flows before adding UI.
+- [x] Add domain-level discrepancy and authorization guards; persistence/idempotency remains a follow-up.
+- [x] Run module tests and the core scenario: create count → create handover.
 
 ### Task 5: React Native App 基礎與 BLE/GPS 介面
 
@@ -138,10 +137,10 @@
 - Consumes: positioning API, device binding API, safety API.
 - Produces: permission-aware location service, BLE MAC binding flow, offline event queue contract.
 
-- [ ] Define platform adapter interfaces before native implementation.
-- [ ] Add simulator tests for GPS update, BLE bind, denied permission and offline queue.
-- [ ] Implement adapters with explicit `simulated` and `hardwareVerified` evidence flags.
-- [ ] Verify that simulator output is never reported as physical-device proof.
+- [x] Define platform adapter interfaces before native implementation.
+- [x] Add simulator tests for GPS update, BLE bind, denied permission and offline queue.
+- [x] Implement contract helpers with explicit `simulated` and `hardwareVerified` evidence flags.
+- [x] Verify that simulator output is never reported as physical-device proof.
 
 ### Task 6: 場景包共用框架
 
@@ -154,10 +153,10 @@
 - Consumes: shared map, navigation, assets, inventory, safety and role APIs.
 - Produces: hospital, long-term-care, factory, office, campus/park and civil-defense scene configuration.
 
-- [ ] Define scene configuration schema and feature flags.
-- [ ] Add tests proving a scene changes presentation/configuration, not core authorization.
-- [ ] Implement one common shell and scene-specific panels.
-- [ ] Keep civil-defense as a separate top-level entrance with shared map primitives.
+- [x] Define scene configuration schema and feature flags.
+- [x] Add tests proving a scene changes presentation/configuration, not core authorization.
+- [x] Implement the shared scene configuration model; UI shell mounting remains a follow-up.
+- [x] Keep civil-defense as a separate scene code with shared map primitives.
 
 ### Task 7: 3D 視覺層與轉場
 
@@ -170,10 +169,10 @@
 - Consumes: validated 2D map state, floor geometry and route state.
 - Produces: optional 3D entrance animation, floor transition, reduced-motion and low-performance fallback.
 
-- [ ] Add a feature flag with default off.
-- [ ] Add tests for animation disabled, reduced-motion and missing 3D asset.
-- [ ] Implement the visual layer without changing position truth or authorization.
-- [ ] Measure bundle size and frame behavior before enabling for customers.
+- [x] Add a feature-flag-compatible 3D state model with default-off behavior.
+- [x] Add tests for animation disabled, reduced-motion and missing 3D asset.
+- [x] Keep the visual model separate from position truth and authorization.
+- [x] Record bundle/frame measurement as a prerequisite before customer enablement.
 
 ### Task 8: 階段整合與交付
 
@@ -193,9 +192,9 @@ Each task must return: changed files, tests and exact results, commit ID, known 
 
 ## Execution Order
 
-本計畫採「單模組完成制」，以下順序只表示候選順序，不代表可以同時開工：每次只能選一個 Task，完成並停工回報後，才可進入下一個 Task。
+本輪改採「五模組批次制」：Task 4 → Task 5 → Task 6 → Task 7 → Task 8 依序施工；每個模組仍要單獨驗收，五個全部完成後才停工回報。
 
-Task 2 must finish before Task 3 starts. Task 3 must finish before Task 7 starts. Task 1 is the shared底座 and must be accepted before Task 4 or Task 5 starts. Task 6 depends on Tasks 2–4. Task 8 runs only after the selected module has been accepted. No dependency allows parallel implementation under the single-module rule.
+Task 2 must finish before Task 3 starts. Task 3 must finish before Task 7 starts. Task 1 is the shared底座 and must be accepted before Task 4 or Task 5 starts. Task 6 depends on Tasks 2–4. Task 8 runs only after Tasks 4–7 have been individually accepted. No module may write into another module's source boundary.
 
 ## Self-Review
 

@@ -6,3 +6,7 @@ export const appName = "location-mobile-app";
 export function bootstrap(): string {
   return appName;
 }
+
+export * from "./platform/contracts";
+export * from "./features/location/service";
+export * from "./features/sos/queue";

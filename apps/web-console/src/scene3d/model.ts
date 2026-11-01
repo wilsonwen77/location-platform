@@ -1,0 +1,7 @@
+export type MotionPreference = "full" | "reduced";
+export type Scene3DState = { enabled: boolean; motion: MotionPreference; assetReady: boolean; fallback: "2d" | "3d" };
+
+export function resolveScene3D(enabled: boolean, motion: MotionPreference, assetReady: boolean): Scene3DState {
+  const allowed = enabled && motion === "full" && assetReady;
+  return { enabled: allowed, motion, assetReady, fallback: allowed ? "3d" : "2d" };
+}
