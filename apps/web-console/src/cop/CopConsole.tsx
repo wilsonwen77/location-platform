@@ -51,7 +51,6 @@ function buildBaseStyle(): StyleSpecification {
 interface Props {
   token: string;
   siteIds: string[];
-  floorGeometry?: IndoorFloorGeometry | null;
 }
 
 // 兩點直線距離（公尺）；最近避難所用。
@@ -69,7 +68,7 @@ function fmtDist(m: number): string {
 
 type ShelterPt = { lng: number; lat: number; name: string; district?: string; capacity?: number };
 
-export function CopConsole({ token, siteIds, floorGeometry = null }: Props) {
+export function CopConsole({ token, siteIds }: Props) {
   const api = useMemo(() => new CopApi(token), [token]);
   const [siteId, setSiteId] = useState<string>(siteIds[0] ?? "");
   const [data, setData] = useState<LatestPositions | null>(null);
@@ -77,6 +76,8 @@ export function CopConsole({ token, siteIds, floorGeometry = null }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<LivePosition | null>(null);
   const [selectedFloorId, setSelectedFloorId] = useState("");
+  const [floorGeometry, setFloorGeometry] = useState<IndoorFloorGeometry | null>(null);
+  const [floorGeometryError, setFloorGeometryError] = useState<string | null>(null);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [showShelters, setShowShelters] = useState(true);
   const [showDeployment, setShowDeployment] = useState(true);
@@ -515,6 +516,15 @@ export function CopConsole({ token, siteIds, floorGeometry = null }: Props) {
     if (!indoorFloors.includes(selectedFloorId)) setSelectedFloorId(indoorFloors[0] ?? "");
   }, [indoorFloors.join("|"), selectedFloorId]);
 
+  useEffect(() => {
+    if (!siteId || !selectedFloorId) { setFloorGeometry(null); setFloorGeometryError(null); return; }
+    let alive = true;
+    api.floorGeometry(siteId, selectedFloorId)
+      .then((geometry) => { if (alive) { setFloorGeometry(geometry); setFloorGeometryError(null); } })
+      .catch((e) => { if (alive) { setFloorGeometry(null); setFloorGeometryError(e instanceof CopApiProblem ? e.message : "樓層平面資料無法取得"); } });
+    return () => { alive = false; };
+  }, [api, siteId, selectedFloorId]);
+
   function exportPositions() {
     if (!data || data.items.length === 0) return;
     const rows = data.items.map((p) => ({
@@ -613,6 +623,7 @@ export function CopConsole({ token, siteIds, floorGeometry = null }: Props) {
                 </select>
               </label>
               <p className="cop-note">{selectedFloorId} 目前有 {selectedFloorPositions.length} 個室內定位點；2D 戶外地圖不會把它們畫成 GPS。</p>
+              {floorGeometryError && <p className="cop-note">尚未載入樓層平面圖：{floorGeometryError}</p>}
               {selectedFloorPositions.length > 0 && (
                 <ul className="cop-searchres" aria-label={`${selectedFloorId} 室內定位物件`}>
                   {selectedFloorPositions.slice(0, 20).map((p) => (

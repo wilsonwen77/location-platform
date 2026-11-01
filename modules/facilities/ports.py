@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
-from .domain import Building, Site
+from .domain import Building, FloorGeometry, Site
 
 
 class SiteRepository(Protocol):
@@ -37,4 +37,13 @@ class BuildingRepository(Protocol):
     def update_building(self, building_id: str, site_id: str, expected_version: int,
                         changes: Dict[str, Any]) -> Tuple[str, Optional[Building]]:
         """更新同站點的大樓；回傳 updated/not_found/version_conflict。"""
+        ...
+
+
+class FloorGeometryRepository(Protocol):
+    def site_in_scope(self, site_id: str) -> bool:
+        ...
+
+    def list_floor_geometry(self, site_id: str, floor_id: Optional[str] = None) -> List[FloorGeometry]:
+        """回傳目前租戶與 site scope 內的樓層幾何；只讀，不接受呼叫端範圍繞過。"""
         ...

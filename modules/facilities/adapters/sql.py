@@ -6,13 +6,14 @@ tenant 隔離交給 T03 FORCE RLS；site scope 以 0001 既有的 app.current_si
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DataError, IntegrityError
 
-from ..domain import Building, BuildingCodeConflict, ScopeDenied, Site, ValidationError
+from ..domain import Building, BuildingCodeConflict, FloorGeometry, FloorZone, ScopeDenied, Site, ValidationError
 
 _SELECT_COLS = "id, code, name, site_type, timezone, status"
 _BUILDING_COLS = "id, site_id, code, name, display_order, status, row_version"
@@ -121,3 +122,49 @@ class SqlBuildingRepository:
             "AND site_id = CAST(:site_id AS uuid))"
         ), {"building_id": building_id, "site_id": site_id}).scalar()
         return ("version_conflict", None) if exists else ("not_found", None)
+
+
+class SqlFloorGeometryRepository:
+    def __init__(self, conn: Connection) -> None:
+        self._conn = conn
+
+    def site_in_scope(self, site_id: str) -> bool:
+        return bool(self._conn.execute(text(
+            "SELECT EXISTS(SELECT 1 FROM sites WHERE id = CAST(:site_id AS uuid) "
+            "AND (app.current_site_ids() IS NULL OR id = ANY(app.current_site_ids())))"
+        ), {"site_id": site_id}).scalar())
+
+    def list_floor_geometry(self, site_id: str, floor_id: Optional[str] = None) -> List[FloorGeometry]:
+        sql = (
+            "SELECT f.id, f.site_id, f.code, f.name, f.level_number, f.scale_m_per_unit, "
+            "COALESCE(json_agg(json_build_object('id', z.id, 'code', z.code, 'name', z.name, "
+            "'zone_type', z.zone_type, 'polygon', ST_AsGeoJSON(z.polygon_local)::json) "
+            "ORDER BY z.code) FILTER (WHERE z.id IS NOT NULL), '[]'::json) "
+            "FROM floors f LEFT JOIN zones z ON z.floor_id = f.id AND z.site_id = f.site_id "
+            "AND z.status = 'active' WHERE f.site_id = CAST(:site_id AS uuid) AND f.status = 'active'"
+        )
+        params: Dict[str, Any] = {"site_id": site_id}
+        if floor_id is not None:
+            sql += " AND f.id = CAST(:floor_id AS uuid)"
+            params["floor_id"] = floor_id
+        sql += " GROUP BY f.id, f.site_id, f.code, f.name, f.level_number, f.scale_m_per_unit ORDER BY f.level_number, f.code"
+        result: List[FloorGeometry] = []
+        for row in self._conn.execute(text(sql), params).fetchall():
+            raw_zones = row[6] if isinstance(row[6], list) else json.loads(row[6])
+            zones: List[FloorZone] = []
+            points: List[List[float]] = []
+            for raw in raw_zones:
+                coordinates = raw.get("polygon", {}).get("coordinates", [[]])[0]
+                polygon = [[float(point[0]), float(point[1])] for point in coordinates]
+                zones.append(FloorZone(id=str(raw["id"]), code=raw["code"], name=raw["name"],
+                                       zone_type=raw["zone_type"], polygon=polygon))
+                points.extend(polygon)
+            xs = [p[0] for p in points] or [0.0, 1.0]
+            ys = [p[1] for p in points] or [0.0, 1.0]
+            result.append(FloorGeometry(
+                id=str(row[0]), site_id=str(row[1]), code=row[2], name=row[3],
+                level_number=float(row[4]), scale_m_per_unit=float(row[5]),
+                width_m=max(xs) - min(xs) or 1.0, height_m=max(ys) - min(ys) or 1.0,
+                zones=zones,
+            ))
+        return result

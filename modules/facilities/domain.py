@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 BUILDING_STATUSES = ("active", "inactive")
 
@@ -31,6 +31,41 @@ class VersionConflict(Exception):
 
 class BuildingCodeConflict(Exception):
     """同一站點內的大樓代碼重複。"""
+
+
+@dataclass(frozen=True)
+class FloorZone:
+    id: str
+    code: str
+    name: str
+    zone_type: str
+    polygon: List[List[float]]
+
+    def to_contract(self) -> Dict[str, Any]:
+        return {"id": self.id, "code": self.code, "name": self.name,
+                "zone_type": self.zone_type, "polygon": self.polygon}
+
+
+@dataclass(frozen=True)
+class FloorGeometry:
+    id: str
+    site_id: str
+    code: str
+    name: str
+    level_number: float
+    scale_m_per_unit: float
+    width_m: float
+    height_m: float
+    zones: List[FloorZone]
+
+    def to_contract(self) -> Dict[str, Any]:
+        return {
+            "floor_id": self.id, "site_id": self.site_id, "code": self.code,
+            "name": self.name, "level_number": self.level_number,
+            "scale_m_per_unit": self.scale_m_per_unit,
+            "width_m": self.width_m, "height_m": self.height_m,
+            "walls": [], "zones": [zone.to_contract() for zone in self.zones],
+        }
 
 
 def is_uuid(value: Any) -> bool:

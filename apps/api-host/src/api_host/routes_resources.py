@@ -40,7 +40,7 @@ from modules.assets.domain import (
 )
 from modules.facilities import application as facilities_app
 from modules.facilities import domain as facilities_domain
-from modules.facilities.adapters.sql import SqlBuildingRepository, SqlSiteRepository
+from modules.facilities.adapters.sql import SqlBuildingRepository, SqlFloorGeometryRepository, SqlSiteRepository
 from modules.identity.application import VerifiedPrincipal
 
 
@@ -98,6 +98,29 @@ def register_resource_routes(app, require_principal) -> None:
                     capability_code="facilities.building.read", site_id=site_id)
                 return facilities_app.list_buildings(
                     SqlBuildingRepository(conn), site_id=site_id, status=status)
+        except Exception as exc:  # noqa: BLE001
+            mapped = _map_domain_error(exc)
+            if mapped is None:
+                raise
+            return mapped
+
+    @app.get("/v1/floors/geometry")
+    def list_floor_geometry(
+        principal: VerifiedPrincipal = Depends(require_principal),
+        site_id: Optional[str] = Query(default=None),
+        floor_id: Optional[str] = Query(default=None),
+    ):
+        if not facilities_domain.is_uuid(site_id):
+            return _problem(400, "VALIDATION_FAILED", "site_id query 必須是 UUID")
+        if floor_id is not None and not facilities_domain.is_uuid(floor_id):
+            return _problem(400, "VALIDATION_FAILED", "floor_id query 必須是 UUID")
+        try:
+            with db.request_context(app.state.engine, principal) as conn:
+                require_capability(
+                    SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                    capability_code="facilities.building.read", site_id=site_id)
+                return facilities_app.list_floor_geometry(
+                    SqlFloorGeometryRepository(conn), site_id=site_id, floor_id=floor_id)
         except Exception as exc:  # noqa: BLE001
             mapped = _map_domain_error(exc)
             if mapped is None:

@@ -19,11 +19,22 @@ from .domain import (
     validate_create_building,
     validate_update_building,
 )
-from .ports import BuildingRepository, SiteRepository
+from .ports import BuildingRepository, FloorGeometryRepository, SiteRepository
 
 
 def list_sites(repo: SiteRepository) -> List[Dict[str, Any]]:
     return [s.to_contract() for s in repo.list_sites()]
+
+
+def list_floor_geometry(repo: FloorGeometryRepository, *, site_id: str,
+                        floor_id: str | None = None) -> Dict[str, Any]:
+    if not is_uuid(site_id):
+        raise ValidationError("site_id 必須是 UUID")
+    if floor_id is not None and not is_uuid(floor_id):
+        raise ValidationError("floor_id 必須是 UUID")
+    if not repo.site_in_scope(site_id):
+        raise ScopeDenied()
+    return {"items": [item.to_contract() for item in repo.list_floor_geometry(site_id, floor_id)]}
 
 
 def list_buildings(repo: BuildingRepository, *, site_id: str,

@@ -1,4 +1,4 @@
-import { normalizeLatestPositions, type LatestPositions } from "./model";
+import { normalizeLatestPositions, parseIndoorFloorGeometry, type IndoorFloorGeometry, type LatestPositions } from "./model";
 
 export class CopApiProblem extends Error {
   constructor(public status: number, public code: string, message: string, public traceId?: string) {
@@ -30,5 +30,13 @@ export class CopApi {
   async latestPositions(siteId: string): Promise<LatestPositions> {
     const query = `?site_id=${encodeURIComponent(siteId)}`;
     return normalizeLatestPositions(await this.request(`/v1/positions/latest${query}`));
+  }
+
+  async floorGeometry(siteId: string, floorId: string): Promise<IndoorFloorGeometry> {
+    const query = `?site_id=${encodeURIComponent(siteId)}&floor_id=${encodeURIComponent(floorId)}`;
+    const body = await this.request(`/v1/floors/geometry${query}`) as { items?: unknown[] };
+    const item = Array.isArray(body.items) ? body.items[0] : null;
+    if (!item) throw new CopApiProblem(404, "FLOOR_GEOMETRY_NOT_FOUND", "找不到這個樓層的平面資料。");
+    return parseIndoorFloorGeometry(item);
   }
 }
