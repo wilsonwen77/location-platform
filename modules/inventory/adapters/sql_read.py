@@ -12,7 +12,7 @@ class SqlInventoryReadRepository:
 
     def get(self, session_id: str) -> Optional[InventorySession]:
         row = self._conn.execute(text(
-            "SELECT id, code, scope_zone_ids, cutoff_at, status, created_at, row_version "
+            "SELECT id, code, scope_zone_ids, cutoff_at, status, created_at, started_by, started_at, completed_by, completed_at, row_version "
             "FROM inventory_sessions WHERE id = CAST(:id AS uuid)"
         ), {"id": session_id}).first()
         if row is None:
@@ -33,4 +33,6 @@ class SqlInventoryReadRepository:
             id=str(row[0]), code=row[1], scope_zone_ids=tuple(str(v) for v in (row[2] or [])),
             cutoff_at=row[3].isoformat(), status=row[4], items=items,
             created_at=row[5].isoformat() if row[5] else None,
+            started_by=str(row[6]) if row[6] else None, started_at=row[7].isoformat() if row[7] else None,
+            completed_by=str(row[8]) if row[8] else None, completed_at=row[9].isoformat() if row[9] else None,
         )

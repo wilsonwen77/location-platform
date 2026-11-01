@@ -94,7 +94,7 @@ INSERT INTO assets (id,installation_id,tenant_id,site_id,asset_type,asset_code,n
 INSERT INTO tenant_roles (id,installation_id,tenant_id,code,name) VALUES
  ('{ROLE_A}','{INST}','{TA}','manager','Manager'),('{ROLE_B}','{INST}','{TB}','manager','Manager') ON CONFLICT DO NOTHING;
 INSERT INTO role_capability_grants (installation_id,tenant_id,role_id,capability_code) VALUES
- ('{INST}','{TA}','{ROLE_A}','inventory.session.manage'),('{INST}','{TA}','{ROLE_A}','handover.record.manage'),
+ ('{INST}','{TA}','{ROLE_A}','inventory.session.manage'),('{INST}','{TA}','{ROLE_A}','inventory.session.execute'),('{INST}','{TA}','{ROLE_A}','inventory.discrepancy.review'),('{INST}','{TA}','{ROLE_A}','handover.record.manage'),
  ('{INST}','{TA}','{ROLE_A}','handover.record.execute'),
  ('{INST}','{TB}','{ROLE_B}','inventory.session.manage'),('{INST}','{TB}','{ROLE_B}','handover.record.manage') ON CONFLICT DO NOTHING;
 INSERT INTO role_assignments (installation_id,tenant_id,principal_id,role_id,site_id) VALUES
@@ -120,8 +120,23 @@ INSERT INTO role_assignments (installation_id,tenant_id,principal_id,role_id,sit
         inventory_id = "61000000-0000-0000-0000-0000000000a1"
         handover_id = "62000000-0000-0000-0000-0000000000a1"
         inv_body = {"session_id": inventory_id, "code": "INV-A", "scope_zone_ids": [ZONE_A],
-                    "cutoff_at": "2026-11-01T00:00:00+00:00", "created_at": "2026-11-01T00:00:00+00:00"}
+                    "cutoff_at": "2026-11-01T00:00:00+00:00", "created_at": "2026-11-01T00:00:00+00:00",
+                    "active_assets": [[ASSET_A, ZONE_A]]}
         r = client.post("/v1/inventory/sessions", params={"site_id": SITE_A}, headers=ah, json=inv_body)
+        assert r.status_code == 200, r.text
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/start", params={"site_id": SITE_A}, headers=ah,
+                        json={"at": "2026-11-01T00:00:01+00:00"})
+        assert r.status_code == 200, r.text
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/classify", params={"site_id": SITE_A}, headers=ah,
+                        json={"position": None, "stale_after_sec": 60})
+        assert r.status_code == 200, r.text
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/review", params={"site_id": SITE_A}, headers=ah,
+                        json={"new_result": "missing", "note": "現場已確認不在原位", "reviewed_at": "2026-11-01T00:00:02+00:00"})
+        assert r.status_code == 200, r.text
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/review", params={"site_id": SITE_A}, headers=ah, json={})
+        assert r.status_code == 200, r.text
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/complete", params={"site_id": SITE_A}, headers=ah,
+                        json={"at": "2026-11-01T00:00:03+00:00"})
         assert r.status_code == 200, r.text
         assert client.get(f"/v1/inventory/sessions/{inventory_id}", params={"site_id": SITE_B}, headers=bh).status_code == 404
         assert client.post("/v1/inventory/sessions", params={"site_id": SITE_A}, headers=nh, json=inv_body).status_code == 403

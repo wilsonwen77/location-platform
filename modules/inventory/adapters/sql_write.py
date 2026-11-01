@@ -33,19 +33,24 @@ class SqlInventoryWriteRepository:
             "scope_zone_ids": list(session.scope_zone_ids),
             "cutoff_at": session.cutoff_at, "status": session.status,
             "site_id": self._context.site_id, "created_by": self._context.actor_id,
-            "created_at": session.created_at,
+            "created_at": session.created_at, "started_by": getattr(session, "started_by", None),
+            "started_at": getattr(session, "started_at", None), "completed_by": getattr(session, "completed_by", None),
+            "completed_at": getattr(session, "completed_at", None),
         }
         self._conn.execute(text(
             """INSERT INTO inventory_sessions
             (id, installation_id, tenant_id, site_id, code, scope_zone_ids, cutoff_at,
-             status, created_by, created_at)
+             status, created_by, created_at, started_by, started_at, completed_by, completed_at)
             VALUES (CAST(:id AS uuid), app.current_installation(), app.current_tenant(),
                     CAST(:site_id AS uuid), :code, CAST(:scope_zone_ids AS uuid[]),
                     CAST(:cutoff_at AS timestamptz), :status, CAST(:created_by AS uuid),
-                    COALESCE(CAST(:created_at AS timestamptz), now()))
+                    COALESCE(CAST(:created_at AS timestamptz), now()), CAST(:started_by AS uuid),
+                    CAST(:started_at AS timestamptz), CAST(:completed_by AS uuid), CAST(:completed_at AS timestamptz))
             ON CONFLICT (id) DO UPDATE SET
               code = EXCLUDED.code, scope_zone_ids = EXCLUDED.scope_zone_ids,
               cutoff_at = EXCLUDED.cutoff_at, status = EXCLUDED.status,
+              started_by = EXCLUDED.started_by, started_at = EXCLUDED.started_at,
+              completed_by = EXCLUDED.completed_by, completed_at = EXCLUDED.completed_at,
               row_version = inventory_sessions.row_version + 1"""
         ), params)
         for item in session.items:
@@ -71,4 +76,3 @@ class SqlInventoryWriteRepository:
                 "reviewed_by": item.reviewed_by, "reviewed_at": item.reviewed_at,
                 "note": item.note,
             })
-

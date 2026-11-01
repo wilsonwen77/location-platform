@@ -10,7 +10,11 @@ from modules.identity.application import VerifiedPrincipal
 from modules.inventory import application as inventory_app
 from modules.inventory.adapters.sql_read import SqlInventoryReadRepository
 from modules.inventory.adapters.sql_write import InventoryWriteContext, SqlInventoryWriteRepository
-from modules.inventory.domain import ValidationError, is_uuid
+from modules.inventory.domain import (ValidationError, is_uuid, ActorContext, PositionSnapshot,
+                                      start_inventory_session, classify_session_item,
+                                      review_session_item, complete_inventory_session, to_review,
+                                      InventoryAlreadyRunning, InventoryItemsPending, InvalidTransition,
+                                      HumanConfirmationRequired)
 from modules.authorization.application import require_capability
 from modules.authorization.adapters.sql import SqlCapabilityRepository
 from modules.authorization import domain as authorization_domain
@@ -65,3 +69,82 @@ def register_inventory_routes(app, require_principal) -> None:
                 return _problem(403, "PERMISSION_DENIED")
             session = SqlInventoryReadRepository(conn).get(session_id)
         return _problem(404, "INVENTORY_SESSION_NOT_FOUND") if session is None else inventory_app.session_contract(session)
+
+    def _load(conn, session_id: str):
+        return SqlInventoryReadRepository(conn).get(session_id)
+
+    def _actor(principal: VerifiedPrincipal) -> ActorContext:
+        return ActorContext(principal.user_id, "human", True)
+
+    @app.post("/v1/inventory/sessions/{session_id}/start")
+    async def start_inventory(session_id: str, request: Request, principal: VerifiedPrincipal = Depends(require_principal),
+                              site_id: Optional[str] = Query(default=None)):
+        return await _inventory_transition(app, request, principal, session_id, site_id, "execute", "start")
+
+    @app.post("/v1/inventory/sessions/{session_id}/review")
+    async def move_inventory_review(session_id: str, request: Request, principal: VerifiedPrincipal = Depends(require_principal),
+                                    site_id: Optional[str] = Query(default=None)):
+        return await _inventory_transition(app, request, principal, session_id, site_id, "manage", "review")
+
+    @app.post("/v1/inventory/sessions/{session_id}/complete")
+    async def complete_inventory(session_id: str, request: Request, principal: VerifiedPrincipal = Depends(require_principal),
+                                 site_id: Optional[str] = Query(default=None)):
+        return await _inventory_transition(app, request, principal, session_id, site_id, "manage", "complete")
+
+    @app.post("/v1/inventory/sessions/{session_id}/items/{asset_id}/classify")
+    async def classify_inventory(session_id: str, asset_id: str, request: Request,
+                                 principal: VerifiedPrincipal = Depends(require_principal),
+                                 site_id: Optional[str] = Query(default=None)):
+        return await _inventory_item_action(app, request, principal, session_id, asset_id, site_id, "classify")
+
+    @app.post("/v1/inventory/sessions/{session_id}/items/{asset_id}/review")
+    async def review_inventory(session_id: str, asset_id: str, request: Request,
+                               principal: VerifiedPrincipal = Depends(require_principal),
+                               site_id: Optional[str] = Query(default=None)):
+        return await _inventory_item_action(app, request, principal, session_id, asset_id, site_id, "review")
+
+
+async def _inventory_transition(app, request, principal, session_id, site_id, capability, action):
+    if app.state.engine is None or not is_uuid(session_id) or not is_uuid(site_id):
+        return _problem(503 if app.state.engine is None else 400, "INVENTORY_STORAGE_UNAVAILABLE" if app.state.engine is None else "VALIDATION_FAILED")
+    try:
+        body = await request.json()
+        timestamp = body.get("at") if isinstance(body, dict) else None
+        with db.request_context(app.state.engine, principal) as conn:
+            require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                               capability_code="inventory.session.%s" % capability, site_id=site_id)
+            current = SqlInventoryReadRepository(conn).get(session_id)
+            if current is None: return _problem(404, "INVENTORY_SESSION_NOT_FOUND")
+            if action == "start": updated = start_inventory_session(current, ActorContext(principal.user_id, "human", True), timestamp)
+            elif action == "review": updated = to_review(current)
+            else: updated = complete_inventory_session(current, ActorContext(principal.user_id, "human", True), timestamp)
+            SqlInventoryWriteRepository(conn, InventoryWriteContext(site_id, principal.user_id)).save(updated)
+            return inventory_app.session_contract(updated)
+    except authorization_domain.PermissionDenied: return _problem(403, "PERMISSION_DENIED")
+    except (ValidationError, ValueError) as exc: return _problem(400, "VALIDATION_FAILED", str(exc))
+    except (InventoryAlreadyRunning, InventoryItemsPending, InvalidTransition, HumanConfirmationRequired) as exc:
+        return _problem(409, "INVENTORY_INVALID_TRANSITION", str(exc))
+
+
+async def _inventory_item_action(app, request, principal, session_id, asset_id, site_id, action):
+    if app.state.engine is None or not is_uuid(session_id) or not is_uuid(asset_id) or not is_uuid(site_id):
+        return _problem(503 if app.state.engine is None else 400, "INVENTORY_STORAGE_UNAVAILABLE" if app.state.engine is None else "VALIDATION_FAILED")
+    try:
+        body = await request.json()
+        with db.request_context(app.state.engine, principal) as conn:
+            capability = "inventory.session.execute" if action == "classify" else "inventory.discrepancy.review"
+            require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                               capability_code=capability, site_id=site_id)
+            current = SqlInventoryReadRepository(conn).get(session_id)
+            if current is None: return _problem(404, "INVENTORY_SESSION_NOT_FOUND")
+            if action == "classify":
+                raw = body.get("position") if isinstance(body, dict) else None
+                position = None if raw is None else PositionSnapshot(raw.get("zone_id"), raw.get("quality_score"), raw.get("age_sec"), raw.get("position_id"), raw.get("observed_at"))
+                updated = classify_session_item(current, asset_id, position, min_quality=body.get("min_quality", 50), stale_after_sec=body.get("stale_after_sec", 300))
+            else:
+                updated = review_session_item(current, asset_id, body.get("new_result"), ActorContext(principal.user_id, "human", True), body.get("note"), body.get("reviewed_at"))
+            SqlInventoryWriteRepository(conn, InventoryWriteContext(site_id, principal.user_id)).save(updated)
+            return inventory_app.session_contract(updated)
+    except authorization_domain.PermissionDenied: return _problem(403, "PERMISSION_DENIED")
+    except (ValidationError, ValueError) as exc: return _problem(400, "VALIDATION_FAILED", str(exc))
+    except (InvalidTransition, HumanConfirmationRequired) as exc: return _problem(409, "INVENTORY_INVALID_TRANSITION", str(exc))
