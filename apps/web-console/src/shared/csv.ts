@@ -47,6 +47,24 @@ export function requireCsvColumns(rows: readonly CsvRow[], required: readonly st
   if (missing.length > 0) throw new Error(`CSV 缺少必要欄位：${missing.join("、")}`);
 }
 
+export interface CsvKeyInspection {
+  missingRows: number[];
+  duplicateValues: string[];
+}
+
+export function inspectCsvKey(rows: readonly CsvRow[], key: string): CsvKeyInspection {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  const missingRows: number[] = [];
+  rows.forEach((row, index) => {
+    const value = row[key]?.trim() ?? "";
+    if (!value) { missingRows.push(index + 2); return; }
+    if (seen.has(value)) duplicates.add(value);
+    seen.add(value);
+  });
+  return { missingRows, duplicateValues: [...duplicates].sort() };
+}
+
 function csvCell(value: unknown): string {
   const text = value == null ? "" : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
