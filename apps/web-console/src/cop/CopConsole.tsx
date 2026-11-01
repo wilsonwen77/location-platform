@@ -12,6 +12,8 @@ import {
 import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
 import { classifyCsvRows, inspectCsvKey, parseCsv, requireCsvColumns, serializeCsv, type CsvKeyInspection, type CsvRow, type CsvRowClassification } from "../shared/csv";
+import { FloorPlan2D } from "./FloorPlan2D";
+import type { IndoorFloorGeometry } from "./model";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 
@@ -49,6 +51,7 @@ function buildBaseStyle(): StyleSpecification {
 interface Props {
   token: string;
   siteIds: string[];
+  floorGeometry?: IndoorFloorGeometry | null;
 }
 
 // 兩點直線距離（公尺）；最近避難所用。
@@ -66,7 +69,7 @@ function fmtDist(m: number): string {
 
 type ShelterPt = { lng: number; lat: number; name: string; district?: string; capacity?: number };
 
-export function CopConsole({ token, siteIds }: Props) {
+export function CopConsole({ token, siteIds, floorGeometry = null }: Props) {
   const api = useMemo(() => new CopApi(token), [token]);
   const [siteId, setSiteId] = useState<string>(siteIds[0] ?? "");
   const [data, setData] = useState<LatestPositions | null>(null);
@@ -717,6 +720,10 @@ export function CopConsole({ token, siteIds }: Props) {
               <b>3D 實景（非即時）</b>
               <span>沉浸 3D 作戰圖排 Phase2/3（Cesium＋實景 3D 圖磚）。目前請用 2D 作為營運真相。</span>
             </div>
+          )}
+
+          {floorGeometry && selectedFloorId && floorGeometry.floorId === selectedFloorId && (
+            <FloorPlan2D geometry={floorGeometry} positions={selectedFloorPositions} onSelect={setSelected} />
           )}
 
           {selected && (
