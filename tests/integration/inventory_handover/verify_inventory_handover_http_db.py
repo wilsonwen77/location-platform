@@ -127,10 +127,10 @@ INSERT INTO role_assignments (installation_id,tenant_id,principal_id,role_id,sit
         r = client.post(f"/v1/inventory/sessions/{inventory_id}/start", params={"site_id": SITE_A}, headers={**ah, "If-Match": "1"},
                         json={"at": "2026-11-01T00:00:01+00:00"})
         assert r.status_code == 200, r.text
-        r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/classify", params={"site_id": SITE_A}, headers=ah,
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/classify", params={"site_id": SITE_A}, headers={**ah, "If-Match": "2"},
                         json={"position": None, "stale_after_sec": 60})
         assert r.status_code == 200, r.text
-        r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/review", params={"site_id": SITE_A}, headers=ah,
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/review", params={"site_id": SITE_A}, headers={**ah, "If-Match": "3"},
                         json={"new_result": "missing", "note": "現場已確認不在原位", "reviewed_at": "2026-11-01T00:00:02+00:00"})
         assert r.status_code == 200, r.text
         r = client.post(f"/v1/inventory/sessions/{inventory_id}/review", params={"site_id": SITE_A}, headers={**ah, "If-Match": "4"}, json={})
@@ -138,6 +138,8 @@ INSERT INTO role_assignments (installation_id,tenant_id,principal_id,role_id,sit
         r = client.post(f"/v1/inventory/sessions/{inventory_id}/complete", params={"site_id": SITE_A}, headers={**ah, "If-Match": "5"},
                         json={"at": "2026-11-01T00:00:03+00:00"})
         assert r.status_code == 200, r.text
+        r = client.get(f"/v1/inventory/sessions/{inventory_id}/export.csv", params={"site_id": SITE_A}, headers=ah)
+        assert r.status_code == 200 and "asset_id" in r.text and "missing" in r.text, r.text
         assert client.get(f"/v1/inventory/sessions/{inventory_id}", params={"site_id": SITE_B}, headers=bh).status_code == 404
         assert client.post("/v1/inventory/sessions", params={"site_id": SITE_A}, headers=nh, json=inv_body).status_code == 403
         hand_body = {"handover_id": handover_id, "code": "H-A", "from_user_id": PA, "to_user_id": PB,
@@ -154,6 +156,8 @@ INSERT INTO role_assignments (installation_id,tenant_id,principal_id,role_id,sit
         accept_body = {**hand_body, "handover_id": accept_id, "code": "H-B"}
         r = client.post("/v1/handovers", params={"site_id": SITE_A}, headers=ah, json=accept_body)
         assert r.status_code == 200, r.text
+        r = client.get(f"/v1/handovers/{accept_id}/export.csv", params={"site_id": SITE_A}, headers=ah)
+        assert r.status_code == 200 and "handover_id" in r.text, r.text
         r = client.post(f"/v1/handovers/{accept_id}/submit", params={"site_id": SITE_A}, headers=ah, json={
             "items": [{"asset_id": ASSET_A, "condition_from": "ok", "return_state_snapshot": "unknown"}],
             "submitted_at": "2026-11-01T00:01:00+00:00", "expected_version": 1})

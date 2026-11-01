@@ -174,6 +174,9 @@ async def _inventory_item_action(app, request, principal, session_id, asset_id, 
         return _problem(503 if app.state.engine is None else 400, "INVENTORY_STORAGE_UNAVAILABLE" if app.state.engine is None else "VALIDATION_FAILED")
     try:
         body = await request.json()
+        expected = request.headers.get("If-Match")
+        if expected is None or not expected.isdigit():
+            return _problem(428, "AGGREGATE_VERSION_CONFLICT", "需要 If-Match 版本號")
         with db.request_context(app.state.engine, principal) as conn:
             capability = "inventory.session.execute" if action == "classify" else "inventory.discrepancy.review"
             require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
@@ -186,7 +189,7 @@ async def _inventory_item_action(app, request, principal, session_id, asset_id, 
                 updated = classify_session_item(current, asset_id, position, min_quality=body.get("min_quality", 50), stale_after_sec=body.get("stale_after_sec", 300))
             else:
                 updated = review_session_item(current, asset_id, body.get("new_result"), ActorContext(principal.user_id, "human", True), body.get("note"), body.get("reviewed_at"))
-            SqlInventoryWriteRepository(conn, InventoryWriteContext(site_id, principal.user_id)).save(updated)
+            SqlInventoryWriteRepository(conn, InventoryWriteContext(site_id, principal.user_id)).update(updated, int(expected))
             return inventory_app.session_contract(updated)
     except authorization_domain.PermissionDenied: return _problem(403, "PERMISSION_DENIED")
     except (ValidationError, ValueError) as exc: return _problem(400, "VALIDATION_FAILED", str(exc))
