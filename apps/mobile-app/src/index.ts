@@ -19,3 +19,4 @@ export * from "./features/location/labels";
 export * from "./features/ble/status";
 export * from "./platform/memory-queue";
 export * from "./platform/durable-queue";
+export * from "./platform/sensors";
