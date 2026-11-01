@@ -16,6 +16,8 @@ import { resolveScene3D } from "./scene3d/model";
 import { Scene3DStatus } from "./scene3d/Scene3DStatus.tsx";
 import { ScenePanelsSummary } from "./scenes/ScenePanelsSummary.tsx";
 import { OperationsWorkspace } from "./operations/OperationsWorkspace.tsx";
+import { LocaleSwitcher } from "./i18n/LocaleSwitcher.tsx";
+import { localeText, normalizeLocale, type Locale } from "./i18n/catalog.ts";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -58,6 +60,7 @@ export default function App() {
   const [message, setMessage] = useState<{ tone: string; text: string } | null>(null);
   const [workspaceModule, setWorkspaceModule] = useState<"roles" | "safety" | "safety-ops" | "cop" | "civildef" | "scenes" | "operations">("roles");
   const [sceneCode, setSceneCode] = useState<SceneCode>("hospital");
+  const [locale, setLocale] = useState<Locale>(() => normalizeLocale(typeof navigator === "undefined" ? "zh-TW" : navigator.language === "zh-TW" ? "zh-TW" : "en"));
   const [mode, setMode] = useState<"design" | "assign">("design");
   const [assignment, setAssignment] = useState({ tenantId: "", principalId: "", roleCode: "", siteId: "", validUntil: "", reason: "" });
   const [assignmentResult, setAssignmentResult] = useState<RoleAssignment | null>(null);
@@ -217,7 +220,8 @@ export default function App() {
 
   return <main className="app-shell">
     <header className="topbar">
-      <div><p className="product-name">Location Control</p><h1>智慧定位總控台</h1></div>
+      <div><p className="product-name">Location Control</p><h1>{localeText(locale, "productName")}</h1></div>
+      <LocaleSwitcher value={locale} onChange={setLocale} />
       <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷；安全事件也遵守同一原則</div>
     </header>
 
