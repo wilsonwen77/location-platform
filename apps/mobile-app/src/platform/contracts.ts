@@ -15,3 +15,8 @@ export type OfflineQueuePort<T> = {
   enqueue(value: T): Promise<void>;
   pending(): Promise<T[]>;
 };
+
+export type DurableQueueStorage<T> = {
+  read(key: string): Promise<T[]>;
+  write(key: string, values: T[]): Promise<void>;
+};
