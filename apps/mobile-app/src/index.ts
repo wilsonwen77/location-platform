@@ -10,5 +10,9 @@ export function bootstrap(): string {
 export * from "./platform/contracts";
 export * from "./features/location/service";
 export * from "./features/sos/queue";
+export * from "./features/location/fusion";
+export * from "./features/ble/binding";
+export * from "./features/sos/policy";
+export * from "./features/device/state";
 export * from "./platform/memory-queue";
 export * from "./platform/durable-queue";
