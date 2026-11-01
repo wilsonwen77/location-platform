@@ -7,13 +7,12 @@ import { Protocol } from "pmtiles";
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
 import { CopApi, CopApiProblem } from "./api";
 import {
-  geoPositions, positionCoordinateLabel, positionDisplayState, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
+  geoPositions, positionCoordinateLabel, positionDisplayState, positionIsStale, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
 import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
-const STALE_MS = 60_000; // 超過此門檻的點視為過期（畫面轉灰提示）
 
 // 自架向量底圖：PMTiles（台灣＋外島，planetiler 從原始 OSM 自建、OpenMapTiles schema、多語已烘入）。
 // 字型：中日韓字以 localIdeographFontFamily 用系統字型渲染（免下載巨大字型包）；拉丁字用本地 glyph PBF。
@@ -157,8 +156,7 @@ export function CopConsole({ token, siteIds }: Props) {
     const pts = geoPositions(data.items);
     const now = Date.now();
     for (const p of pts) {
-      const ageMs = now - new Date(p.estimatedAt).getTime();
-      const stale = p.qualityBand === "stale" || ageMs > STALE_MS;
+      const stale = positionIsStale(p, now);
       const el = document.createElement("button");
       el.className = "cop-marker";
       el.style.cssText =

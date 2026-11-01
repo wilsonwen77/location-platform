@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizeLatestPositions, positionCoordinateLabel, positionDisplayState } from "../src/cop/model.ts";
+import { normalizeLatestPositions, positionCoordinateLabel, positionDisplayState, positionIsStale } from "../src/cop/model.ts";
 
 test("室外座標且品質正常時顯示 live", () => {
   const [position] = normalizeLatestPositions({
@@ -12,7 +12,7 @@ test("室外座標且品質正常時顯示 live", () => {
       quality_score: 90, quality_band: "excellent", simulated: false,
     }],
   }).items;
-  assert.equal(positionDisplayState(position), "live");
+  assert.equal(positionDisplayState(position, Date.parse("2026-11-01T12:00:00Z")), "live");
 });
 
 test("只有室內 local 座標時顯示 indoor，不假裝成戶外座標", () => {
@@ -50,4 +50,13 @@ test("座標說明會依室外、室內、未知狀態顯示白話內容", () =>
   assert.equal(positionCoordinateLabel(outdoor), "25.03400, 121.56450");
   assert.equal(positionCoordinateLabel(indoor), "室內 X=3.20, Y=8.00（B1）");
   assert.equal(positionCoordinateLabel(unknown), "尚無可用座標");
+});
+
+test("時間超過 60 秒時和 stale 品質共用同一套過期判定", () => {
+  const [old] = normalizeLatestPositions({
+    items: [{ id: "p8", asset_id: "a8", estimated_at: "2020-01-01T00:00:00Z", latitude: 25, longitude: 121, quality_band: "good" }],
+  }).items;
+  const now = Date.parse("2026-11-01T12:00:00Z");
+  assert.equal(positionIsStale(old, now), true);
+  assert.equal(positionDisplayState(old, now), "stale");
 });

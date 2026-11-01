@@ -26,6 +26,7 @@ export interface LatestPositions {
 }
 
 export type PositionDisplayState = "live" | "indoor" | "stale" | "unknown";
+export const POSITION_STALE_MS = 60_000;
 
 const BANDS: QualityBand[] = ["excellent", "good", "fair", "poor", "stale"];
 
@@ -89,9 +90,15 @@ export function geoPositions(items: LivePosition[]): LivePosition[] {
   return items.filter((p) => p.latitude !== null && p.longitude !== null);
 }
 
+export function positionIsStale(position: LivePosition, nowMs = Date.now()): boolean {
+  if (position.qualityBand === "stale") return true;
+  const measuredMs = Date.parse(position.estimatedAt);
+  return Number.isFinite(measuredMs) && nowMs - measuredMs > POSITION_STALE_MS;
+}
+
 // 地圖顯示邊界：室內點不能硬轉成戶外經緯度；沒有新資料時要誠實顯示狀態。
-export function positionDisplayState(position: LivePosition): PositionDisplayState {
-  if (position.qualityBand === "stale" && position.latitude !== null && position.longitude !== null) {
+export function positionDisplayState(position: LivePosition, nowMs = Date.now()): PositionDisplayState {
+  if (positionIsStale(position, nowMs) && position.latitude !== null && position.longitude !== null) {
     return "stale";
   }
   if (position.latitude !== null && position.longitude !== null) return "live";
