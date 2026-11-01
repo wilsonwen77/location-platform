@@ -92,13 +92,20 @@ class SqlHandoverWriteRepository:
             raise AggregateVersionConflict("交接版本已變更，請重新讀取後再操作")
         for item in handover.items:
             self._conn.execute(text(
-                """UPDATE handover_items SET condition_from = :condition_from,
-                    return_state_snapshot = :return_state_snapshot,
-                    condition_to = :condition_to, position_id = CAST(:position_id AS uuid),
-                    discrepancy_note = :discrepancy_note,
-                    recomputed_return_state = :recomputed_return_state
-                WHERE handover_id = CAST(:handover_id AS uuid)
-                  AND asset_id = CAST(:asset_id AS uuid)"""
+                """INSERT INTO handover_items
+                (installation_id, tenant_id, handover_id, asset_id, condition_from,
+                 return_state_snapshot, condition_to, position_id, discrepancy_note,
+                 recomputed_return_state)
+                VALUES (app.current_installation(), app.current_tenant(), CAST(:handover_id AS uuid),
+                        CAST(:asset_id AS uuid), :condition_from, :return_state_snapshot,
+                        :condition_to, CAST(:position_id AS uuid), :discrepancy_note,
+                        :recomputed_return_state)
+                ON CONFLICT (handover_id, asset_id) DO UPDATE SET
+                  condition_from = EXCLUDED.condition_from,
+                  return_state_snapshot = EXCLUDED.return_state_snapshot,
+                  condition_to = EXCLUDED.condition_to, position_id = EXCLUDED.position_id,
+                  discrepancy_note = EXCLUDED.discrepancy_note,
+                  recomputed_return_state = EXCLUDED.recomputed_return_state"""
             ), {
                 "handover_id": handover.id, "asset_id": item.asset_id,
                 "condition_from": item.condition_from,
