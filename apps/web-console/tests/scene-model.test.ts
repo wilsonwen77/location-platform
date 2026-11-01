@@ -15,3 +15,13 @@ test("場景設定是複本，修改畫面設定不會污染中央預設", () =>
   scene.enabledPanels.push("test-only");
   assert.equal(getSceneConfig("office").enabledPanels.includes("test-only"), false);
 });
+
+test("每個場景都有白話用途、使用者、工作與安全重點", () => {
+  for (const code of ["hospital", "long_term_care", "factory", "office", "campus", "civil_defense"] as const) {
+    const scene = getSceneConfig(code);
+    assert.ok(scene.description.length > 10);
+    assert.ok(scene.primaryUsers.length >= 2);
+    assert.ok(scene.workflows.length >= 3);
+    assert.ok(scene.safetyFocus.length > 4);
+  }
+});
