@@ -14,7 +14,8 @@ from modules.inventory.domain import (ValidationError, is_uuid, ActorContext, Po
                                       start_inventory_session, classify_session_item,
                                       review_session_item, complete_inventory_session, to_review,
                                       InventoryAlreadyRunning, InventoryItemsPending, InvalidTransition,
-                                      HumanConfirmationRequired)
+                                      HumanConfirmationRequired, AggregateVersionConflict,
+                                      cancel_inventory_session)
 from modules.authorization.application import require_capability
 from modules.authorization.adapters.sql import SqlCapabilityRepository
 from modules.authorization import domain as authorization_domain
@@ -91,6 +92,29 @@ def register_inventory_routes(app, require_principal) -> None:
                                  site_id: Optional[str] = Query(default=None)):
         return await _inventory_transition(app, request, principal, session_id, site_id, "manage", "complete")
 
+    @app.post("/v1/inventory/sessions/{session_id}/cancel")
+    def cancel_inventory(session_id: str, request: Request, principal: VerifiedPrincipal = Depends(require_principal),
+                         site_id: Optional[str] = Query(default=None)):
+        if app.state.engine is None:
+            return _problem(503, "INVENTORY_STORAGE_UNAVAILABLE", "資料庫尚未設定")
+        if not is_uuid(session_id) or not is_uuid(site_id):
+            return _problem(400, "VALIDATION_FAILED", "session_id 與 site_id 必須是 UUID")
+        expected = request.headers.get("If-Match")
+        if expected is None or not expected.isdigit():
+            return _problem(428, "AGGREGATE_VERSION_CONFLICT", "需要 If-Match 版本號")
+        try:
+            with db.request_context(app.state.engine, principal) as conn:
+                require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
+                                   capability_code="inventory.session.manage", site_id=site_id)
+                current = SqlInventoryReadRepository(conn).get(session_id)
+                if current is None: return _problem(404, "INVENTORY_SESSION_NOT_FOUND")
+                updated = cancel_inventory_session(current)
+                SqlInventoryWriteRepository(conn, InventoryWriteContext(site_id, principal.user_id)).update(updated, int(expected))
+                return inventory_app.session_contract(updated)
+        except authorization_domain.PermissionDenied: return _problem(403, "PERMISSION_DENIED")
+        except AggregateVersionConflict: return _problem(428, "AGGREGATE_VERSION_CONFLICT")
+        except (InvalidTransition, ValidationError, ValueError) as exc: return _problem(409, "INVENTORY_INVALID_TRANSITION", str(exc))
+
     @app.post("/v1/inventory/sessions/{session_id}/items/{asset_id}/classify")
     async def classify_inventory(session_id: str, asset_id: str, request: Request,
                                  principal: VerifiedPrincipal = Depends(require_principal),
@@ -110,6 +134,9 @@ async def _inventory_transition(app, request, principal, session_id, site_id, ca
     try:
         body = await request.json()
         timestamp = body.get("at") if isinstance(body, dict) else None
+        expected = request.headers.get("If-Match")
+        if expected is None or not expected.isdigit():
+            return _problem(428, "AGGREGATE_VERSION_CONFLICT", "需要 If-Match 版本號")
         with db.request_context(app.state.engine, principal) as conn:
             require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id,
                                capability_code="inventory.session.%s" % capability, site_id=site_id)
@@ -118,7 +145,7 @@ async def _inventory_transition(app, request, principal, session_id, site_id, ca
             if action == "start": updated = start_inventory_session(current, ActorContext(principal.user_id, "human", True), timestamp)
             elif action == "review": updated = to_review(current)
             else: updated = complete_inventory_session(current, ActorContext(principal.user_id, "human", True), timestamp)
-            SqlInventoryWriteRepository(conn, InventoryWriteContext(site_id, principal.user_id)).save(updated)
+            SqlInventoryWriteRepository(conn, InventoryWriteContext(site_id, principal.user_id)).update(updated, int(expected))
             return inventory_app.session_contract(updated)
     except authorization_domain.PermissionDenied: return _problem(403, "PERMISSION_DENIED")
     except (ValidationError, ValueError) as exc: return _problem(400, "VALIDATION_FAILED", str(exc))

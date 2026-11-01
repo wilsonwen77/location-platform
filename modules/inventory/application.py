@@ -34,6 +34,7 @@ def session_contract(session: InventorySession) -> dict:
     return {
         "id": session.id, "code": session.code, "scope_zone_ids": list(session.scope_zone_ids),
         "cutoff_at": session.cutoff_at, "status": session.status,
+        "row_version": session.row_version,
         "items": [{"asset_id": item.asset_id, "expected_zone_id": item.expected_zone_id,
                    "result": item.result, "observed_zone_id": item.observed_zone_id,
                    "evidence_position_id": item.evidence_position_id,

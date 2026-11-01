@@ -76,3 +76,26 @@ class SqlInventoryWriteRepository:
                 "reviewed_by": item.reviewed_by, "reviewed_at": item.reviewed_at,
                 "note": item.note,
             })
+
+    def update(self, session: InventorySession, expected_version: int) -> None:
+        """以 row_version 做樂觀鎖更新；避免兩個清點人員互相覆蓋。"""
+        result = self._conn.execute(text(
+            """UPDATE inventory_sessions SET status = :status, started_by = CAST(:started_by AS uuid),
+                started_at = CAST(:started_at AS timestamptz), completed_by = CAST(:completed_by AS uuid),
+                completed_at = CAST(:completed_at AS timestamptz), row_version = row_version + 1
+                WHERE id = CAST(:id AS uuid) AND row_version = :expected_version"""
+        ), {"id": session.id, "status": session.status, "started_by": session.started_by,
+            "started_at": session.started_at, "completed_by": session.completed_by,
+            "completed_at": session.completed_at, "expected_version": expected_version})
+        if result.rowcount != 1:
+            from ..domain import AggregateVersionConflict
+            raise AggregateVersionConflict("inventory session 版本已變更")
+        for item in session.items:
+            self._conn.execute(text(
+                """UPDATE inventory_items SET result = :result, observed_zone_id = CAST(:observed_zone_id AS uuid),
+                    evidence_position_id = CAST(:evidence_position_id AS uuid), reviewed_by = CAST(:reviewed_by AS uuid),
+                    reviewed_at = CAST(:reviewed_at AS timestamptz), note = :note
+                    WHERE session_id = CAST(:session_id AS uuid) AND asset_id = CAST(:asset_id AS uuid)"""
+            ), {"session_id": session.id, "asset_id": item.asset_id, "result": item.result,
+                "observed_zone_id": item.observed_zone_id, "evidence_position_id": item.evidence_position_id,
+                "reviewed_by": item.reviewed_by, "reviewed_at": item.reviewed_at, "note": item.note})

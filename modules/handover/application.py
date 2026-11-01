@@ -83,5 +83,14 @@ def parse_accept_request(body: object) -> dict:
             "accepted_at": body["accepted_at"], "expected_version": body["expected_version"]}
 
 
-__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover", "handover_contract", "parse_handover_request", "parse_submit_request", "parse_accept_request",
+def parse_reject_request(body: object) -> dict:
+    if not isinstance(body, dict) or not isinstance(body.get("reason"), str) or not body["reason"].strip():
+        raise ValueError("拒絕交接必須提供 reason")
+    if not isinstance(body.get("rejected_at"), str) or not isinstance(body.get("expected_version"), int):
+        raise ValueError("rejected_at 與 expected_version 必填")
+    return {"reason": body["reason"].strip(), "rejected_at": body["rejected_at"],
+            "expected_version": body["expected_version"]}
+
+
+__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover", "handover_contract", "parse_handover_request", "parse_submit_request", "parse_accept_request", "parse_reject_request",
            "reject_handover", "cancel_handover", "PositionSnapshot"]

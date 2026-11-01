@@ -124,7 +124,7 @@ INSERT INTO role_assignments (installation_id,tenant_id,principal_id,role_id,sit
                     "active_assets": [[ASSET_A, ZONE_A]]}
         r = client.post("/v1/inventory/sessions", params={"site_id": SITE_A}, headers=ah, json=inv_body)
         assert r.status_code == 200, r.text
-        r = client.post(f"/v1/inventory/sessions/{inventory_id}/start", params={"site_id": SITE_A}, headers=ah,
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/start", params={"site_id": SITE_A}, headers={**ah, "If-Match": "1"},
                         json={"at": "2026-11-01T00:00:01+00:00"})
         assert r.status_code == 200, r.text
         r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/classify", params={"site_id": SITE_A}, headers=ah,
@@ -133,9 +133,9 @@ INSERT INTO role_assignments (installation_id,tenant_id,principal_id,role_id,sit
         r = client.post(f"/v1/inventory/sessions/{inventory_id}/items/{ASSET_A}/review", params={"site_id": SITE_A}, headers=ah,
                         json={"new_result": "missing", "note": "現場已確認不在原位", "reviewed_at": "2026-11-01T00:00:02+00:00"})
         assert r.status_code == 200, r.text
-        r = client.post(f"/v1/inventory/sessions/{inventory_id}/review", params={"site_id": SITE_A}, headers=ah, json={})
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/review", params={"site_id": SITE_A}, headers={**ah, "If-Match": "4"}, json={})
         assert r.status_code == 200, r.text
-        r = client.post(f"/v1/inventory/sessions/{inventory_id}/complete", params={"site_id": SITE_A}, headers=ah,
+        r = client.post(f"/v1/inventory/sessions/{inventory_id}/complete", params={"site_id": SITE_A}, headers={**ah, "If-Match": "5"},
                         json={"at": "2026-11-01T00:00:03+00:00"})
         assert r.status_code == 200, r.text
         assert client.get(f"/v1/inventory/sessions/{inventory_id}", params={"site_id": SITE_B}, headers=bh).status_code == 404

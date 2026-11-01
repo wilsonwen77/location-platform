@@ -35,4 +35,5 @@ class SqlInventoryReadRepository:
             created_at=row[5].isoformat() if row[5] else None,
             started_by=str(row[6]) if row[6] else None, started_at=row[7].isoformat() if row[7] else None,
             completed_by=str(row[8]) if row[8] else None, completed_at=row[9].isoformat() if row[9] else None,
+            row_version=int(row[10] or 1),
         )

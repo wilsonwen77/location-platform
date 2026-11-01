@@ -87,6 +87,10 @@ class HumanConfirmationRequired(Exception):
     """此操作需已於 app 層驗證之授權情境（ActorContext）→ 409 HUMAN_CONFIRMATION_REQUIRED。"""
 
 
+class AggregateVersionConflict(Exception):
+    """寫入時版本已被其他操作者更新，要求重新讀取後再提交。"""
+
+
 def is_uuid(value: Any) -> bool:
     if not isinstance(value, str):
         return False
@@ -268,6 +272,7 @@ class InventorySession:
     started_at: Optional[str] = None
     completed_by: Optional[str] = None
     completed_at: Optional[str] = None
+    row_version: int = 1
 
 
 def _build_items(active_assets: Any) -> Tuple[InventoryItem, ...]:
