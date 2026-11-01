@@ -52,6 +52,12 @@ export interface CsvKeyInspection {
   duplicateValues: string[];
 }
 
+export interface CsvRowClassification {
+  createRows: number[];
+  updateRows: number[];
+  invalidRows: number[];
+}
+
 export function inspectCsvKey(rows: readonly CsvRow[], key: string): CsvKeyInspection {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
@@ -63,6 +69,29 @@ export function inspectCsvKey(rows: readonly CsvRow[], key: string): CsvKeyInspe
     seen.add(value);
   });
   return { missingRows, duplicateValues: [...duplicates].sort() };
+}
+
+export function classifyCsvRows(
+  rows: readonly CsvRow[],
+  key: string,
+  existingKeys: ReadonlySet<string>,
+): CsvRowClassification {
+  const occurrences = new Map<string, number[]>();
+  rows.forEach((row, index) => {
+    const value = row[key]?.trim() ?? "";
+    if (!value) return;
+    occurrences.set(value, [...(occurrences.get(value) ?? []), index + 2]);
+  });
+  const duplicateRows = new Set([...occurrences.values()].filter((indexes) => indexes.length > 1).flat());
+  const result: CsvRowClassification = { createRows: [], updateRows: [], invalidRows: [] };
+  rows.forEach((row, index) => {
+    const rowNumber = index + 2;
+    const value = row[key]?.trim() ?? "";
+    if (!value || duplicateRows.has(rowNumber)) result.invalidRows.push(rowNumber);
+    else if (existingKeys.has(value)) result.updateRows.push(rowNumber);
+    else result.createRows.push(rowNumber);
+  });
+  return result;
 }
 
 function csvCell(value: unknown): string {

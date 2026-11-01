@@ -11,7 +11,7 @@ import {
 } from "./model";
 import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
-import { inspectCsvKey, parseCsv, requireCsvColumns, serializeCsv, type CsvKeyInspection, type CsvRow } from "../shared/csv";
+import { classifyCsvRows, inspectCsvKey, parseCsv, requireCsvColumns, serializeCsv, type CsvKeyInspection, type CsvRow, type CsvRowClassification } from "../shared/csv";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 
@@ -99,6 +99,7 @@ export function CopConsole({ token, siteIds }: Props) {
   const [now, setNow] = useState<Date>(() => new Date()); // HUD 即時時鐘
   const [importPreview, setImportPreview] = useState<CsvRow[] | null>(null);
   const [importInspection, setImportInspection] = useState<CsvKeyInspection | null>(null);
+  const [importClassification, setImportClassification] = useState<CsvRowClassification | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -536,10 +537,12 @@ export function CopConsole({ token, siteIds }: Props) {
       requireCsvColumns(rows, ["asset_id", "estimated_at"]);
       setImportPreview(rows);
       setImportInspection(inspectCsvKey(rows, "asset_id"));
+      setImportClassification(classifyCsvRows(rows, "asset_id", new Set(data?.items.map((item) => item.assetId) ?? [])));
       setImportError(null);
     } catch (e) {
       setImportPreview(null);
       setImportInspection(null);
+      setImportClassification(null);
       setImportError(e instanceof Error ? e.message : "CSV 格式錯誤");
     }
   }
@@ -589,6 +592,7 @@ export function CopConsole({ token, siteIds }: Props) {
               <input ref={importInputRef} hidden type="file" accept=".csv,text/csv" onChange={(e) => { void previewImport(e.target.files?.[0]); e.currentTarget.value = ""; }} />
             </div>
             {importPreview && <p className="cop-note">已讀取 {importPreview.length} 筆 CSV，現在只做預覽，尚未寫入後端。</p>}
+            {importClassification && <p className="cop-note">預覽分類：新增 {importClassification.createRows.length} 列、更新 {importClassification.updateRows.length} 列、錯誤 {importClassification.invalidRows.length} 列。</p>}
             {importInspection && (importInspection.missingRows.length > 0 || importInspection.duplicateValues.length > 0) && (
               <p className="cop-error" role="alert">
                 CSV 預覽發現問題：
