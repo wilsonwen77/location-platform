@@ -3,7 +3,7 @@
 只編排 domain 的建立、提交、接受、拒絕與取消；不把接收者確認或差異說明省略掉。
 """
 from .domain import (
-    ActorContext, Handover, PositionSnapshot, accept_handover, build_handover,
+    ActorContext, Handover, HandoverItem, PositionSnapshot, accept_handover, build_handover,
     cancel_handover, reject_handover, submit_handover,
 )
 
@@ -47,5 +47,41 @@ def parse_handover_request(body: object) -> dict:
     return {key: body[key] for key in required} | {"inventory_session_id": body.get("inventory_session_id")}
 
 
-__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover", "handover_contract", "parse_handover_request",
+def parse_submit_request(body: object) -> dict:
+    if not isinstance(body, dict) or not isinstance(body.get("items"), list):
+        raise ValueError("提交交接必須提供 items 陣列")
+    items = []
+    for raw in body["items"]:
+        if not isinstance(raw, dict):
+            raise ValueError("交接項目必須是 object")
+        items.append(HandoverItem(
+            asset_id=raw.get("asset_id"), condition_from=raw.get("condition_from"),
+            return_state_snapshot=raw.get("return_state_snapshot"), position_id=raw.get("position_id"),
+        ))
+    if not isinstance(body.get("submitted_at"), str) or not isinstance(body.get("expected_version"), int):
+        raise ValueError("submitted_at 與 expected_version 必填")
+    return {"items": items, "submitted_at": body["submitted_at"], "expected_version": body["expected_version"]}
+
+
+def parse_accept_request(body: object) -> dict:
+    if not isinstance(body, dict) or not isinstance(body.get("receipts"), dict) or not isinstance(body.get("recompute_inputs"), dict):
+        raise ValueError("接受交接必須提供 receipts 與 recompute_inputs")
+    recompute = {}
+    for asset_id, raw in body["recompute_inputs"].items():
+        if not isinstance(raw, dict):
+            raise ValueError("recompute_inputs 項目必須是 object")
+        position_raw = raw.get("position")
+        position = None if position_raw is None else PositionSnapshot(
+            zone_id=position_raw.get("zone_id"), quality_score=position_raw.get("quality_score"),
+            age_sec=position_raw.get("age_sec"), position_id=position_raw.get("position_id"),
+        )
+        recompute[asset_id] = {**raw, "position": position}
+        recompute[asset_id].pop("evaluated_at", None)
+    if not isinstance(body.get("accepted_at"), str) or not isinstance(body.get("expected_version"), int):
+        raise ValueError("accepted_at 與 expected_version 必填")
+    return {"receipts": body["receipts"], "recompute_inputs": recompute,
+            "accepted_at": body["accepted_at"], "expected_version": body["expected_version"]}
+
+
+__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover", "handover_contract", "parse_handover_request", "parse_submit_request", "parse_accept_request",
            "reject_handover", "cancel_handover", "PositionSnapshot"]
