@@ -43,6 +43,15 @@
 
 本次修正版不回滾已通過的 COP 與 CSV 程式；改用模組歸屬與施工閘門，避免後續繼續零散擴張。
 
+### 單模組完成制（Wilson 最新指示）
+
+- 同一時間只允許一個模組進入施工狀態。
+- 該模組必須完成程式、測試、組合驗收、文件與交接紀錄，才算完成。
+- 模組未完成前，不切換到下一模組，也不順手加入其他模組功能。
+- 模組完成後，主控線必須停下並回報「已完成／未完成／剩餘風險」，等待下一個模組指示。
+- 下一模組開始前，重新建立施工卡、exact targets 與驗收條件；不得沿用上一模組的未清事項混入新工作。
+- 目前唯一允許施工的模組是 **Task 2：共用地圖與樓層資料**；Task 2 未驗收前，Task 3 以後全部保持停止。
+
 ## Review Focus
 
 - 跨租戶資料：A 租戶不可看到 B 租戶的位置、資產或事件；由共用底座任務加入負向測試。
@@ -184,7 +193,9 @@ Each task must return: changed files, tests and exact results, commit ID, known 
 
 ## Execution Order
 
-Tasks 1 and 2 may run in parallel only when their file sets do not overlap. Task 3 depends on Task 1 and the facilities geometry contract. Task 4 depends on Task 1. Task 5 may start with simulator contracts while Task 1 is accepted. Task 6 depends on Tasks 2–4. Task 7 depends on Tasks 2–3. Task 8 runs only after the selected stage tasks are accepted.
+本計畫採「單模組完成制」，以下順序只表示候選順序，不代表可以同時開工：每次只能選一個 Task，完成並停工回報後，才可進入下一個 Task。
+
+Task 2 must finish before Task 3 starts. Task 3 must finish before Task 7 starts. Task 1 is the shared底座 and must be accepted before Task 4 or Task 5 starts. Task 6 depends on Tasks 2–4. Task 8 runs only after the selected module has been accepted. No dependency allows parallel implementation under the single-module rule.
 
 ## Self-Review
 
