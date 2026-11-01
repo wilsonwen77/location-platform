@@ -25,6 +25,24 @@ export interface LatestPositions {
   serverTime: string;
 }
 
+export type LocalPoint = readonly [number, number];
+export interface IndoorWall {
+  start: LocalPoint;
+  end: LocalPoint;
+}
+export interface IndoorZone {
+  id: string;
+  label: string;
+  polygon: readonly LocalPoint[];
+}
+export interface IndoorFloorGeometry {
+  floorId: string;
+  widthM: number;
+  heightM: number;
+  walls: readonly IndoorWall[];
+  zones: readonly IndoorZone[];
+}
+
 export type PositionDisplayState = "live" | "indoor" | "stale" | "unknown";
 export const POSITION_STALE_MS = 60_000;
 
@@ -62,6 +80,49 @@ export function normalizeLatestPositions(raw: unknown): LatestPositions {
   const r = (raw ?? {}) as Record<string, unknown>;
   const items = Array.isArray(r.items) ? r.items.map(normalizePosition) : [];
   return { items, serverTime: toStr(r.server_time) ?? new Date().toISOString() };
+}
+
+function localPoint(value: unknown, widthM: number, heightM: number): LocalPoint | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const x = value[0];
+  const y = value[1];
+  if (typeof x !== "number" || !Number.isFinite(x) || typeof y !== "number" || !Number.isFinite(y)) return null;
+  if (x < 0 || y < 0 || x > widthM || y > heightM) return null;
+  return [x, y];
+}
+
+/**
+ * 樓層幾何的前端契約驗證。這裡只接受公尺座標，不把經緯度混進室內平面圖。
+ */
+export function parseIndoorFloorGeometry(raw: unknown): IndoorFloorGeometry {
+  const value = (raw ?? {}) as Record<string, unknown>;
+  const floorId = toStr(value.floor_id);
+  const widthM = toNum(value.width_m);
+  const heightM = toNum(value.height_m);
+  if (!floorId || widthM === null || heightM === null || widthM <= 0 || heightM <= 0) {
+    throw new Error("樓層幾何必須有 floor_id、正數 width_m 與 height_m");
+  }
+  const wallsRaw = value.walls;
+  const zonesRaw = value.zones;
+  if (!Array.isArray(wallsRaw) || !Array.isArray(zonesRaw)) throw new Error("樓層幾何缺少 walls 或 zones 陣列");
+  const walls: IndoorWall[] = wallsRaw.map((rawWall, index) => {
+    const wall = (rawWall ?? {}) as Record<string, unknown>;
+    const start = localPoint(wall.start, widthM, heightM);
+    const end = localPoint(wall.end, widthM, heightM);
+    if (!start || !end) throw new Error(`第 ${index + 1} 條牆線座標無效`);
+    return { start, end };
+  });
+  const zones: IndoorZone[] = zonesRaw.map((rawZone, index) => {
+    const zone = (rawZone ?? {}) as Record<string, unknown>;
+    const id = toStr(zone.id);
+    const label = toStr(zone.label);
+    const polygonRaw = zone.polygon;
+    if (!id || !label || !Array.isArray(polygonRaw) || polygonRaw.length < 3) throw new Error(`第 ${index + 1} 個區域資料無效`);
+    const polygon = polygonRaw.map((point) => localPoint(point, widthM, heightM));
+    if (polygon.some((point) => point === null)) throw new Error(`第 ${index + 1} 個區域超出樓層邊界`);
+    return { id, label, polygon: polygon as LocalPoint[] };
+  });
+  return { floorId, widthM, heightM, walls, zones };
 }
 
 // 規格 05 W02：stale=灰；品質越高越綠。顏色為 marker 用。

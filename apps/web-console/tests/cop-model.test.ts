@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { indoorFloorIds, indoorPositions, normalizeLatestPositions, positionCoordinateLabel, positionDisplayState, positionIsStale } from "../src/cop/model.ts";
+import { indoorFloorIds, indoorPositions, normalizeLatestPositions, parseIndoorFloorGeometry, positionCoordinateLabel, positionDisplayState, positionIsStale } from "../src/cop/model.ts";
 
 test("室外座標且品質正常時顯示 live", () => {
   const [position] = normalizeLatestPositions({
@@ -73,4 +73,18 @@ test("室內點可依樓層整理，沒有樓層編號的點不會被硬塞進�
   assert.deepEqual(indoorFloorIds(positions), ["2F", "B1"].sort((a, b) => a.localeCompare(b, "zh-Hant")));
   assert.deepEqual(indoorPositions(positions, "2F").map((p) => p.assetId), ["a9", "a12"]);
   assert.deepEqual(indoorPositions(positions, "3F"), []);
+});
+
+test("樓層幾何契約接受公尺座標與區域，拒絕超出邊界資料", () => {
+  const geometry = parseIndoorFloorGeometry({
+    floor_id: "2F", width_m: 30, height_m: 20,
+    walls: [{ start: [0, 0], end: [30, 0] }],
+    zones: [{ id: "lab", label: "實驗室", polygon: [[1, 1], [10, 1], [10, 8]] }],
+  });
+  assert.equal(geometry.floorId, "2F");
+  assert.equal(geometry.zones[0].polygon.length, 3);
+  assert.throws(() => parseIndoorFloorGeometry({
+    floor_id: "2F", width_m: 30, height_m: 20, walls: [],
+    zones: [{ id: "bad", label: "越界", polygon: [[0, 0], [31, 0], [0, 1]] }],
+  }), /超出樓層邊界/);
 });
