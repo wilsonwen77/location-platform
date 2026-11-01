@@ -36,7 +36,7 @@
 |---|---|---|---|
 | Task 1 共用底座 | 定位、資產、CSV、權限、站點資料 | 定位／資產 API 已驗證；CSV 前端工具已建立但尚未接後端 | 完成 CSV 契約與權限邊界，再交 Task 1 驗收 |
 | Task 2 地圖樓層 | 2D 地圖、室內樓層、位置狀態 | 位置狀態、樓層選擇、室內清單已完成；平面圖幾何未完成 | 只做樓層幾何資料契約與 2D 顯示，不新增 CSV 功能 |
-| Task 3 導航 | 室內外路線與導航 API | 尚未開始 | 先建立子施工卡與錯誤碼 |
+| Task 3 導航 | 室內外路線與導航 API | 已完成（預覽版） | 先建立子施工卡與錯誤碼；正式 turn-by-turn 另案 |
 | Task 4 盤點交接 | 清點、歸位、班別交接 | 尚未開始 | 先完成 application/domain 測試 |
 | Task 5 App | React Native、BLE、GPS、SOS | 尚未開始 | 先建立平台介面契約 |
 | Task 6–7 場景與 3D | 場景包、3D、轉場 | 依賴前置模組 | 不得提前施工 |
@@ -106,10 +106,10 @@
 - Consumes: building/floor geometry, asset position and destination references.
 - Produces: route request, ordered path segments, unreachable/unknown response, route display model.
 
-- [ ] Define route request/response schema and error codes before implementation.
-- [ ] Add tests for same-floor route, cross-floor route, unreachable destination and missing position.
-- [ ] Implement a deterministic first version; do not claim turn-by-turn accuracy before real geometry validation.
-- [ ] Run module and API integration tests.
+- [x] Define route request/response schema and error codes before implementation.
+- [x] Add tests for same-floor route, cross-floor route, unreachable destination and missing position.
+- [x] Implement a deterministic first version; do not claim turn-by-turn accuracy before real geometry validation.
+- [x] Run module and API integration tests.
 
 ### Task 4: 資產清點、歸位與班別交接
 
