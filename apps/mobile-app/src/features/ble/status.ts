@@ -1,0 +1,1 @@
+export function bleBindingLabel(mac: string | null, evidence: "simulated" | "hardwareVerified"): string { return mac ? `已綁定 ${mac}（${evidence === "hardwareVerified" ? "實機" : "模擬"}）` : "尚未綁定 BLE Tag"; }

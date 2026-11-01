@@ -14,5 +14,8 @@ export * from "./features/location/fusion";
 export * from "./features/ble/binding";
 export * from "./features/sos/policy";
 export * from "./features/device/state";
+export * from "./features/sos/status";
+export * from "./features/location/labels";
+export * from "./features/ble/status";
 export * from "./platform/memory-queue";
 export * from "./platform/durable-queue";

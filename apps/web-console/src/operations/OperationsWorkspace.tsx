@@ -3,6 +3,8 @@ import { InventoryExportPanel } from "../inventory/InventoryExportPanel.tsx";
 import { HandoverExportPanel } from "../handover/HandoverExportPanel.tsx";
 import { acceptHandover, cancelHandover, cancelInventory, completeInventory, createHandover, createInventorySession, getHandover, getInventorySession, rejectHandover, reviewInventory, startInventory, submitHandover } from "./api.ts";
 import { parseAssetPairs, parseHandoverItems } from "./input.ts";
+import { AssetPicker } from "./AssetPicker.tsx";
+import { PeoplePicker } from "./PeoplePicker.tsx";
 
 export function OperationsWorkspace({ siteId, token = "" }: { siteId: string; token?: string }) {
   const [inventoryId, setInventoryId] = useState("");
@@ -14,6 +16,7 @@ export function OperationsWorkspace({ siteId, token = "" }: { siteId: string; to
   const [assetPairs, setAssetPairs] = useState("");
   const [handoverItems, setHandoverItems] = useState("[]");
   const [recipientId, setRecipientId] = useState("00000000-0000-0000-0000-000000000002");
+  const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [inventoryData, setInventoryData] = useState<Record<string, unknown> | null>(null);
   const [handoverData, setHandoverData] = useState<Record<string, unknown> | null>(null);
   async function load(kind: "inventory" | "handover") {
@@ -50,11 +53,11 @@ export function OperationsWorkspace({ siteId, token = "" }: { siteId: string; to
   }
   return <section className="workspace" aria-label="清點與交接作業">
     <div className="editor"><div className="section-heading"><span>資產作業</span><strong>清點／交接</strong></div>
-      <form onSubmit={createInventory}><label>建立清點代碼<input required minLength={1} value={inventoryCode} onChange={(event) => setInventoryCode(event.target.value)} /></label><label>資產與區域（每行 asset_uuid,zone_uuid）<textarea value={assetPairs} onChange={(event) => setAssetPairs(event.target.value)} /></label><button type="submit" disabled={busy}>建立清點草稿</button></form>
+      <form onSubmit={createInventory}><label>建立清點代碼<input required minLength={1} value={inventoryCode} onChange={(event) => setInventoryCode(event.target.value)} /></label><AssetPicker options={{ siteId, token }} value={selectedAssetIds} onChange={setSelectedAssetIds} /><label>資產與區域（每行 asset_uuid,zone_uuid）<textarea value={assetPairs} onChange={(event) => setAssetPairs(event.target.value)} /></label><button type="submit" disabled={busy}>建立清點草稿</button></form>
       <label>清點編號<input value={inventoryId} onChange={(event) => setInventoryId(event.target.value)} placeholder="輸入清點 UUID" /></label>
       {inventoryId && <><button type="button" disabled={busy} onClick={() => load("inventory")}>查詢清點</button><InventoryExportPanel sessionId={inventoryId} siteId={siteId} /></>}
       {inventoryData && <div aria-label="清點狀態操作"><strong>狀態：{String(inventoryData.status ?? "未知")}</strong><div><button type="button" disabled={busy} onClick={() => inventoryAction("start")}>啟動</button><button type="button" disabled={busy} onClick={() => inventoryAction("review")}>進入覆核</button><button type="button" disabled={busy} onClick={() => inventoryAction("complete")}>完成</button><button type="button" disabled={busy} onClick={() => inventoryAction("cancel")}>取消</button></div></div>}
-      <form onSubmit={createHandoverRecord}><label>建立交接代碼<input required minLength={1} value={handoverCode} onChange={(event) => setHandoverCode(event.target.value)} /></label><label>接收人 UUID<input required value={recipientId} onChange={(event) => setRecipientId(event.target.value)} /></label><label>交接項目 JSON<textarea value={handoverItems} onChange={(event) => setHandoverItems(event.target.value)} /></label><button type="submit" disabled={busy}>建立交接草稿</button></form>
+      <form onSubmit={createHandoverRecord}><label>建立交接代碼<input required minLength={1} value={handoverCode} onChange={(event) => setHandoverCode(event.target.value)} /></label><PeoplePicker people={[]} siteId={siteId} value={recipientId} onChange={setRecipientId} /><label>接收人 UUID<input required value={recipientId} onChange={(event) => setRecipientId(event.target.value)} /></label><label>交接項目 JSON<textarea value={handoverItems} onChange={(event) => setHandoverItems(event.target.value)} /></label><button type="submit" disabled={busy}>建立交接草稿</button></form>
       <label>交接編號<input value={handoverId} onChange={(event) => setHandoverId(event.target.value)} placeholder="輸入交接 UUID" /></label>
       {handoverId && <><button type="button" disabled={busy} onClick={() => load("handover")}>查詢交接</button><HandoverExportPanel handoverId={handoverId} siteId={siteId} /></>}
       {handoverData && <div aria-label="交接狀態操作"><strong>狀態：{String(handoverData.status ?? "未知")}</strong><div><button type="button" disabled={busy} onClick={() => handoverAction("submit")}>提交</button><button type="button" disabled={busy} onClick={() => handoverAction("accept")}>接受</button><button type="button" disabled={busy} onClick={() => handoverAction("reject")}>拒絕</button><button type="button" disabled={busy} onClick={() => handoverAction("cancel")}>取消</button></div></div>}
