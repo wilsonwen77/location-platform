@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import Depends, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from api_host import db, security
 from modules.handover import application as handover_app
@@ -17,6 +17,7 @@ from modules.identity.application import VerifiedPrincipal
 from modules.authorization.application import require_capability
 from modules.authorization.adapters.sql import SqlCapabilityRepository
 from modules.authorization import domain as authorization_domain
+from modules.integration.csv_export import serialize_rows
 
 
 def _problem(status: int, code: str, detail: str = "") -> JSONResponse:
@@ -68,6 +69,21 @@ def register_handover_routes(app, require_principal) -> None:
                 return _problem(403, "PERMISSION_DENIED")
             handover = SqlHandoverReadRepository(conn).get(handover_id)
         return _problem(404, "HANDOVER_NOT_FOUND") if handover is None else handover_app.handover_contract(handover)
+
+    @app.get("/v1/handovers/{handover_id}/export.csv")
+    def export_handover_csv(handover_id: str, principal: VerifiedPrincipal = Depends(require_principal),
+                            site_id: Optional[str] = Query(default=None)):
+        if app.state.engine is None: return _problem(503, "HANDOVER_STORAGE_UNAVAILABLE", "資料庫尚未設定")
+        if not is_uuid(handover_id) or not is_uuid(site_id): return _problem(400, "VALIDATION_FAILED", "handover_id 與 site_id 必須是 UUID")
+        try:
+            with db.request_context(app.state.engine, principal) as conn:
+                require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id, capability_code="handover.record.manage", site_id=site_id)
+                handover = SqlHandoverReadRepository(conn).get(handover_id)
+            if handover is None: return _problem(404, "HANDOVER_NOT_FOUND")
+            rows = [{"handover_id": handover.id, "code": handover.code, "status": handover.status, "asset_id": item.asset_id,
+                     "condition_from": item.condition_from, "condition_to": item.condition_to, "discrepancy_note": item.discrepancy_note} for item in handover.items]
+            return Response(serialize_rows(rows, ("handover_id", "code", "status", "asset_id", "condition_from", "condition_to", "discrepancy_note")), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="handover-{handover.code}.csv"'})
+        except authorization_domain.PermissionDenied: return _problem(403, "PERMISSION_DENIED")
 
     @app.post("/v1/handovers/{handover_id}/cancel")
     def cancel_handover_route(

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import Depends, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from api_host import db, security
 from modules.identity.application import VerifiedPrincipal
@@ -19,6 +19,7 @@ from modules.inventory.domain import (ValidationError, is_uuid, ActorContext, Po
 from modules.authorization.application import require_capability
 from modules.authorization.adapters.sql import SqlCapabilityRepository
 from modules.authorization import domain as authorization_domain
+from modules.integration.csv_export import serialize_rows
 
 
 def _problem(status: int, code: str, detail: str = "") -> JSONResponse:
@@ -70,6 +71,21 @@ def register_inventory_routes(app, require_principal) -> None:
                 return _problem(403, "PERMISSION_DENIED")
             session = SqlInventoryReadRepository(conn).get(session_id)
         return _problem(404, "INVENTORY_SESSION_NOT_FOUND") if session is None else inventory_app.session_contract(session)
+
+    @app.get("/v1/inventory/sessions/{session_id}/export.csv")
+    def export_inventory_csv(session_id: str, principal: VerifiedPrincipal = Depends(require_principal),
+                             site_id: Optional[str] = Query(default=None)):
+        if app.state.engine is None: return _problem(503, "INVENTORY_STORAGE_UNAVAILABLE", "資料庫尚未設定")
+        if not is_uuid(session_id) or not is_uuid(site_id): return _problem(400, "VALIDATION_FAILED", "session_id 與 site_id 必須是 UUID")
+        try:
+            with db.request_context(app.state.engine, principal) as conn:
+                require_capability(SqlCapabilityRepository(conn), principal_id=principal.user_id, capability_code="inventory.session.manage", site_id=site_id)
+                session = SqlInventoryReadRepository(conn).get(session_id)
+            if session is None: return _problem(404, "INVENTORY_SESSION_NOT_FOUND")
+            rows = [{"session_id": session.id, "code": session.code, "status": session.status, "asset_id": item.asset_id,
+                     "result": item.result, "expected_zone_id": item.expected_zone_id, "observed_zone_id": item.observed_zone_id, "note": item.note} for item in session.items]
+            return Response(serialize_rows(rows, ("session_id", "code", "status", "asset_id", "result", "expected_zone_id", "observed_zone_id", "note")), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="inventory-{session.code}.csv"'})
+        except authorization_domain.PermissionDenied: return _problem(403, "PERMISSION_DENIED")
 
     def _load(conn, session_id: str):
         return SqlInventoryReadRepository(conn).get(session_id)
