@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
-from api_host import db, routes_auth_dev, routes_bindings, routes_civildefense, routes_navigation, routes_observations, routes_positions, routes_resources, routes_safety, security
+from api_host import db, routes_auth_dev, routes_bindings, routes_civildefense, routes_handover, routes_inventory, routes_navigation, routes_observations, routes_positions, routes_resources, routes_safety, security
 from modules.identity.application import VerifiedPrincipal
 from modules.identity.domain import AUTH_TOKEN_INVALID, AuthError, DenyReason
 
@@ -99,6 +99,8 @@ def create_app(
     # 受 require_principal 保護；未完整設定的入口殼經 require_principal 一律 fail-closed（401）。
     routes_resources.register_resource_routes(app, require_principal)
     routes_navigation.register_navigation_routes(app, require_principal)
+    routes_inventory.register_inventory_routes(app, require_principal)
+    routes_handover.register_handover_routes(app, require_principal)
 
     # PLATFORM-T06C：/v1/bindings（bind/terminate）。HMAC 金鑰未注入時路由自身 fail-closed（503）。
     routes_bindings.register_binding_routes(app, require_principal, app.state.bindings_hmac_key)
