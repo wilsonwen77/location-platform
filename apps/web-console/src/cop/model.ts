@@ -25,6 +25,8 @@ export interface LatestPositions {
   serverTime: string;
 }
 
+export type PositionDisplayState = "live" | "indoor" | "stale" | "unknown";
+
 const BANDS: QualityBand[] = ["excellent", "good", "fair", "poor", "stale"];
 
 function toNum(v: unknown): number | null {
@@ -85,4 +87,14 @@ export function qualityLabel(band: QualityBand): string {
 // 只有帶經緯度的點才能畫在 2D 世界地圖上（室內 local_x/y 另模式，規格 22 §一）。
 export function geoPositions(items: LivePosition[]): LivePosition[] {
   return items.filter((p) => p.latitude !== null && p.longitude !== null);
+}
+
+// 地圖顯示邊界：室內點不能硬轉成戶外經緯度；沒有新資料時要誠實顯示狀態。
+export function positionDisplayState(position: LivePosition): PositionDisplayState {
+  if (position.qualityBand === "stale" && position.latitude !== null && position.longitude !== null) {
+    return "stale";
+  }
+  if (position.latitude !== null && position.longitude !== null) return "live";
+  if (position.localX !== null && position.localY !== null) return "indoor";
+  return "unknown";
 }
