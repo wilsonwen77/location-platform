@@ -7,7 +7,7 @@ import { Protocol } from "pmtiles";
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
 import { CopApi, CopApiProblem } from "./api";
 import {
-  geoPositions, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
+  geoPositions, positionCoordinateLabel, positionDisplayState, qualityColor, qualityLabel, type LivePosition, type LatestPositions,
 } from "./model";
 import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
@@ -503,7 +503,9 @@ export function CopConsole({ token, siteIds }: Props) {
   const counts = {
     total: data?.items.length ?? 0,
     onMap: geo.length,
-    stale: (data?.items ?? []).filter((p) => p.qualityBand === "stale").length,
+    indoor: (data?.items ?? []).filter((p) => positionDisplayState(p) === "indoor").length,
+    stale: (data?.items ?? []).filter((p) => positionDisplayState(p) === "stale").length,
+    unknown: (data?.items ?? []).filter((p) => positionDisplayState(p) === "unknown").length,
   };
 
   return (
@@ -534,7 +536,9 @@ export function CopConsole({ token, siteIds }: Props) {
         <aside className="cop-side">
           <div className="cop-stat"><b>{counts.total}</b><span>追蹤中物件</span></div>
           <div className="cop-stat"><b>{counts.onMap}</b><span>地圖上可定位</span></div>
+          <div className="cop-stat"><b>{counts.indoor}</b><span>室內定位</span></div>
           <div className="cop-stat"><b>{counts.stale}</b><span>位置過期</span></div>
+          <div className="cop-stat"><b>{counts.unknown}</b><span>待補位置</span></div>
           <div className="cop-layer">
             <label className="cop-check"><input type="checkbox" checked={showShelters} onChange={(e) => setShowShelters(e.target.checked)} /> 防護圖層（避難所）</label>
             <div className="cop-legend">
@@ -635,7 +639,7 @@ export function CopConsole({ token, siteIds }: Props) {
                 <dt>時間</dt><dd>{new Date(selected.estimatedAt).toLocaleString()}</dd>
                 <dt>品質</dt><dd><span style={{ color: qualityColor(selected.qualityBand) }}>●</span> {qualityLabel(selected.qualityBand)}（{selected.qualityScore}）</dd>
                 <dt>來源</dt><dd>{selected.sourceType}{selected.simulated ? "（模擬）" : ""}</dd>
-                <dt>座標</dt><dd>{selected.latitude?.toFixed(5)}, {selected.longitude?.toFixed(5)}</dd>
+                <dt>座標</dt><dd>{positionCoordinateLabel(selected)}</dd>
               </dl>
             </div>
           )}

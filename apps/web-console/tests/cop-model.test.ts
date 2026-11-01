@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizeLatestPositions, positionDisplayState } from "../src/cop/model.ts";
+import { normalizeLatestPositions, positionCoordinateLabel, positionDisplayState } from "../src/cop/model.ts";
 
 test("室外座標且品質正常時顯示 live", () => {
   const [position] = normalizeLatestPositions({
@@ -37,4 +37,17 @@ test("沒有座標或資料過期時顯示 unknown 或 stale", () => {
     }],
   }).items;
   assert.equal(positionDisplayState(stale), "stale");
+});
+
+test("座標說明會依室外、室內、未知狀態顯示白話內容", () => {
+  const [outdoor, indoor, unknown] = normalizeLatestPositions({
+    items: [
+      { id: "p5", asset_id: "a5", latitude: 25.034, longitude: 121.5645, quality_band: "good" },
+      { id: "p6", asset_id: "a6", floor_id: "B1", local_x: 3.2, local_y: 8, quality_band: "good" },
+      { id: "p7", asset_id: "a7", quality_band: "stale" },
+    ],
+  }).items;
+  assert.equal(positionCoordinateLabel(outdoor), "25.03400, 121.56450");
+  assert.equal(positionCoordinateLabel(indoor), "室內 X=3.20, Y=8.00（B1）");
+  assert.equal(positionCoordinateLabel(unknown), "尚無可用座標");
 });

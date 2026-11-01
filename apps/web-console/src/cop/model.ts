@@ -98,3 +98,18 @@ export function positionDisplayState(position: LivePosition): PositionDisplaySta
   if (position.localX !== null && position.localY !== null) return "indoor";
   return "unknown";
 }
+
+/**
+ * 給詳情卡與無障礙文字使用的座標說明。
+ * 室內點只顯示 local 座標，未知時明確說明，避免把 null 顯示成 undefined。
+ */
+export function positionCoordinateLabel(position: LivePosition): string {
+  if (position.latitude !== null && position.longitude !== null) {
+    return `${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}`;
+  }
+  if (position.localX !== null && position.localY !== null) {
+    const floor = position.floorId ? `（${position.floorId}）` : "";
+    return `室內 X=${position.localX.toFixed(2)}, Y=${position.localY.toFixed(2)}${floor}`;
+  }
+  return "尚無可用座標";
+}
