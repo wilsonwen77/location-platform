@@ -50,6 +50,7 @@ PR = "a0000000-0000-0000-0000-0000000000a3"
 SITE_A1 = "50000000-0000-0000-0000-0000000000a1"
 SITE_A2 = "50000000-0000-0000-0000-0000000000a2"
 SITE_B1 = "50000000-0000-0000-0000-0000000000b1"
+FLOOR_A1_2F = "52000000-0000-0000-0000-0000000000a1"
 CTX_A_WIDE = "c0000000-0000-0000-0000-0000000a0001"
 CTX_A_PIN = "c0000000-0000-0000-0000-0000000a0002"
 CTX_B_WIDE = "c0000000-0000-0000-0000-0000000b0001"
@@ -172,6 +173,11 @@ INSERT INTO buildings (installation_id, tenant_id, site_id, code, name, display_
  ('{INST}','{TA}','{SITE_A1}','OLD','Old Building',5,'inactive'),
  ('{INST}','{TA}','{SITE_A2}','A2','Building A2',1,'active'),
  ('{INST}','{TB}','{SITE_B1}','B1','Building B1',1,'active');
+INSERT INTO floors (id, installation_id, tenant_id, site_id, code, name, level_number, scale_m_per_unit)
+VALUES ('{FLOOR_A1_2F}','{INST}','{TA}','{SITE_A1}','2F','二樓',2,1.0);
+INSERT INTO zones (installation_id, tenant_id, site_id, floor_id, code, name, zone_type, polygon_local)
+VALUES ('{INST}','{TA}','{SITE_A1}','{FLOOR_A1_2F}','LAB','實驗室','normal',
+        ST_GeomFromText('POLYGON((0 0,10 0,10 8,0 0))',0));
 """)
         record("seed 兩租戶、權限角色、三站點、五大樓", rc == 0,
                err[-160:] if rc != 0 else "")
@@ -234,6 +240,21 @@ INSERT INTO buildings (installation_id, tenant_id, site_id, code, name, display_
         record("ALLOW A1 清單依 display_order/code 排序",
                r.status_code == 200 and [item.get("code") for item in items] == ["OLD", "A", "B"],
                "status=%s codes=%s" % (r.status_code, [item.get("code") for item in items]))
+
+        r = client.get("/v1/floors/geometry?site_id=" + SITE_A1)
+        record("DENY 樓層幾何未登入 → 401", r.status_code == 401, "status=%s" % r.status_code)
+
+        r = client.get("/v1/floors/geometry?site_id=%s&floor_id=%s" % (SITE_A1, FLOOR_A1_2F), headers=ah)
+        floors = r.json().get("items", []) if r.status_code == 200 else []
+        record("ALLOW 樓層幾何回傳區域與尺寸",
+               r.status_code == 200 and len(floors) == 1 and floors[0].get("floor_id") == FLOOR_A1_2F
+               and floors[0].get("zones", [{}])[0].get("code") == "LAB"
+               and floors[0].get("width_m") == 10.0 and floors[0].get("height_m") == 8.0,
+               "status=%s floors=%s" % (r.status_code, len(floors)))
+
+        r = client.get("/v1/floors/geometry?site_id=" + SITE_A2, headers=apin)
+        record("DENY 樓層幾何跨站 → 403", r.status_code == 403,
+               "status=%s code=%s" % (r.status_code, r.json().get("code")))
 
         r = client.get("/v1/buildings?site_id=%s&status=active" % SITE_A1, headers=ah)
         items = r.json().get("items", []) if r.status_code == 200 else []
