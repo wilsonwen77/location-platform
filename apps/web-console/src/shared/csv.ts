@@ -1,0 +1,55 @@
+export type CsvRow = Record<string, string>;
+
+function splitCsvRecords(text: string): string[][] {
+  const source = text.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quoted) {
+      if (ch === '"' && source[i + 1] === '"') { field += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"' && field.length === 0) quoted = true;
+    else if (ch === ",") { row.push(field); field = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && source[i + 1] === "\n") i += 1;
+      row.push(field); field = "";
+      if (row.some((value) => value.length > 0)) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  if (quoted) throw new Error("CSV 引號未關閉");
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((value) => value.length > 0)) rows.push(row);
+  }
+  return rows;
+}
+
+export function parseCsv(text: string): CsvRow[] {
+  const rows = splitCsvRecords(text);
+  if (rows.length === 0) return [];
+  const headers = rows[0].map((header) => header.trim());
+  if (headers.some((header) => !header)) throw new Error("CSV 欄位名稱不可空白");
+  if (new Set(headers).size !== headers.length) throw new Error("CSV 欄位名稱不可重複");
+  return rows.slice(1).map((values, index) => {
+    if (values.length !== headers.length) throw new Error(`CSV 第 ${index + 2} 列欄位數不符`);
+    return Object.fromEntries(headers.map((header, i) => [header, values[i]]));
+  });
+}
+
+function csvCell(value: unknown): string {
+  const text = value == null ? "" : String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+export function serializeCsv(rows: readonly Record<string, unknown>[], columns?: readonly string[]): string {
+  const keys = columns ? [...columns] : [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  if (keys.length === 0) return "";
+  const lines = [keys.map(csvCell).join(",")];
+  for (const row of rows) lines.push(keys.map((key) => csvCell(row[key])).join(","));
+  return `${lines.join("\r\n")}\r\n`;
+}

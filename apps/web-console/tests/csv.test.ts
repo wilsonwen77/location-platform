@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { parseCsv, serializeCsv } from "../src/shared/csv.ts";
+
+test("CSV 可處理中文、逗號、換行與雙引號", () => {
+  const csv = serializeCsv([{ name: "北區,一樓", note: "他說\"已到\"\n待確認" }], ["name", "note"]);
+  assert.deepEqual(parseCsv(csv), [{ name: "北區,一樓", note: "他說\"已到\"\n待確認" }]);
+});
+
+test("CSV 可讀取 BOM、CRLF，並拒絕欄位數錯誤", () => {
+  assert.deepEqual(parseCsv("\uFEFFid,name\r\n1,測試\r\n"), [{ id: "1", name: "測試" }]);
+  assert.throws(() => parseCsv("id,name\n1\n"), /欄位數不符/);
+});
+
+test("CSV 拒絕重複或空白欄位名稱", () => {
+  assert.throws(() => parseCsv("id,id\n1,2\n"), /不可重複/);
+  assert.throws(() => parseCsv("id,\n1,2\n"), /不可空白/);
+});

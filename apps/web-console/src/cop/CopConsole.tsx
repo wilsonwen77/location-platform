@@ -11,6 +11,7 @@ import {
 } from "./model";
 import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
+import { parseCsv, serializeCsv, type CsvRow } from "../shared/csv";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 
@@ -96,6 +97,9 @@ export function CopConsole({ token, siteIds }: Props) {
   const [searchResults, setSearchResults] = useState<{ name: string; address: string; district: string; capacity?: number; lng: number; lat: number }[]>([]);
   const [shelterView, setShelterView] = useState<"cluster" | "heat">("cluster");
   const [now, setNow] = useState<Date>(() => new Date()); // HUD 即時時鐘
+  const [importPreview, setImportPreview] = useState<CsvRow[] | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   // HUD 時鐘每秒更新
   useEffect(() => {
@@ -505,6 +509,36 @@ export function CopConsole({ token, siteIds }: Props) {
   useEffect(() => {
     if (!indoorFloors.includes(selectedFloorId)) setSelectedFloorId(indoorFloors[0] ?? "");
   }, [indoorFloors.join("|"), selectedFloorId]);
+
+  function exportPositions() {
+    if (!data || data.items.length === 0) return;
+    const rows = data.items.map((p) => ({
+      id: p.id, asset_id: p.assetId, estimated_at: p.estimatedAt, source_type: p.sourceType,
+      latitude: p.latitude, longitude: p.longitude, floor_id: p.floorId,
+      local_x: p.localX, local_y: p.localY, zone_id: p.zoneId,
+      accuracy_m: p.accuracyM, quality_score: p.qualityScore, quality_band: p.qualityBand,
+      simulated: p.simulated,
+    }));
+    const blob = new Blob(["\uFEFF", serializeCsv(rows)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `positions-${siteId}-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function previewImport(file: File | undefined) {
+    if (!file) return;
+    try {
+      const rows = parseCsv(await file.text());
+      setImportPreview(rows);
+      setImportError(null);
+    } catch (e) {
+      setImportPreview(null);
+      setImportError(e instanceof Error ? e.message : "CSV 格式錯誤");
+    }
+  }
   const counts = {
     total: data?.items.length ?? 0,
     onMap: geo.length,
@@ -544,6 +578,15 @@ export function CopConsole({ token, siteIds }: Props) {
           <div className="cop-stat"><b>{counts.indoor}</b><span>室內定位</span></div>
           <div className="cop-stat"><b>{counts.stale}</b><span>位置過期</span></div>
           <div className="cop-stat"><b>{counts.unknown}</b><span>待補位置</span></div>
+          <div className="cop-layer">
+            <div className="cop-sim">
+              <button disabled={!data || data.items.length === 0} onClick={exportPositions}>匯出目前定位 CSV</button>
+              <button onClick={() => importInputRef.current?.click()}>匯入 CSV 預覽</button>
+              <input ref={importInputRef} hidden type="file" accept=".csv,text/csv" onChange={(e) => { void previewImport(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+            </div>
+            {importPreview && <p className="cop-note">已讀取 {importPreview.length} 筆 CSV，現在只做預覽，尚未寫入後端。</p>}
+            {importError && <p className="cop-error" role="alert">CSV 匯入失敗：{importError}</p>}
+          </div>
           {indoorFloors.length > 0 && (
             <div className="cop-layer">
               <label className="cop-district">室內樓層
