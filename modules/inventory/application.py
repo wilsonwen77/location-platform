@@ -42,5 +42,18 @@ def session_contract(session: InventorySession) -> dict:
     }
 
 
+def parse_count_request(body: object) -> dict:
+    """檢查 HTTP 請求外形；不在這裡替使用者補造資產或位置。"""
+    if not isinstance(body, dict):
+        raise ValueError("清點請求必須是 JSON object")
+    required = ("session_id", "code", "scope_zone_ids", "cutoff_at", "created_at")
+    missing = [key for key in required if key not in body]
+    if missing:
+        raise ValueError("缺少欄位：" + ",".join(missing))
+    if not isinstance(body["scope_zone_ids"], list):
+        raise ValueError("scope_zone_ids 必須是陣列")
+    return {key: body[key] for key in required} | {"active_assets": body.get("active_assets", [])}
+
+
 __all__ = ["start_count", "classify_asset", "review_asset", "finish_count", "session_contract",
            "evaluate_return_state", "start_inventory_session", "to_review"]

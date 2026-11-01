@@ -10,3 +10,4 @@ export function bootstrap(): string {
 export * from "./platform/contracts";
 export * from "./features/location/service";
 export * from "./features/sos/queue";
+export * from "./platform/memory-queue";

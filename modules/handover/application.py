@@ -37,5 +37,15 @@ def handover_contract(handover: Handover) -> dict:
     }
 
 
-__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover", "handover_contract",
+def parse_handover_request(body: object) -> dict:
+    if not isinstance(body, dict):
+        raise ValueError("交接請求必須是 JSON object")
+    required = ("handover_id", "code", "from_user_id", "to_user_id", "shift_label", "created_at")
+    missing = [key for key in required if key not in body]
+    if missing:
+        raise ValueError("缺少欄位：" + ",".join(missing))
+    return {key: body[key] for key in required} | {"inventory_session_id": body.get("inventory_session_id")}
+
+
+__all__ = ["create_shift_handover", "submit_shift_handover", "accept_shift_handover", "handover_contract", "parse_handover_request",
            "reject_handover", "cancel_handover", "PositionSnapshot"]
