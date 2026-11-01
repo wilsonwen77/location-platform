@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseCsv, serializeCsv } from "../src/shared/csv.ts";
+import { parseCsv, requireCsvColumns, serializeCsv } from "../src/shared/csv.ts";
 
 test("CSV 可處理中文、逗號、換行與雙引號", () => {
   const csv = serializeCsv([{ name: "北區,一樓", note: "他說\"已到\"\n待確認" }], ["name", "note"]);
@@ -16,4 +16,10 @@ test("CSV 可讀取 BOM、CRLF，並拒絕欄位數錯誤", () => {
 test("CSV 拒絕重複或空白欄位名稱", () => {
   assert.throws(() => parseCsv("id,id\n1,2\n"), /不可重複/);
   assert.throws(() => parseCsv("id,\n1,2\n"), /不可空白/);
+});
+
+test("CSV 匯入可以先檢查必要欄位", () => {
+  const rows = parseCsv("asset_id,estimated_at\na1,2026-11-01T12:00:00Z\n");
+  requireCsvColumns(rows, ["asset_id", "estimated_at"]);
+  assert.throws(() => requireCsvColumns(rows, ["asset_id", "latitude"]), /缺少必要欄位/);
 });

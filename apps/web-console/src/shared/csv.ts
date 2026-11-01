@@ -41,6 +41,12 @@ export function parseCsv(text: string): CsvRow[] {
   });
 }
 
+export function requireCsvColumns(rows: readonly CsvRow[], required: readonly string[]): void {
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const missing = required.filter((column) => !headers.includes(column));
+  if (missing.length > 0) throw new Error(`CSV 缺少必要欄位：${missing.join("、")}`);
+}
+
 function csvCell(value: unknown): string {
   const text = value == null ? "" : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;

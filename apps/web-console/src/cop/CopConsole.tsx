@@ -11,7 +11,7 @@ import {
 } from "./model";
 import { SHELTER_COLORS, SHELTER_LABELS } from "./shelters";
 import { SAMPLE_DEPLOYMENT, SAMPLE_PLANNED, ASSET_META, ASSET_KINDS, routePosition, type AssetKind } from "./deployment";
-import { parseCsv, serializeCsv, type CsvRow } from "../shared/csv";
+import { parseCsv, requireCsvColumns, serializeCsv, type CsvRow } from "../shared/csv";
 
 const POLL_MS = 10_000; // 規格 05 W02：WebSocket 未上線前以 10 秒輪詢備援
 
@@ -532,6 +532,7 @@ export function CopConsole({ token, siteIds }: Props) {
     if (!file) return;
     try {
       const rows = parseCsv(await file.text());
+      requireCsvColumns(rows, ["asset_id", "estimated_at"]);
       setImportPreview(rows);
       setImportError(null);
     } catch (e) {
