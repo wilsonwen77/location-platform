@@ -552,6 +552,18 @@ export function CopConsole({ token, siteIds }: Props) {
                 </select>
               </label>
               <p className="cop-note">{selectedFloorId} 目前有 {selectedFloorPositions.length} 個室內定位點；2D 戶外地圖不會把它們畫成 GPS。</p>
+              {selectedFloorPositions.length > 0 && (
+                <ul className="cop-searchres" aria-label={`${selectedFloorId} 室內定位物件`}>
+                  {selectedFloorPositions.slice(0, 20).map((p) => (
+                    <li key={p.id}>
+                      <button onClick={() => setSelected(p)}>
+                        <b>{p.assetId || "未命名物件"}</b>
+                        <small>{positionCoordinateLabel(p)}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           <div className="cop-layer">
