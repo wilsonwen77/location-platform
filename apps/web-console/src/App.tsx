@@ -13,6 +13,9 @@ import type { SceneCode } from "./scenes/model";
 import { getSceneConfig } from "./scenes/model";
 import { Scene3DPreview } from "./scene3d/Scene3DPreview";
 import { resolveScene3D } from "./scene3d/model";
+import { Scene3DStatus } from "./scene3d/Scene3DStatus.tsx";
+import { ScenePanelsSummary } from "./scenes/ScenePanelsSummary.tsx";
+import { OperationsWorkspace } from "./operations/OperationsWorkspace.tsx";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -53,7 +56,7 @@ export default function App() {
   const [approvalReason, setApprovalReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: string; text: string } | null>(null);
-  const [workspaceModule, setWorkspaceModule] = useState<"roles" | "safety" | "safety-ops" | "cop" | "civildef" | "scenes">("roles");
+  const [workspaceModule, setWorkspaceModule] = useState<"roles" | "safety" | "safety-ops" | "cop" | "civildef" | "scenes" | "operations">("roles");
   const [sceneCode, setSceneCode] = useState<SceneCode>("hospital");
   const [mode, setMode] = useState<"design" | "assign">("design");
   const [assignment, setAssignment] = useState({ tenantId: "", principalId: "", roleCode: "", siteId: "", validUntil: "", reason: "" });
@@ -229,9 +232,10 @@ export default function App() {
       {canViewCop(currentUser) && <button aria-current={workspaceModule === "cop" ? "page" : undefined} onClick={() => setWorkspaceModule("cop")}><span>04</span>區域防護地圖</button>}
       {canViewCop(currentUser) && <button aria-current={workspaceModule === "civildef" ? "page" : undefined} onClick={() => setWorkspaceModule("civildef")}><span>05</span>民防疏散演示</button>}
       <button aria-current={workspaceModule === "scenes" ? "page" : undefined} onClick={() => setWorkspaceModule("scenes")}><span>06</span>場景與樓層預覽</button>
+      <button aria-current={workspaceModule === "operations" ? "page" : undefined} onClick={() => setWorkspaceModule("operations")}><span>07</span>清點與交接</button>
     </nav>
 
-    {workspaceModule === "civildef" && canViewCop(currentUser) ? <CivilDefDemo key={`civildef:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "cop" && canViewCop(currentUser) ? <CopConsole key={`cop:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety-ops" ? <SafetyWorkspace key={`ops:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "scenes" ? <section className="workspace" aria-label="場景與樓層預覽"><div className="editor"><div className="section-heading"><span>場景選擇</span><strong>{getSceneConfig(sceneCode).label}</strong></div><SceneSwitcher active={sceneCode} onChange={setSceneCode} /><p>{getSceneConfig(sceneCode).enabledPanels.join("、")}</p></div><Scene3DPreview state={resolveScene3D(false, "full", false)} floor="1F" nextFloor="2F" /></section> : <><nav className="mode-switch" aria-label="角色管理工作">
+    {workspaceModule === "civildef" && canViewCop(currentUser) ? <CivilDefDemo key={`civildef:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "cop" && canViewCop(currentUser) ? <CopConsole key={`cop:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety-ops" ? <SafetyWorkspace key={`ops:${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "safety" ? <SafetyConsole key={`${currentUser.tenant_id}:${token}`} token={token} siteIds={currentUser.site_ids} /> : workspaceModule === "operations" ? <OperationsWorkspace siteId={currentUser.site_ids[0] ?? ""} /> : workspaceModule === "scenes" ? <section className="workspace" aria-label="場景與樓層預覽"><div className="editor"><div className="section-heading"><span>場景選擇</span><strong>{getSceneConfig(sceneCode).label}</strong></div><SceneSwitcher active={sceneCode} onChange={setSceneCode} /><ScenePanelsSummary code={sceneCode} /></div><div><Scene3DStatus state={resolveScene3D(false, "full", false)} /><Scene3DPreview state={resolveScene3D(false, "full", false)} floor="1F" nextFloor="2F" /></div></section> : <><nav className="mode-switch" aria-label="角色管理工作">
       <button aria-current={mode === "design" ? "page" : undefined} onClick={() => setMode("design")}>設計／啟用</button>
       <button aria-current={mode === "assign" ? "page" : undefined} onClick={() => setMode("assign")}>指派／撤銷</button>
     </nav>
