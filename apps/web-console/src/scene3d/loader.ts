@@ -1,4 +1,4 @@
-import { validateScene3DAsset, type Scene3DAssetManifest } from "./asset-manifest";
+import { validateScene3DAsset, type Scene3DAssetManifest } from "./asset-manifest.ts";
 
 export type AssetFetcher = (url: string) => Promise<ArrayBuffer>;
 export type AssetLoaderResult = { manifest: Scene3DAssetManifest; bytes: number; verified: false | "manifest-only" };

@@ -1,4 +1,4 @@
-import { sceneCodes, getSceneConfig, type SceneCode, type SceneConfig } from "./model";
+import { sceneCodes, getSceneConfig, type SceneCode, type SceneConfig } from "./model.ts";
 
 export type SceneRoute = { path: string; scene: SceneConfig };
 
