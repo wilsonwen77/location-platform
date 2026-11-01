@@ -49,7 +49,7 @@ class SqlAssetRepository:
         return bool(val)
 
     def list_assets(self, *, site_id: str, status: Optional[str],
-                    after_id: Optional[str], limit: int) -> List[Asset]:
+                    asset_type: Optional[str], after_id: Optional[str], limit: int) -> List[Asset]:
         sql = (
             "SELECT " + _COLS + " FROM assets "
             "WHERE site_id = CAST(:site_id AS uuid) AND deleted_at IS NULL"
@@ -58,6 +58,9 @@ class SqlAssetRepository:
         if status is not None:
             sql += " AND status = :status"
             params["status"] = status
+        if asset_type is not None:
+            sql += " AND asset_type = :asset_type"
+            params["asset_type"] = asset_type
         if after_id is not None:
             sql += " AND id > CAST(:after_id AS uuid)"
             params["after_id"] = after_id

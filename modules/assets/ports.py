@@ -16,7 +16,7 @@ class AssetRepository(Protocol):
         ...
 
     def list_assets(self, *, site_id: str, status: Optional[str],
-                    after_id: Optional[str], limit: int) -> List[Asset]:
+                    asset_type: Optional[str], after_id: Optional[str], limit: int) -> List[Asset]:
         ...
 
     def create_asset(self, data: CreateAssetData) -> Asset:

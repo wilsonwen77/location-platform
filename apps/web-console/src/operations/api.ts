@@ -9,6 +9,10 @@ async function request<T>(path: string, options: OperationApiOptions, init?: Req
 export function getInventorySession(id: string, options: OperationApiOptions) { return request<Record<string, unknown>>(`/v1/inventory/sessions/${encodeURIComponent(id)}`, options); }
 export function getHandover(id: string, options: OperationApiOptions) { return request<Record<string, unknown>>(`/v1/handovers/${encodeURIComponent(id)}`, options); }
 export function listAssets(options: OperationApiOptions, query = "") { return request<{ items: Array<Record<string, unknown>> }>(`/v1/assets${query ? `?q=${encodeURIComponent(query)}` : ""}`, options); }
+export async function listPeople(options: OperationApiOptions, query = "") {
+  const suffix = query ? `&q=${encodeURIComponent(query)}` : "";
+  return request<{ items: Array<Record<string, unknown>> }>(`/v1/assets?asset_type=person${suffix}`, options);
+}
 export function createInventorySession(body: Record<string, unknown>, options: OperationApiOptions) { return request<Record<string, unknown>>("/v1/inventory/sessions", options, { method: "POST", body: JSON.stringify(body) }); }
 export function createHandover(body: Record<string, unknown>, options: OperationApiOptions) { return request<Record<string, unknown>>("/v1/handovers", options, { method: "POST", body: JSON.stringify(body) }); }
 function mutate(path: string, version: number, options: OperationApiOptions, body: Record<string, unknown> = {}) {

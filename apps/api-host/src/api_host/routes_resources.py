@@ -86,6 +86,7 @@ def register_resource_routes(app, require_principal) -> None:
         principal: VerifiedPrincipal = Depends(require_principal),
         site_id: Optional[str] = Query(default=None),
         status: Optional[str] = Query(default=None),
+        asset_type: Optional[str] = Query(default=None),
     ):
         if not facilities_domain.is_uuid(site_id):
             return _problem(400, "VALIDATION_FAILED", "site_id query 必須是 UUID")
@@ -201,7 +202,7 @@ def register_resource_routes(app, require_principal) -> None:
                     SqlCapabilityRepository(conn), principal_id=principal.user_id,
                     capability_code="assets.asset.read", site_id=site_id)
                 return assets_app.list_assets(
-                    SqlAssetRepository(conn), site_id=site_id, status=status,
+                    SqlAssetRepository(conn), site_id=site_id, status=status, asset_type=asset_type,
                     cursor=cursor, limit=limit,
                 )
         except Exception as exc:  # noqa: BLE001

@@ -23,6 +23,7 @@ from .domain import (
     parse_if_match,
     validate_create,
     validate_update,
+    ASSET_TYPES,
 )
 from .ports import AssetRepository
 
@@ -52,13 +53,15 @@ def _decode_cursor(cursor: Optional[str]) -> Optional[str]:
 
 
 def list_assets(repo: AssetRepository, *, site_id: str, status: Optional[str],
-                cursor: Optional[str], limit: int) -> Dict[str, Any]:
+                asset_type: Optional[str], cursor: Optional[str], limit: int) -> Dict[str, Any]:
     if not is_uuid(site_id):
         raise ValidationError("site_id 必須是 UUID")
     if not repo.site_in_scope(site_id):
         raise ScopeDenied()
+    if asset_type is not None and asset_type not in ASSET_TYPES:
+        raise ValidationError("asset_type 不在列舉")
     after_id = _decode_cursor(cursor)
-    rows = repo.list_assets(site_id=site_id, status=status, after_id=after_id, limit=limit + 1)
+    rows = repo.list_assets(site_id=site_id, status=status, asset_type=asset_type, after_id=after_id, limit=limit + 1)
     more = len(rows) > limit
     items = rows[:limit]
     page: Dict[str, Any] = {"items": [a.to_contract() for a in items]}
