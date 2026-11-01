@@ -73,6 +73,7 @@
 
 **Files:**
 - Modify: `apps/web-console/src/cop/model.ts`, `apps/web-console/src/cop/api.ts`, `apps/web-console/src/cop/CopConsole.tsx`
+- Add: `apps/web-console/src/cop/FloorPlan2D.tsx`（只負責已驗證樓層幾何的 2D 呈現）
 - Modify: `apps/web-console/src/civildef/model.ts`, `apps/web-console/src/civildef/api.ts` only for shared map contracts
 - CSV 不屬於本 Task 2；若地圖需要匯入／匯出，只能呼叫 Task 1 的 shared CSV utility。
 - Test: `apps/web-console/src/**/*.test.*` or existing web test locations
