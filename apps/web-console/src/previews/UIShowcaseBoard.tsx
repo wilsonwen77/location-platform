@@ -23,7 +23,8 @@ const governanceModes: Record<GovernanceKey, { label: string; note: string }> = 
 export function UIShowcaseBoard() {
   const [theme, setTheme] = useState<ThemeKey>("care");
   const [time, setTime] = useState<TimeKey>("day");
-  const [surface, setSurface] = useState<SurfaceKey>("light");
+  // Google 白底是目前展示板的預設，其他配色仍可在右上角切換。
+  const [surface, setSurface] = useState<SurfaceKey>("google");
   const [scene, setScene] = useState("長照中心");
   const [navMode, setNavMode] = useState("室內");
   const [governance, setGovernance] = useState<GovernanceKey>("operations");
