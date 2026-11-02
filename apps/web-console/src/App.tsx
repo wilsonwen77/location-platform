@@ -18,6 +18,7 @@ import { ScenePanelsSummary } from "./scenes/ScenePanelsSummary.tsx";
 import { OperationsWorkspace } from "./operations/OperationsWorkspace.tsx";
 import { LocaleSwitcher } from "./i18n/LocaleSwitcher.tsx";
 import { localeText, normalizeLocale, type Locale } from "./i18n/catalog.ts";
+import { CareOverviewPreview } from "./previews/CareOverviewPreview.tsx";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -47,6 +48,9 @@ function StatusMessage({ message }: { message: { tone: string; text: string } | 
 }
 
 export default function App() {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "care") {
+    return <CareOverviewPreview />;
+  }
   const [token, setToken] = useState("");
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [workspaceTenantId, setWorkspaceTenantId] = useState<string | null>(null);
