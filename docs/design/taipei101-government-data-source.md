@@ -52,3 +52,17 @@
 - 不抓取或重製未授權的 Google 室內圖、商場內部圖或私人資料。
 - 不把示範座標、合成樓層與真實定位混在一起。
 - 不在沒有來源與版本紀錄時宣稱「政府模型已完成接入」。
+
+## 更新紀錄
+
+### 2026-11-02｜來源檢查機制落版
+
+- 建立來源清單：`data/government-scene-sources/taipei101.sources.json`。
+- 建立每週檢查工具：`scripts/check-government-scene-sources.mjs`。
+- 建立最近一次檢查報告：`data/government-scene-sources/taipei101.latest-check.json`。
+- 檢查結果：臺北市 I3S HTTP 200；國土測繪中心公告頁 HTTP 200；台北101室內模型維持 `authorization-required`。
+- 更新策略：`metadata-first`、不自動覆蓋正式資料、保留上一版、更新後先驗證。
+- 前端展示板已加入「台北101資料來源狀態」區塊。
+- 建置與 Web Console 測試：78 項通過。
+- 交付 commit：`ddf6c12`。
+- 尚未完成：作業系統／CI 每週排程、真正 3D 引擎接入、台北101室內模型授權。
