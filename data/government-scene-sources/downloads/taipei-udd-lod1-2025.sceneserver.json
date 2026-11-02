@@ -1,0 +1,542 @@
+{
+ "serviceName": "LOD1_2025",
+ "serviceItemId": "25d18bf3842b42d9a2b901a35280a28e",
+ "serviceVersion": "1.10",
+ "layers": [
+  {
+   "id": 0,
+   "version": "Build_114MP",
+   "name": "Build_114MP",
+   "layerType": "3DObject",
+   "fullExtent": {
+    "spatialReference": {
+     "wkid": 4326,
+     "latestWkid": 4326,
+     "vcsWkid": 5773,
+     "latestVcsWkid": 5773
+    },
+    "xmin": 121.45085932107777,
+    "xmax": 121.66623767392747,
+    "ymin": 24.962459209828758,
+    "ymax": 25.208878164138522,
+    "zmin": 0,
+    "zmax": 18361
+   },
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326,
+    "vcsWkid": 5773,
+    "latestVcsWkid": 5773
+   },
+   "alias": "Build_114MP",
+   "serviceUpdateTimeStamp": {"lastUpdate": 1786444381000},
+   "capabilities": [
+    "View",
+    "Query"
+   ],
+   "store": {
+    "profile": "meshpyramids",
+    "version": "1.10",
+    "resourcePattern": [
+     "Geometry",
+     "Texture",
+     "Attributes"
+    ],
+    "rootNode": "./nodes/root",
+    "extent": [
+     121.45085932107777,
+     24.962459209828758,
+     121.66623767392747,
+     25.208878164138522
+    ],
+    "indexCRS": "http://www.opengis.net/def/crs/EPSG/0/4326",
+    "vertexCRS": "http://www.opengis.net/def/crs/EPSG/0/4326",
+    "normalReferenceFrame": "east-north-up",
+    "lodType": "MeshPyramid",
+    "lodModel": "node-switching",
+    "defaultGeometrySchema": {
+     "header": [
+      {
+       "property": "vertexCount",
+       "type": "UInt32"
+      },
+      {
+       "property": "featureCount",
+       "type": "UInt32"
+      }
+     ],
+     "topology": "PerAttributeArray",
+     "ordering": [
+      "position",
+      "normal",
+      "uv0",
+      "color"
+     ],
+     "vertexAttributes": {
+      "position": {
+       "valueType": "Float32",
+       "valuesPerElement": 3
+      },
+      "normal": {
+       "valueType": "Float32",
+       "valuesPerElement": 3
+      },
+      "uv0": {
+       "valueType": "Float32",
+       "valuesPerElement": 2
+      },
+      "color": {
+       "valueType": "UInt8",
+       "valuesPerElement": 4
+      }
+     },
+     "featureAttributeOrder": [
+      "id",
+      "faceRange"
+     ],
+     "featureAttributes": {
+      "id": {
+       "valueType": "UInt64",
+       "valuesPerElement": 1
+      },
+      "faceRange": {
+       "valueType": "UInt32",
+       "valuesPerElement": 2
+      }
+     }
+    }
+   },
+   "fields": [
+    {
+     "name": "OBJECTID",
+     "type": "esriFieldTypeOID",
+     "alias": "OBJECTID"
+    },
+    {
+     "name": "BuildType",
+     "type": "esriFieldTypeString",
+     "alias": "BuildType"
+    },
+    {
+     "name": "Label",
+     "type": "esriFieldTypeString",
+     "alias": "Label"
+    },
+    {
+     "name": "H",
+     "type": "esriFieldTypeDouble",
+     "alias": "H"
+    },
+    {
+     "name": "BUILD_GE",
+     "type": "esriFieldTypeDouble",
+     "alias": "BUILD_GE"
+    },
+    {
+     "name": "BUILD_RE",
+     "type": "esriFieldTypeDouble",
+     "alias": "BUILD_RE"
+    }
+   ],
+   "attributeStorageInfo": [
+    {
+     "key": "f_0",
+     "name": "OBJECTID",
+     "header": [
+      {
+       "property": "count",
+       "valueType": "UInt32"
+      }
+     ],
+     "ordering": [
+      "attributeValues"
+     ],
+     "attributeValues": {
+      "valueType": "Oid32",
+      "valuesPerElement": 1
+     }
+    },
+    {
+     "key": "f_1",
+     "name": "BuildType",
+     "header": [
+      {
+       "property": "count",
+       "valueType": "UInt32"
+      },
+      {
+       "property": "attributeValuesByteCount",
+       "valueType": "UInt32"
+      }
+     ],
+     "ordering": [
+      "attributeByteCounts",
+      "attributeValues"
+     ],
+     "attributeByteCounts": {
+      "valueType": "UInt32",
+      "valuesPerElement": 1
+     },
+     "attributeValues": {
+      "valueType": "String",
+      "valuesPerElement": 1,
+      "encoding": "UTF-8"
+     }
+    },
+    {
+     "key": "f_2",
+     "name": "Label",
+     "header": [
+      {
+       "property": "count",
+       "valueType": "UInt32"
+      },
+      {
+       "property": "attributeValuesByteCount",
+       "valueType": "UInt32"
+      }
+     ],
+     "ordering": [
+      "attributeByteCounts",
+      "attributeValues"
+     ],
+     "attributeByteCounts": {
+      "valueType": "UInt32",
+      "valuesPerElement": 1
+     },
+     "attributeValues": {
+      "valueType": "String",
+      "valuesPerElement": 1,
+      "encoding": "UTF-8"
+     }
+    },
+    {
+     "key": "f_3",
+     "name": "H",
+     "header": [
+      {
+       "property": "count",
+       "valueType": "UInt32"
+      }
+     ],
+     "ordering": [
+      "attributeValues"
+     ],
+     "attributeValues": {
+      "valueType": "Float64",
+      "valuesPerElement": 1
+     }
+    },
+    {
+     "key": "f_4",
+     "name": "BUILD_GE",
+     "header": [
+      {
+       "property": "count",
+       "valueType": "UInt32"
+      }
+     ],
+     "ordering": [
+      "attributeValues"
+     ],
+     "attributeValues": {
+      "valueType": "Float64",
+      "valuesPerElement": 1
+     }
+    },
+    {
+     "key": "f_5",
+     "name": "BUILD_RE",
+     "header": [
+      {
+       "property": "count",
+       "valueType": "UInt32"
+      }
+     ],
+     "ordering": [
+      "attributeValues"
+     ],
+     "attributeValues": {
+      "valueType": "Float64",
+      "valuesPerElement": 1
+     }
+    }
+   ],
+   "statisticsInfo": [
+    {
+     "key": "f_1",
+     "name": "BuildType",
+     "href": "./statistics/f_1/0"
+    },
+    {
+     "key": "f_2",
+     "name": "Label",
+     "href": "./statistics/f_2/0"
+    },
+    {
+     "key": "f_3",
+     "name": "H",
+     "href": "./statistics/f_3/0"
+    },
+    {
+     "key": "f_4",
+     "name": "BUILD_GE",
+     "href": "./statistics/f_4/0"
+    },
+    {
+     "key": "f_5",
+     "name": "BUILD_RE",
+     "href": "./statistics/f_5/0"
+    }
+   ],
+   "heightModelInfo": {
+    "heightModel": "gravity_related_height",
+    "vertCRS": "EGM96_height",
+    "heightUnit": "meter"
+   },
+   "drawingInfo": {
+    "renderer": {
+     "type": "simple",
+     "symbol": {
+      "type": "MeshSymbol3D",
+      "symbolLayers": [
+       {
+        "type": "Fill",
+        "material": {
+         "color": [
+          255,
+          255,
+          255
+         ],
+         "transparency": 0,
+         "colorMixMode": "multiply"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "popupInfo": {
+    "title": "{expression/displayExp}",
+    "showLastEditInfo": false,
+    "mediaInfos": [],
+    "popupElements": [
+     {
+      "fieldInfos": [
+       {
+        "fieldName": "BuildType",
+        "isEditable": true,
+        "visible": true,
+        "label": "建物類型"
+       },
+       {
+        "fieldName": "Label",
+        "isEditable": true,
+        "visible": true,
+        "label": "樓層註記"
+       },
+       {
+        "fieldName": "H",
+        "isEditable": true,
+        "format": {
+         "places": 6,
+         "digitSeparator": false
+        },
+        "fieldFormat": {
+         "type": "number",
+         "maximumFractionDigits": 6,
+         "useGrouping": "never"
+        },
+        "visible": true,
+        "label": "建物高度(米)"
+       },
+       {
+        "fieldName": "BUILD_GE",
+        "isEditable": true,
+        "format": {
+         "places": 6,
+         "digitSeparator": false
+        },
+        "fieldFormat": {
+         "type": "number",
+         "maximumFractionDigits": 6,
+         "useGrouping": "never"
+        },
+        "visible": true,
+        "label": "出入口高程(米)"
+       },
+       {
+        "fieldName": "BUILD_RE",
+        "isEditable": true,
+        "format": {
+         "places": 6,
+         "digitSeparator": false
+        },
+        "fieldFormat": {
+         "type": "number",
+         "maximumFractionDigits": 6,
+         "useGrouping": "never"
+        },
+        "visible": true,
+        "label": "屋頂高程(米)"
+       }
+      ],
+      "type": "fields"
+     }
+    ],
+    "fieldInfos": [
+     {
+      "fieldName": "BuildType",
+      "isEditable": true,
+      "visible": true,
+      "label": "建物類型"
+     },
+     {
+      "fieldName": "Label",
+      "isEditable": true,
+      "visible": true,
+      "label": "樓層註記"
+     },
+     {
+      "fieldName": "H",
+      "isEditable": true,
+      "format": {
+       "places": 6,
+       "digitSeparator": false
+      },
+      "fieldFormat": {
+       "type": "number",
+       "maximumFractionDigits": 6,
+       "useGrouping": "never"
+      },
+      "visible": true,
+      "label": "建物高度(米)"
+     },
+     {
+      "fieldName": "BUILD_GE",
+      "isEditable": true,
+      "format": {
+       "places": 6,
+       "digitSeparator": false
+      },
+      "fieldFormat": {
+       "type": "number",
+       "maximumFractionDigits": 6,
+       "useGrouping": "never"
+      },
+      "visible": true,
+      "label": "出入口高程(米)"
+     },
+     {
+      "fieldName": "BUILD_RE",
+      "isEditable": true,
+      "format": {
+       "places": 6,
+       "digitSeparator": false
+      },
+      "fieldFormat": {
+       "type": "number",
+       "maximumFractionDigits": 6,
+       "useGrouping": "never"
+      },
+      "visible": true,
+      "label": "屋頂高程(米)"
+     }
+    ],
+    "expressionInfos": [
+     {
+      "title": "Display Expression",
+      "name": "displayExp",
+      "returnType": "string",
+      "expression": "\"114年版積木模型\""
+     }
+    ]
+   },
+   "elevationInfo": {
+    "mode": "absoluteHeight",
+    "unit": "meter"
+   },
+   "nodePages": {
+    "nodesPerPage": 64,
+    "lodSelectionMetricType": "maxScreenThresholdSQ"
+   },
+   "materialDefinitions": [
+    {"doubleSided": true}
+   ],
+   "geometryDefinitions": [
+    {
+     "geometryBuffers": [
+      {
+       "offset": 8,
+       "position": {
+        "type": "Float32",
+        "component": 3
+       },
+       "normal": {
+        "type": "Float32",
+        "component": 3
+       },
+       "featureId": {
+        "type": "UInt64",
+        "component": 1,
+        "binding": "per-feature"
+       },
+       "faceRange": {
+        "type": "UInt32",
+        "component": 2,
+        "binding": "per-feature"
+       }
+      },
+      {
+       "compressedAttributes": {
+        "encoding": "draco",
+        "attributes": [
+         "position",
+         "normal",
+         "feature-index"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "geometryBuffers": [
+      {
+       "offset": 8,
+       "position": {
+        "type": "Float32",
+        "component": 3
+       },
+       "normal": {
+        "type": "Float32",
+        "component": 3
+       },
+       "featureId": {
+        "type": "UInt64",
+        "component": 1,
+        "binding": "per-feature"
+       },
+       "faceRange": {
+        "type": "UInt32",
+        "component": 2,
+        "binding": "per-feature"
+       }
+      },
+      {
+       "compressedAttributes": {
+        "encoding": "draco",
+        "attributes": [
+         "position",
+         "feature-index"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "supportedBindings": [
+  "REST"
+ ]
+}
