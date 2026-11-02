@@ -19,6 +19,7 @@ import { OperationsWorkspace } from "./operations/OperationsWorkspace.tsx";
 import { LocaleSwitcher } from "./i18n/LocaleSwitcher.tsx";
 import { localeText, normalizeLocale, type Locale } from "./i18n/catalog.ts";
 import { CareOverviewPreview } from "./previews/CareOverviewPreview.tsx";
+import { UIShowcaseBoard } from "./previews/UIShowcaseBoard.tsx";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -48,6 +49,9 @@ function StatusMessage({ message }: { message: { tone: string; text: string } | 
 }
 
 export default function App() {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "showcase") {
+    return <UIShowcaseBoard />;
+  }
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "care") {
     return <CareOverviewPreview />;
   }
