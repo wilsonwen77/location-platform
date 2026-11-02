@@ -350,6 +350,15 @@ label { color: var(--t-text); }
 .surface-google .showcase-toggle, .surface-google select { background: #fff; border-color: #dadce0; }
 .surface-google .showcase-toggle button.selected, .surface-google .showcase-nav-modes button.selected, .surface-google .showcase-mode-row button.selected { background: #1a73e8; }
 .surface-google .showcase-footer { color: #5f6368; }
+.surface-care { background: #f4f6f8; color: #16201d; }
+.surface-care .showcase-header, .surface-care .showcase-rail { background: #fff; border-color: #cdd6d2; }
+.surface-care .showcase-kicker, .surface-care .showcase-logo, .surface-care .showcase-rail-foot strong { color: #0b5c4f; }
+.surface-care .showcase-kpi-row > div, .surface-care .showcase-map-card, .surface-care .showcase-panels > section, .surface-care .showcase-hardware { background: #fff; border-color: #cdd6d2; box-shadow: 0 2px 8px rgba(16,32,29,.07); }
+.surface-care .showcase-map { background: #eef2f1; border-color: #cdd6d2; }
+.surface-care .showcase-map-building { background: #fff; border-color: #8bbeb4; box-shadow: 0 3px 9px rgba(16,32,29,.12); }
+.surface-care .showcase-toggle, .surface-care select { background: #fff; border-color: #cdd6d2; }
+.surface-care .showcase-toggle button.selected, .surface-care .showcase-nav-modes button.selected, .surface-care .showcase-mode-row button.selected { background: #0b5c4f; }
+.surface-care .showcase-footer { color: #51605b; }
 @media (max-width: 640px) { .showcase-theme-title, .showcase-map-head, .showcase-hardware { align-items: flex-start; flex-direction: column; }.showcase-hardware-chips { justify-content: flex-start; } }
 
 /* ── 安全事件工作區（PLATFORM-SAFETY-WEB-INTEGRATION 前端切片；沿用 tactical-HUD tokens，與 COP 同調的獨立工作區） ── */
