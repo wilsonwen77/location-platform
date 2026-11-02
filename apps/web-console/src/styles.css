@@ -359,6 +359,19 @@ label { color: var(--t-text); }
 .surface-care .showcase-toggle, .surface-care select { background: #fff; border-color: #cdd6d2; }
 .surface-care .showcase-toggle button.selected, .surface-care .showcase-nav-modes button.selected, .surface-care .showcase-mode-row button.selected { background: #0b5c4f; }
 .surface-care .showcase-footer { color: #51605b; }
+.showcase-data-sources { display: grid; gap: 13px; margin-top: 15px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--showcase-accent) 18%, #d7e1e6); border-radius: 13px; background: color-mix(in srgb, var(--showcase-deep) 3%, white); }
+.time-night .showcase-data-sources, .surface-black .showcase-data-sources { background: #0e2944; border-color: color-mix(in srgb, var(--showcase-accent) 35%, transparent); }
+.surface-google .showcase-data-sources, .surface-care .showcase-data-sources { background: #fff; border-color: #dadce0; box-shadow: 0 1px 3px rgba(60,64,67,.12); }
+.showcase-data-sources h3 { margin: 0 0 4px; font-size: 1rem; }
+.showcase-data-sources p { margin: 0; color: color-mix(in srgb, currentColor 58%, transparent); font-size: .76rem; line-height: 1.5; }
+.showcase-source-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.showcase-source-grid span { display: grid; gap: 3px; padding: 10px 11px; border: 1px solid color-mix(in srgb, var(--showcase-accent) 20%, #d7e1e6); border-radius: 9px; }
+.showcase-source-grid b { font-size: .78rem; }
+.showcase-source-grid em { width: fit-content; padding: 2px 6px; border-radius: 99px; font-size: .66rem; font-style: normal; }
+.showcase-source-grid em.verified { color: #176a43; background: #e3f4ea; }
+.showcase-source-grid em.pending { color: #8b5b00; background: #fff1c7; }
+.showcase-source-grid small { color: color-mix(in srgb, currentColor 56%, transparent); font-size: .68rem; }
+@media (max-width: 640px) { .showcase-source-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .showcase-theme-title, .showcase-map-head, .showcase-hardware { align-items: flex-start; flex-direction: column; }.showcase-hardware-chips { justify-content: flex-start; } }
 
 /* ── 安全事件工作區（PLATFORM-SAFETY-WEB-INTEGRATION 前端切片；沿用 tactical-HUD tokens，與 COP 同調的獨立工作區） ── */
