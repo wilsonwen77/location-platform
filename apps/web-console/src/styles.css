@@ -321,6 +321,28 @@ label { color: var(--t-text); }
 @media (max-width: 900px) { .showcase-header { align-items: flex-start; flex-direction: column; }.showcase-header-actions { width: 100%; align-items: stretch; justify-content: space-between; }.showcase-grid { grid-template-columns: 1fr; }.showcase-rail { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; border-right: 0; border-bottom: 1px solid color-mix(in srgb, var(--showcase-accent) 20%, transparent); }.showcase-logo, .showcase-label, .showcase-rail-foot { grid-column: 1 / -1; }.showcase-label { margin-top: 4px; }.showcase-rail-item { justify-content: center; padding: 8px 5px; font-size: .7rem; }.showcase-rail button { padding: 8px 7px; }.showcase-main { padding: 21px 17px; } }
 @media (max-width: 640px) { .showcase-header, .showcase-main { padding-inline: 15px; }.showcase-header-actions { flex-direction: column; }.showcase-kpi-row { grid-template-columns: repeat(2, 1fr); }.showcase-theme-title, .showcase-map-head { align-items: flex-start; flex-direction: column; }.showcase-nav-modes { justify-content: flex-start; }.showcase-panels { grid-template-columns: 1fr; }.showcase-map { min-height: 280px; }.showcase-map-building { min-width: 95px; transform: scale(.8); }.showcase-footer { padding-inline: 15px; text-align: left; } }
 
+/* Showcase v0.2: bottom/surface switch, governance lens and hardware-friendly play controls. */
+.showcase-header-actions > .showcase-toggle { min-width: 132px; }
+.showcase-mode-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+.showcase-mode-row button { border: 1px solid color-mix(in srgb, var(--showcase-accent) 28%, #cbd8df); border-radius: 8px; padding: 8px 11px; color: color-mix(in srgb, currentColor 68%, transparent); background: transparent; font: inherit; font-size: .76rem; cursor: pointer; }
+.showcase-mode-row button.selected { border-color: var(--showcase-accent); color: #fff; background: var(--showcase-accent); }
+.showcase-note { margin: 12px 0 0; color: color-mix(in srgb, currentColor 60%, transparent); font-size: .78rem; line-height: 1.55; }
+.showcase-hardware { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 15px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--showcase-accent) 18%, #d7e1e6); border-radius: 13px; background: color-mix(in srgb, var(--showcase-deep) 3%, white); }
+.time-night .showcase-hardware, .surface-black .showcase-hardware { background: #0e2944; border-color: color-mix(in srgb, var(--showcase-accent) 35%, transparent); }
+.showcase-hardware h3 { margin: 0 0 4px; font-size: 1rem; }
+.showcase-hardware p { margin: 0; max-width: 560px; color: color-mix(in srgb, currentColor 58%, transparent); font-size: .76rem; line-height: 1.5; }
+.showcase-hardware-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; max-width: 420px; }
+.showcase-hardware-chips span { border: 1px solid color-mix(in srgb, var(--showcase-accent) 26%, #cbd8df); border-radius: 999px; padding: 6px 9px; color: var(--showcase-accent); font-size: .7rem; white-space: nowrap; }
+.surface-black { background: #050b12; color: #e7f4ff; }
+.surface-black .showcase-header, .surface-black .showcase-rail { background: #071522; border-color: color-mix(in srgb, var(--showcase-accent) 32%, transparent); }
+.surface-black .showcase-kpi-row > div, .surface-black .showcase-map-card, .surface-black .showcase-panels > section { background: #0b2036; border-color: color-mix(in srgb, var(--showcase-accent) 35%, transparent); }
+.surface-black .showcase-map-building { background: color-mix(in srgb, var(--showcase-deep) 74%, #123452); }
+.surface-black .showcase-map { background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--showcase-accent) 24%, transparent), transparent 45%), #061a2e; }
+.surface-black select, .surface-black .showcase-toggle, .surface-black .showcase-toggle button { background: #0a1d31; color: #e7f4ff; border-color: color-mix(in srgb, var(--showcase-accent) 34%, transparent); }
+.surface-black .showcase-toggle button.selected { color: #06111d; background: var(--showcase-accent); }
+.surface-black .showcase-footer { color: #9fb7c6; }
+@media (max-width: 640px) { .showcase-theme-title, .showcase-map-head, .showcase-hardware { align-items: flex-start; flex-direction: column; }.showcase-hardware-chips { justify-content: flex-start; } }
+
 /* ── 安全事件工作區（PLATFORM-SAFETY-WEB-INTEGRATION 前端切片；沿用 tactical-HUD tokens，與 COP 同調的獨立工作區） ── */
 .safety-ws { margin-top: 14px; border: 1px solid var(--t-line); background: var(--t-surface); color: var(--t-text); }
 .safety-ws-hero { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 22px 26px; background: linear-gradient(135deg, #0a1826, #0d2234); color: #eaf6fb; }
