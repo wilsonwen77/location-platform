@@ -4,6 +4,7 @@ import test from "node:test";
 
 const source = readFileSync(new URL("../src/previews/GovernmentMapPreview.tsx", import.meta.url), "utf8");
 const showcaseSource = readFileSync(new URL("../src/previews/UIShowcaseBoard.tsx", import.meta.url), "utf8");
+const i3sSource = readFileSync(new URL("../src/previews/GovernmentI3SPreview.tsx", import.meta.url), "utf8");
 
 test("台北101展示板使用本機免費 PMTiles 台灣底圖並保留來源標示", () => {
   assert.match(source, /basemap\/taiwan\.pmtiles/);
@@ -16,4 +17,12 @@ test("展示板預設使用 Google 白底，但保留其他配色切換", () => 
   assert.match(showcaseSource, /useState<SurfaceKey>\("google"\)/);
   assert.match(showcaseSource, /surface === "care"/);
   assert.match(showcaseSource, /surface === "black"/);
+});
+
+test("政府免費 I3S 使用經濟型 Cesium 渲染器並保留底圖切換", () => {
+  assert.match(i3sSource, /I3SDataProvider\.fromUrl/);
+  assert.match(i3sSource, /LOD1_2025\/SceneServer\/layers\/0/);
+  assert.match(i3sSource, /CesiumJS 開源渲染器/);
+  assert.match(source, /GovernmentI3SPreview/);
+  assert.match(source, /免費街道底圖/);
 });

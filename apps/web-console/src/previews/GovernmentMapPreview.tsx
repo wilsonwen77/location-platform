@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import maplibregl, { type Map as MapLibreMap, type StyleSpecification } from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
+
+const GovernmentI3SPreview = lazy(() => import("./GovernmentI3SPreview.tsx").then((module) => ({ default: module.GovernmentI3SPreview })));
 
 let protocolRegistered = false;
 function ensurePmtilesProtocol() {
@@ -34,16 +36,17 @@ function buildTaipeiStyle(): StyleSpecification {
 export function GovernmentMapPreview() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const [view, setView] = useState<"model" | "map">("model");
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (view !== "map" || !containerRef.current) return;
     ensurePmtilesProtocol();
     const map = new maplibregl.Map({ container: containerRef.current, style: buildTaipeiStyle(), center: [121.5645, 25.0339], zoom: 15.1, pitch: 35, bearing: -12, attributionControl: {} });
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
     const marker = new maplibregl.Marker({ color: "#1a73e8" }).setLngLat([121.5645, 25.0339]).setPopup(new maplibregl.Popup({ offset: 16 }).setText("台北101（示範定位點）")).addTo(map);
     return () => { marker.remove(); map.remove(); mapRef.current = null; };
-  }, []);
+  }, [view]);
 
-  return <div className="showcase-live-map" aria-label="台北101免費地圖底圖"><div ref={containerRef} className="showcase-live-map-canvas" /><div className="showcase-live-map-badge">免費底圖 · OpenMapTiles／OpenStreetMap</div><div className="showcase-live-map-note">目前為街道與建築底圖；政府3D積木模型另行載入。</div></div>;
+  return <div className="showcase-live-map" aria-label="台北101免費地圖與政府3D模型"><div className="showcase-map-view-toggle" role="group" aria-label="地圖視圖"><button type="button" className={view === "model" ? "selected" : ""} onClick={() => setView("model")}>政府3D積木</button><button type="button" className={view === "map" ? "selected" : ""} onClick={() => setView("map")}>免費街道底圖</button></div>{view === "model" ? <Suspense fallback={<div className="showcase-i3s-loading">正在載入 3D 渲染器…</div>}><GovernmentI3SPreview /></Suspense> : <><div ref={containerRef} className="showcase-live-map-canvas" /><div className="showcase-live-map-badge">免費底圖 · OpenMapTiles／OpenStreetMap</div><div className="showcase-live-map-note">道路、建築與地名底圖；3D模型可切回上方政府圖層。</div></>}</div>;
 }

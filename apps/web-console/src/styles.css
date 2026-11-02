@@ -368,6 +368,19 @@ label { color: var(--t-text); }
 .surface-black .showcase-live-map-badge, .surface-black .showcase-live-map-note { color: #e7f4ff; background: rgba(5,20,35,.9); }
 .time-night .showcase-data-sources, .surface-black .showcase-data-sources { background: #0e2944; border-color: color-mix(in srgb, var(--showcase-accent) 35%, transparent); }
 .surface-google .showcase-data-sources, .surface-care .showcase-data-sources { background: #fff; border-color: #dadce0; box-shadow: 0 1px 3px rgba(60,64,67,.12); }
+.showcase-map-view-toggle { position: absolute; top: 10px; left: 10px; z-index: 4; display: flex; gap: 4px; padding: 4px; border: 1px solid rgba(255,255,255,.72); border-radius: 9px; background: rgba(255,255,255,.9); box-shadow: 0 2px 8px rgba(0,0,0,.13); }
+.showcase-map-view-toggle button { border: 0; border-radius: 6px; padding: 7px 9px; color: #4d6878; background: transparent; font: inherit; font-size: .7rem; cursor: pointer; }
+.showcase-map-view-toggle button.selected { color: #fff; background: #1a73e8; }
+.showcase-i3s-map { position: absolute; inset: 0; overflow: hidden; background: #edf4fb; }
+.showcase-i3s-map-canvas { position: absolute; inset: 0; }
+.showcase-i3s-status, .showcase-i3s-note { position: absolute; z-index: 2; padding: 6px 9px; border-radius: 7px; color: #17324d; background: rgba(255,255,255,.9); box-shadow: 0 2px 8px rgba(0,0,0,.13); font-size: .68rem; }
+.showcase-i3s-status { top: 10px; right: 10px; font-weight: 800; }
+.showcase-i3s-status.loading { color: #8b5b00; }
+.showcase-i3s-status.ready { color: #176a43; }
+.showcase-i3s-status.error { color: #b33d3d; }
+.showcase-i3s-note { right: 10px; bottom: 10px; }
+.showcase-i3s-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #1a73e8; background: #edf4fb; font-size: .85rem; }
+.surface-black .showcase-map-view-toggle { background: rgba(5,20,35,.9); border-color: rgba(75,166,226,.45); }.surface-black .showcase-map-view-toggle button { color: #e7f4ff; }.surface-black .showcase-map-view-toggle button.selected { color: #06111d; }
 .showcase-data-sources h3 { margin: 0 0 4px; font-size: 1rem; }
 .showcase-data-sources p { margin: 0; color: color-mix(in srgb, currentColor 58%, transparent); font-size: .76rem; line-height: 1.5; }
 .showcase-source-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
