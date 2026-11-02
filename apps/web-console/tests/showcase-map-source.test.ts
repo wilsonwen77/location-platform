@@ -24,5 +24,6 @@ test("政府免費 I3S 使用經濟型 Cesium 渲染器並保留底圖切換", (
   assert.match(i3sSource, /LOD1_2025\/SceneServer\/layers\/0/);
   assert.match(i3sSource, /CesiumJS 開源渲染器/);
   assert.match(source, /GovernmentI3SPreview/);
-  assert.match(source, /免費街道底圖/);
+  assert.match(source, />3D</);
+  assert.match(source, />2D</);
 });
