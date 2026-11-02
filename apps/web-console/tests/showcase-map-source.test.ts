@@ -19,10 +19,11 @@ test("展示板預設使用 Google 白底，但保留其他配色切換", () => 
   assert.match(showcaseSource, /surface === "black"/);
 });
 
-test("政府免費 I3S 使用經濟型 Cesium 渲染器並保留底圖切換", () => {
-  assert.match(i3sSource, /I3SDataProvider\.fromUrl/);
+test("政府免費 I3S 使用網頁 3D 渲染器並保留底圖切換", () => {
   assert.match(i3sSource, /LOD1_2025\/SceneServer\/layers\/0/);
-  assert.match(i3sSource, /CesiumJS 開源渲染器/);
+  assert.match(i3sSource, /js\.arcgis\.com\/4\.32/);
+  assert.match(i3sSource, /esri\/views\/SceneView/);
+  assert.match(i3sSource, /esri\/layers\/SceneLayer/);
   assert.match(source, /GovernmentI3SPreview/);
   assert.match(source, />3D</);
   assert.match(source, />2D</);
