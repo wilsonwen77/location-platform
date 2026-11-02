@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "government-scene-source-check.v1",
+  "sceneId": "taipei101-xinyi",
+  "checkedAt": "2026-11-02T03:29:35.775Z",
+  "cadence": "weekly",
+  "promoteAutomatically": false,
+  "checks": [
+    {
+      "id": "taipei-udd-lod1-2025",
+      "mode": "stream",
+      "status": "reachable",
+      "httpStatus": 200,
+      "finalUrl": "https://www.historygis.udd.gov.taipei/arcgis/rest/services/Hosted/LOD1_2025/SceneServer?f=pjson"
+    },
+    {
+      "id": "nlsc-3d-building-model-2025",
+      "mode": "procure-or-link",
+      "status": "reachable",
+      "httpStatus": 200,
+      "finalUrl": "https://www.nlsc.gov.tw/En/default.aspx"
+    },
+    {
+      "id": "taipei101-indoor-venue",
+      "mode": "authorization-required",
+      "status": "pending",
+      "httpStatus": null,
+      "note": "需要場館授權，未自動抓取室內模型"
+    }
+  ]
+}

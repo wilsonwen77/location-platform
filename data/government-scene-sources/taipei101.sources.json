@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "government-scene-source.v1",
+  "sceneId": "taipei101-xinyi",
+  "checkCadence": "weekly",
+  "policy": {
+    "downloadMode": "metadata-first",
+    "promoteAutomatically": false,
+    "keepPreviousSnapshot": true,
+    "indoorModelRequiresVenueAuthorization": true
+  },
+  "sources": [
+    {
+      "id": "taipei-udd-lod1-2025",
+      "name": "臺北市政府都市發展局 114 年全市積木模型",
+      "kind": "street-and-building",
+      "mode": "stream",
+      "url": "https://www.historygis.udd.gov.taipei/arcgis/rest/services/Hosted/LOD1_2025/SceneServer?f=pjson",
+      "licenseNote": "依臺北市政府公開 I3S 服務說明與使用條款確認後使用",
+      "expectedHttpStatus": 200
+    },
+    {
+      "id": "nlsc-3d-building-model-2025",
+      "name": "內政部國土測繪中心 3D 建物成果",
+      "kind": "land-planning",
+      "mode": "procure-or-link",
+      "url": "https://www.nlsc.gov.tw/En/NLSC_Content.aspx?n=2109&s=339862",
+      "licenseNote": "部分成果採供應／申購；正式接入前確認費用、版次與商用權利",
+      "expectedHttpStatus": 200
+    },
+    {
+      "id": "taipei101-indoor-venue",
+      "name": "台北101 室內樓層與場館模型",
+      "kind": "indoor",
+      "mode": "authorization-required",
+      "url": "https://www.taipei-101.com.tw/en/explore/floor",
+      "licenseNote": "目前僅作為場館資料入口；未取得授權前不可宣稱已有室內 3D 模型",
+      "expectedHttpStatus": 200
+    }
+  ]
+}
