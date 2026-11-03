@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "government-scene-source.v1",
+  "sceneId": "kaohsiung-city-free-first",
+  "checkCadence": "weekly",
+  "policy": {
+    "downloadMode": "metadata-first",
+    "freeFirst": true,
+    "promoteAutomatically": false,
+    "keepPreviousSnapshot": true,
+    "commercialUseRequiresLicenseCheck": true
+  },
+  "sources": [
+    {
+      "id": "kaohsiung-land-3d-platform",
+      "name": "高雄市地政多維度圖台三維地籍建物模型",
+      "kind": "cadastral-building",
+      "mode": "free-online-viewer",
+      "url": "https://3d-landp.kcg.gov.tw/TG",
+      "licenseNote": "目前先保存官方入口與說明；模型下載、商用再發布及 API 介接權利需依高雄市政府規範確認",
+      "evidenceFile": "kaohsiung/kaohsiung-3d-land-platform.html",
+      "expectedHttpStatus": 200
+    },
+    {
+      "id": "kaohsiung-gis-open-data",
+      "name": "高雄市政府地理資訊服務網與開放圖資",
+      "kind": "basemap-road-poi",
+      "mode": "free-online-and-open-data",
+      "url": "https://landp.kcg.gov.tw/gis/CP/4738/",
+      "licenseNote": "道路、地標、公共設施等資料先依各資料集授權使用；匯入正式產品前保留來源與授權欄位",
+      "evidenceFile": "kaohsiung/kaohsiung-gis.html",
+      "expectedHttpStatus": 200
+    },
+    {
+      "id": "nlsc-kaohsiung-3d-services",
+      "name": "國土測繪中心多維度平台高雄 3D 建物與道路服務",
+      "kind": "national-3d-building-road",
+      "mode": "free-online-service",
+      "url": "https://3dmaps.nlsc.gov.tw/FrontMap/",
+      "licenseNote": "官方平台提供線上瀏覽及部分 I3S/3D Tiles 服務；正式商用與離線保存仍需依服務條款確認",
+      "evidenceFile": "kaohsiung/nlsc-multidimensional-platform.html",
+      "expectedHttpStatus": 200
+    },
+    {
+      "id": "nlsc-kaohsiung-i3s-building-layer-4",
+      "name": "國土測繪中心高雄 I3S 建物圖層（Layer 4）",
+      "kind": "building-i3s",
+      "mode": "stream",
+      "url": "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/4",
+      "licenseNote": "官方 I3S 網路服務；先作小範圍展示與效能測試，正式商用與快取保存依服務條款確認",
+      "evidenceFile": "kaohsiung/i3s-kaohsiung-layer-4.json",
+      "expectedHttpStatus": 200
+    },
+    {
+      "id": "nlsc-platform-policy",
+      "name": "國土測繪中心多維度平台使用與服務說明",
+      "kind": "license-and-service-policy",
+      "mode": "reference",
+      "url": "https://www.nlsc.gov.tw/cp.aspx?n=16733",
+      "licenseNote": "用於確認免費線上服務、I3S/3D Tiles 介接及資料使用邊界",
+      "evidenceFile": "kaohsiung/nlsc-platform-policy.html",
+      "expectedHttpStatus": 200
+    }
+  ]
+}

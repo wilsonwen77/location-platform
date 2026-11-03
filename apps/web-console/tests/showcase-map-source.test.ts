@@ -21,6 +21,8 @@ test("展示板預設使用 Google 白底，但保留其他配色切換", () => 
 
 test("政府免費 I3S 使用網頁 3D 渲染器並保留底圖切換", () => {
   assert.match(i3sSource, /LOD1_2025\/SceneServer\/layers\/0/);
+  assert.match(i3sSource, /i3s\.nlsc\.gov\.tw\/building\/i3s\/SceneServer\/layers\/4/);
+  assert.match(source, /高雄/);
   assert.match(i3sSource, /js\.arcgis\.com\/4\.32/);
   assert.match(i3sSource, /esri\/views\/SceneView/);
   assert.match(i3sSource, /esri\/layers\/SceneLayer/);

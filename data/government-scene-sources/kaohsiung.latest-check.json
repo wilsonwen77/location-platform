@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "government-scene-source-check.v1",
+  "sceneId": "kaohsiung-city-free-first",
+  "checkedAt": "2026-11-02T09:10:06.525Z",
+  "cadence": "weekly",
+  "promoteAutomatically": false,
+  "checks": [
+    {
+      "id": "kaohsiung-land-3d-platform",
+      "mode": "free-online-viewer",
+      "status": "reachable",
+      "httpStatus": 200,
+      "finalUrl": "https://3d-landp.kcg.gov.tw/TG/Home"
+    },
+    {
+      "id": "kaohsiung-gis-open-data",
+      "mode": "free-online-and-open-data",
+      "status": "reachable",
+      "httpStatus": 200,
+      "finalUrl": "https://landp.kcg.gov.tw/gis/CP/4738/"
+    },
+    {
+      "id": "nlsc-kaohsiung-3d-services",
+      "mode": "free-online-service",
+      "status": "reachable",
+      "httpStatus": 200,
+      "finalUrl": "https://3dmaps.nlsc.gov.tw/FrontMap/"
+    },
+    {
+      "id": "nlsc-kaohsiung-i3s-building-layer-4",
+      "mode": "stream",
+      "status": "reachable",
+      "httpStatus": 200,
+      "finalUrl": "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/4"
+    },
+    {
+      "id": "nlsc-platform-policy",
+      "mode": "reference",
+      "status": "reachable",
+      "httpStatus": 200,
+      "finalUrl": "https://www.nlsc.gov.tw/cp.aspx?n=16733"
+    }
+  ]
+}

@@ -1,0 +1,1545 @@
+
+<!doctype html>
+<html lang="zh-TW">
+
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="google-site-verification" content="Gl4hX2Is3eRLeQd-qDTN_GWL3cjeL_qeQT607U4bghs" />
+    <meta charset="utf-8">
+    <meta name="DC.Keywords" />
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebPage","name":"\u9AD8\u96C4\u5E02\u653F\u5E9C\u5730\u7406\u8CC7\u8A0A\u670D\u52D9\u7DB2-\u8CC7\u8A0A\u6574\u5408","image":{"@type":"ImageObject","url":"https://landp-ws.kcg.gov.tw/FS01/FilePath/11/sites/pagebackimage/index_toplogo.png","height":800,"width":800},"url":"https://landp.kcg.gov.tw/gis/gis/CP/4738","publisher":{"@type":"Organization","name":"\u9AD8\u96C4\u5E02\u653F\u5E9C\u5730\u7406\u8CC7\u8A0A\u670D\u52D9\u7DB2","url":"https://landp.kcg.gov.tw/gis"}}
+    
+</script>
+<meta property="og:title" content="高雄市政府地理資訊服務網-資訊整合" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://landp.kcg.gov.tw/gis/gis/CP/4738" />
+<meta property="og:site_name" content="高雄市政府地理資訊服務網-資訊整合" />
+<meta property="og:image" content="https://landp-ws.kcg.gov.tw/FS01/FilePath/11/sites/pagebackimage/index_toplogo.png" />
+
+
+
+    <!-- Google Tag Manager -->
+<!-- End Google Tag Manager -->
+<script src='/Scripts/qrcode.min.js'></script>
+
+<script src='/Scripts/core.min.js'></script>
+<script src='/Scripts/jquery.cookie.js'></script>
+<script src='/Scripts/fancybox/jquery.fancybox.js'></script>
+<link rel='stylesheet' type='text/css' href='/Scripts/fancybox/jquery.fancybox.css'>
+<script src='/Scripts/lightGallery/js/lightgallery-all.min.js'></script>
+<link rel='stylesheet' type='text/css' href='/Scripts/lightGallery/css/lightgallery.min.css'>
+<script src='/Scripts/Chart/highcharts.js'></script>
+<script src='/Scripts/Chart/chart.js'></script>
+<script src='/Scripts/Chart/map.src.js'></script>
+<script src='/Scripts/Chart/highcharts_theme.js'></script>
+<script src='/Scripts/Chart/tw-all.js'></script>
+<link rel='stylesheet' type='text/css' href='/Scripts/Chart/highcharts.css'>
+<script src='/Scripts/jquery.mousewheel.min.js'></script>
+<script src='/Scripts/jquery.touchwipe.min.js'></script>
+<script src='/Scripts/airdatepicker/datepicker.min.js'></script>
+<script src='/Scripts/airdatepicker/datepicker.zh-tw.js'></script>
+<script src='/Scripts/airdatepicker/datepicker.en.js'></script>
+<script src='/Scripts/jUtil.js'></script>
+    <script src='/StaticHtml/11/TGOS.js'></script>
+<script src='/Scripts/HomePageAddActive.js'></script>
+<script src='/Scripts/TMap.js'></script>
+<link rel='stylesheet' type='text/css' href='/Scripts/airdatepicker/datepicker.min.css'>
+    <script src='/Scripts/vue.global.prod.min.js'></script>
+
+
+
+<script src='/StaticHtml/11/Site.js'></script>
+
+<script>
+    let ajax_TOKEN= "CfDJ8HLTp2umANpNlubN3it7Gz6E7V57oQ_QrXRZ8yU890oZoivyzKg2EX-MH3skNQjiBfDCrwmcijxNwydlGAa9hxpN0Fyj_mboZYQ4WpfSr-mknf1GstRwYKZiu-8J3wkVE0ITiZzEHa1K7qtrsLobXgE";
+    //$(document).ajaxSend(function (e, xhr, options) {
+    //    const verbs = ['GET', 'HEAD', 'OPTIONS', 'TRACE'];
+    //    if (verbs.indexOf(options.type.toUpperCase()) == -1) {
+    //        xhr.setRequestHeader("X-CSRF-TOKEN",ajax_TOKEN );
+    //    }
+    //});
+    XMLHttpRequest.prototype.origOpen = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open   = function () {
+            this.origOpen.apply(this, arguments);
+        const targetURL = arguments[1]; // 取得網址
+        //判斷為 CCMS_SiteAPI 才要加上  CORS policy
+        if (targetURL.toLowerCase().startsWith(CCMS_SiteAPI.toLowerCase())) {
+            this.setRequestHeader("X-CSRF-TOKEN", ajax_TOKEN);
+            this.setRequestHeader("C-Content-Path", CCMS_ContentPath);
+        }
+    };
+</script>
+
+<script>
+    var CM_Data =
+    {
+        SitesS_N: 11,
+        WebArchiveS_N: 4738,
+        IsDefault : false,
+        StaticHtmlFolerName: function() {
+            if (this.IsDefault) {
+                return `/StaticHtml/${this.SitesS_N}/Architecture/`;
+            }
+            else {
+                return `/StaticHtml/${this.SitesS_N}/DetailArchitecture/`;
+            }
+        },
+        WebArchive_Name: '資訊整合'
+    };
+    // var CCMS_WWWURL = 'https://landp.kcg.gov.tw/gis';
+    var CCMS_ContentPath = '/gis';
+    var CCMS_LanguageSN = 1;
+    var CCMS_SitesS_N = '11';
+    var CCMS_WebArchiveS_N = '4738';
+    var CCMS_Data_S_N = '1434';
+    var CCMS_SiteAPI = 'https://landp-api.kcg.gov.tw/11/';
+    var PageExpired_Setting = {
+        StartDate: '0001-01-01T00:00:00',
+        EndDate: '8088-12-31 23:59:59',
+    };
+    //判斷是否下架
+    // 獲取目前時間的 Date 對象
+    var currentDate = new Date();
+
+    // 將開始日期和結束日期轉換為 Date 對象
+    var startDate = new Date(PageExpired_Setting.StartDate);
+    var endDate = new Date(PageExpired_Setting.EndDate);
+
+    // 判斷目前時間是否在指定的時間範圍內
+    if ('True' == 'True') {
+    } else {
+        window.location = '/404.html'
+    }
+</script>
+<script>
+    $(function () {
+        //TODO debug先不開啟鎖右鍵
+        //document.oncontextmenu = new Function("return false");
+    })
+    var ajaxCounter = 0; // 計數器，追蹤 Ajax 請求的數量
+    var loadingTimer; // 計時器，用於隱藏 .area-customize.loading
+    function IsCM_DisableLoading(ajaxOptions) {
+        var _CM_DisableLoading = false;
+        if (typeof (ajaxOptions.CM_DisableLoading) === "undefined") {
+            _CM_DisableLoading = false;
+        } else {
+            _CM_DisableLoading = ajaxOptions.CM_DisableLoading;
+        }
+        return _CM_DisableLoading;
+    }
+    let ajaxStartTime = 0;
+    let ajaxCloseTime = 0;
+    $(document).ajaxSend(function (event, jqXHR, ajaxOptions) {
+        
+
+        if (!IsCM_DisableLoading(ajaxOptions)) {
+
+            ajaxCounter++; // 每次 Ajax 請求開始，計數器加一
+            if (ajaxCounter === 1) {
+                // 如果是第一個 Ajax 請求，顯示 .area-customize.loading
+                $('.area-customize.loading').show();
+                ajaxStartTime = new Date().getTime();
+            }
+        } 
+    });
+
+    $(document).ajaxComplete(function (event, jqXHR, ajaxOptions) {
+        if (!IsCM_DisableLoading(ajaxOptions)) {
+            ajaxCounter--; // 每次 Ajax 請求完成，計數器減一
+            if (ajaxCounter === 0) {
+                // 如果所有 Ajax 請求完成，延遲隱藏 .area-customize.loading
+                clearTimeout(loadingTimer); // 清除計時器
+                ajaxCloseTime = new Date().getTime();
+                setTimeout(function () {
+                    if (ajaxCloseTime > ajaxStartTime) {
+                        $('.area-customize.loading').hide();
+                    }
+                }, 200); // 延遲隱藏一秒
+            }
+        }
+
+        //ex:訊息列表API 需重產linktype
+        $(".group.page-content").attr("data-func", $(".group.page-content").data("funclog"))
+        RefreshRequirejs();
+       
+        let count = 0;
+        let interval = setInterval(() => {
+            if (count < 3) {
+                RefreshRequirejs();
+                count++;
+            } else {
+                clearInterval(interval); 
+            }
+        }, 1000);
+    });
+
+    function RefreshRequirejs() {
+        requirejs(['main'], function (func) {
+            func();
+        });
+    }
+</script>
+
+<script src='/Scripts/fu_Accessibility.js?v=20241217' defer></script>
+
+    
+<!-- Css 樣式表 -->
+<link rel="stylesheet" href="/Style_11/css/global.css"> <!-- 全域 -->
+<link rel="stylesheet" href="/Style_11/css/print.css" media="print"> <!-- 列印 -->
+    <link rel="stylesheet" href="/Style_11/css/page.css"> <!-- 內頁 -->
+<link href="https://landp-ws.kcg.gov.tw" rel="icon" type="image/x-icon">
+<link rel="stylesheet" href='/Scripts/froala_editor.pkgd.min.css'>
+
+<!-- Css 結束 -->
+<style>
+    .for_accessibility a {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 99;
+        width: 1px;
+        height: 1px;
+        white-space: nowrap;
+        overflow: hidden;
+        color: #000;
+    }
+
+        .for_accessibility a:focus {
+            width: auto;
+            height: auto;
+            padding: 6px;
+            background-color: #fff;
+        }
+
+    .for_accessibility div {
+        position: absolute;
+        width: 2px;
+        height: 2px;
+        background-color: transparent;
+        opacity: .1
+    }
+</style>
+
+
+<link rel='stylesheet' type='text/css' href='/StaticHtml/11/Site_Detail.css'>
+
+
+    <script>
+    function Vue_Pager(app, options) {
+        app.component('pager', {
+            props: ['pager'],
+            template: `<div class="area-customize pagination" data-type="0" data-child="1" v-if="Pager.IsPager && Pager.DataCount && Pager.DataCount>0">
+                                                <div class="in">
+                                                    <div class="ct">
+                                                        <div class="in">
+                                                            <div class="pagination-container" role=\"status\">
+                                                                <ul class="pagination">
+                                                                    <li class="PagedList-skipToFirst" v-if="Pager.PageNumber > 1">
+                                                                                <a href="#" role="button" title="跳至第一頁" @click="refreshData(1)">跳至第一頁</a>
+                                                                    </li>
+                                                                    <li class="PagedList-skipToPrevious" v-if="Pager.PageNumber > 1">
+                                                                                <a href="#" role="button" title="上一頁" @click="refreshData(Pager.PageNumber-1)" rel="prev" style="font-size:0;">上一頁</a>
+                                                                    </li>
+                                                                    <li v-if="Pager.PageNumber > Math.ceil(this.SettingPageCount / 2)+1 && PageCount > SettingPageCount">...</li>
+                                                                    <li v-for="i in pagesToShow" :class="[Pager.PageNumber == i ? 'is-active' : '']" :key="'pager_'+i">
+                                                                                    <a href="#" role="button" :title="'第' + i + '頁'" @click="refreshData(i)" v-if="Pager.PageNumber != i">{{i}}</a>
+                                                                              <span v-else>{{i}}</span>
+                                                                    </li>
+                                                                    <li v-if="Pager.PageNumber < PageCount -  Math.floor(this.SettingPageCount / 2) && PageCount > SettingPageCount">...</li>
+                                                                    <li class="PagedList-skipToNext" v-if="Pager.PageNumber < PageCount">
+                                                                            <a href="#" role="button" title="下一頁" @click="refreshData(Pager.PageNumber+1)" rel="next" style="font-size:0;">下一頁</a>
+                                                                    </li>
+                                                                    <li class="PagedList-skipToLast" v-if="Pager.PageNumber < PageCount">
+                                                                            <a href="#" role="button" title="跳至最末頁" @click="refreshData(PageCount)" style="font-size:0;">跳至最末頁</a>
+                                                                    </li>
+                                                                </ul>
+                                                            </div>
+                                                            <div class="pagination-container" role=\"status\">
+                                                                <ul class="pagination">
+                                                                        <li class="PagedList-pageCountAndLocation disabled"><a>第 {{Pager.PageNumber}}/{{PageCount}} 頁</a></li>
+                                                                    <li class="PagedList-pageCountAndLocation disabled"><a>共 {{Pager.DataCount}} 筆</a></li>
+                                                                </ul>
+                                                            </div>
+                                                            <div class="pagination-container" role=\"status\">
+                                                                <ul class="pagination" :data-path="Pager.Path">
+                                                                    <li class="number-select">
+                                                                        <label for="InputPageSize">每頁筆數:</label>
+                                                                        <input id="InputPageSize" type="number" v-model="InputPageSize" min="1" style="width: 70px">
+                                                                    </li>
+                                                                    <li class="PageSizeGo">
+                                                                            <a class="btn" role="button" href="#" title="跳至頁面" @click="PageSizeGo">next</a>
+                                                                    </li>
+                                                                </ul>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>`,
+            data: function () {
+                return {
+                    Pager: this.pager,
+                    InputPageSize: this.pager.PageSize,
+                    SettingPageCount: 8
+                };
+            },
+            computed: {
+                PageCount: function () {
+                    return Math.ceil(this.Pager.DataCount / this.Pager.PageSize);
+                },
+                pagesToShow() {
+                    if (this.PageCount <= this.SettingPageCount) {
+                        return Array.from({ length: this.PageCount }, (_, index) => index + 1);
+                    } else if (this.Pager.PageNumber <= Math.ceil(this.SettingPageCount / 2)) {
+                        return Array.from({ length: this.SettingPageCount }, (_, index) => index + 1);
+                    } else if (this.Pager.PageNumber >= (this.PageCount - (Math.floor(this.SettingPageCount / 2) - 1))) {
+                        return Array.from({ length: this.SettingPageCount }, (_, index) => this.PageCount - (this.SettingPageCount - 1) + index);
+                    } else {
+                        return Array.from({ length: this.SettingPageCount }, (_, index) => this.Pager.PageNumber - Math.ceil(this.SettingPageCount / 2) + index);
+                    }
+                },
+            },
+            methods: {
+                PageSizeGo: function () {
+                    this.Pager.PageSize = this.InputPageSize;
+                    this.Pager.PageNumber = 1;
+                    this.$emit('refreshdata');
+                },
+                refreshData: function (PageNumber) {
+                    this.Pager.PageNumber = PageNumber;
+                    this.$emit('refreshdata');
+                }
+            }
+        });
+    };
+</script>
+
+<script>
+    function Vue_DatePicker(app) {
+        app.directive('datepicker', {
+            init: function (el, option) {
+                var $el = $(el),
+                    Datepicker,
+                    s,
+                    DatepickerOption = {},
+                    datepickerSetting = {};
+
+                try {
+                    DatepickerOption = JSON.parse(JSON.stringify(option));
+                    // 設定onSelect回調函數
+                    DatepickerOption.onSelect = function (formattedDate, date, inst) {
+                        var
+                            event = new Event("input", { bubbles: true });
+                        el.value = inst.$el.val();
+                        el.dispatchEvent(event);
+                    };
+                    datepickerSetting = Object.keys(DatepickerOption).reduce((acc, item) => {
+                        const value = DatepickerOption[item];
+
+                        if (!acc[item]) {
+                            acc[item] = value;
+                        }
+
+                        return acc;
+                    }, {});
+
+                    $el.addClass('Wdate is-date')
+                        .prop('required', DatepickerOption.IsRequired);
+                    $el.val($el.val().replace('T', ' '));
+
+                    Datepicker = $el.datepicker(datepickerSetting).data('datepicker');
+
+                    s = new Date($el.val());
+
+                    if (!isNaN(s)) {
+                        Datepicker.selectDate(s);
+                    }
+
+                } catch (e) {
+                    console.log("datepicker error:" + e);
+                }
+            },
+            destroy: function (el) {
+                try {
+                    $(el).datepicker().data('datepicker').destroy();
+                } catch (e) {
+                    console.log("datepicker error:" + e);
+                }
+            },
+            beforeMount: function (el, binding, vnode) {
+
+            },
+            mounted: function (el, binding, vnode) {
+
+                var $obj = binding.value || {};
+                console.log("SiteJs.DatePickerConfig", SiteJs.DatePickerConfig)
+
+                if (typeof $obj === 'string') {
+                    try {
+                        $obj = JSON.parse(JSON.stringify($obj));
+                    } catch (e) {
+                        $obj = {};
+                        console.error("JSON Parse Error: " + e);
+                    }
+                }
+
+                let option = { ...SiteJs.DatePickerConfig, ...$obj };
+                //$.extend(option, $obj); //如果用extend SiteJs.DatePickerConfig 會被寫掉
+
+
+                binding.dir.init(el, option);
+            },
+            updated: function (el, binding, vnode) {
+                const $el = $(el);
+                $el.trigger("change");
+            },
+            beforeUnmount: function (el, binding) {
+                binding.dir.destroy(el);
+            }
+        });
+    }
+</script>
+<script>
+    function Vue_Search(app) {
+        app.component('search', {
+            props: ['searchconfig', 'pager', 'url', 'showcategorytab','search_showsearch'],
+            template: `<div v-if="search_showsearch" class="area-form page-search" data-index="1" data-type="0" data-func="{'toggleBtn':{'cookie':'true'}}" v-show="(searchconfig_normal && searchconfig_normal.length>0)||(searchconfig_advanced && searchconfig_advanced.length>0)">
+                                <div class="in">
+                                    <div class="hd">
+                                        <div class="in">
+                                            <div>
+                                                <span><a href="#" role="button" title="關閉[頁面搜尋]">頁面搜尋</a></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="ct">
+                                        <div class="in">
+                                            <div class="search-default">
+                                                <div class="fieldset">
+                                                    <searchblock :searchconfig="searchconfig_normal" :url="url" v-show="searchconfig_normal&&searchconfig_normal.length>0" :ui_listcategory="UI_ListCategory" ></searchblock>
+                                                </div>
+                                                <div class="fieldset">
+                                                    <span class="submit"><input type="submit" @click="DoSearch" value="送出"></span>
+                                                </div>
+                                                <div class="fieldset">
+                                                    <span class="btn advanced"><input type="button" @click="ToggleAdvanced" value="進階搜尋" v-show="searchconfig_advanced && searchconfig_advanced.length>0"></span>
+                                                </div>
+                                            </div>
+                                            <div class="search-advanced" style="display:block" v-if="this.IsToggleAdvanced">
+                                                <searchblock :searchconfig="searchconfig_advanced" :url="url" :ui_listcategory="UI_ListCategory" ></searchblock>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <categorytab v-if="showcategorytab" :searchconfig="searchconfig" :ui_listcategory="UI_ListCategory" @dosearch="DoSearch"></categorytab>`
+                            ,
+
+            data: function () {
+                return {
+                    IsToggleAdvanced: false,
+                    UI_ListCategory: []
+                }
+            },
+            methods: {
+                ToggleAdvanced() {
+                    this.IsToggleAdvanced = !this.IsToggleAdvanced;
+                },
+                DoSearch() {
+                    //search_Click();
+                    this.pager.PageNumber = 1;
+                    this.refreshData();
+                },
+                Search(listCategory) {
+                    if (this.searchconfig.find(o => o.ColumnID == 'NewWWWDynamiSettingService_Category') == undefined) {
+                        this.searchconfig.push({ ColumnID: 'NewWWWDynamiSettingService_Category' });
+                    }
+                    this.searchconfig.find(o => o.ColumnID == "NewWWWDynamiSettingService_Category").val = JSON.stringify(listCategory);
+                    const filteredList = this.UI_ListCategory.filter(item => listCategory.includes(item.S_N));
+                    filteredList.forEach(item => {
+                        item.UI_Checked = true;
+                    });
+                    this.DoSearch();
+                },
+                refreshData: function (PageNumber) {
+                    if (!PageNumber) { PageNumber = 1 }
+                    this.pager.PageNumber = PageNumber;
+                    this.$emit('refreshdata');
+                },
+                GetUIListCategory() {
+                    let that = this;
+                    let config_category = this.searchconfig.find(o => o.ColumnID == 'NewWWWDynamiSettingService_Category') || this.showcategorytab;
+                    if (config_category) {
+                        let APIurl = `${this.url}?handler=UIListCategory`;
+                        $.ajax({
+                            url: APIurl, // 將查詢字串附加到 URL 中
+                            type: 'GET',
+                            success: (response) => {
+                                that.UI_ListCategory = response.Data;
+                                config_category.val = [];
+
+                                if (getParameterByName('qc')!=null) {
+                                    that.Search(JSON.parse(getParameterByName('qc')));
+                                }
+                                
+                            },
+                            error: (xhr) => {
+                                console.log(xhr.responseText);
+                            }
+                        });
+                    }
+                },
+                
+            },
+            mounted() {
+                this.GetUIListCategory();
+            },
+            computed: {
+                searchconfig_normal: function () { return this.searchconfig.filter(o => o.eECM_DynamicSearchColumnType == 1) },
+                searchconfig_advanced: function () { return this.searchconfig.filter(o => o.eECM_DynamicSearchColumnType == 2) },
+            }
+        });
+    };
+
+    function Vue_SearchBlock(app) {
+        app.component('searchblock', {
+            props: ['searchconfig', 'url','ui_listcategory'],
+            template:
+                `<div class="fieldset" v-for="Config in searchconfig" :key="Config.ColumnID">
+                                          <span v-if="Config.ColumnID=='CreateDepartmentS_N'" class="search">
+                                              <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                              <select :id="'Search_' +Config.ColumnID" v-model="Config.val" :title="Config.ColumnName" class="page-select">
+                                                  <option v-for="oDepartment in UI_ListCreateDepartment" v-bind:value="oDepartment.Value">{{oDepartment.Text}}</option>
+                                              </select>
+                                          </span>
+                                          <div class="cp selecter authorize" v-else-if="Config.ColumnID=='NewWWWDynamiSettingService_Category'">
+                                              <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                              <div class="items" v-for="(item,i) in UI_ListSelectedCategory">
+                                                  <span class="is-name">{{item.Name}}</span>
+                                                  <span class="is-remove" @click="RemoveCategory(i)">取消</span>
+                                              </div>
+                                              <a class="btn is-square is-info" @click="PopupCategoryUI()">請選擇</a>
+                                          </div>
+                                          <span v-else-if="Config.ColumnID=='StartDate'" class="search">
+                                              <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                              <input type="text" v-datepicker="Getdatepickeroption()" :title="Config.ColumnName" placeholder="" v-model="Config.val" class="dynDateTime" :id="'Search_' +Config.ColumnID">
+                                              ~
+                                              <input type="text" v-datepicker title="結束時間" placeholder="" v-model="Config.val1" class="dynDateTime">
+                                          </span>
+                                          <span v-else-if="Config.ColumnType=='5' || Config.ColumnType=='6'" class="search" >
+                                              <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                              <input type="text" v-datepicker :title="Config.ColumnName" placeholder="" v-model="Config.val" class="dynDateTime" :id="'Search_' +Config.ColumnID">
+                                          </span>
+                                                  <span v-else-if="Config.ColumnType=='4' || Config.ColumnType=='8'|| Config.ColumnType=='9' || Config.ColumnType=='14' || Config.ColumnType=='15'" class="search" >
+                                              <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                              <select :id="'Search_' +Config.ColumnID" v-model="Config.val" :title="Config.ColumnName" class="page-select">
+                                                  <option v-for="oOption in Config.Options" v-bind:value="oOption.Value">{{oOption.Text}}</option>
+                                              </select>
+                                          </span>
+                                                  <span v-else-if="Config.ColumnType=='11'" class="search" data-type="landcode">
+                                                  <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                                      <input :id="'Search_' +Config.ColumnID" type="search" :placeholder="'請輸入'+Config.ColumnName" v-model="Config.val" :title="Config.ColumnName" :list="'list_'+Config.ColumnID" style="width:400px">
+                                                      <datalist :id="'list_'+Config.ColumnID">
+                                                                      <option v-for="oOption in Config.Options" v-bind:data-value="oOption.Value">{{oOption.Text}}</option>
+                                                  </datalist>
+                                              </span>
+                                              <span v-else-if="Config.ColumnType=='12' || Config.ColumnType=='13'" class="search" >
+                                                  <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                                  <select :id="'Search_' +Config.ColumnID" v-model="Config.val" :title="Config.ColumnName" class="page-select">
+                                                      <option v-for="oOption in Config.Options" v-bind:value="oOption.Value">{{oOption.Text}}</option>
+                                                  </select>
+                                              </span>
+                                          <span v-else class="search" >
+                                              <label :for="'Search_'+Config.ColumnID">{{Config.ColumnName}}：</label>
+                                              <input :id="'Search_' +Config.ColumnID" type="search" :placeholder="'請輸入'+Config.ColumnName" v-model="Config.val" :title="Config.ColumnName">
+                                          </span>
+                                     </div>
+                                     `,
+            data: function () {
+                return {
+                    UI_ListCreateDepartment: [],
+                };
+            },
+            mounted() {
+                this.GetUIListOptionAll();
+                this.GetUIListDepartment();
+            },
+            methods: {
+                Getdatepickeroption () {
+                    option = SiteJs.DatePickerConfig;
+                    return option;
+                },
+                
+                GetUIListOptionAll() {
+                    this.searchconfig.forEach(o => {
+                        if (o.ColumnType == 4 || o.ColumnType == 8 || o.ColumnType == 9 || o.ColumnType == 14 || o.ColumnType == 15) {
+                            this.GetUIListOption(o.ColumnID, o.ColumnType);
+                        }
+                        if (o.ColumnType == 151) {
+                            let oColumn = this.searchconfig.find(a => a.ColumnID == o.ColumnID);
+                            if (oColumn) {
+                                var monthsData = { "Data": [] };
+
+                                for (var i = 1; i <= 12; i++) {
+                                    var monthValue = i < 10 ? '0' + i : String(i);
+                                    var monthText = i + "月";
+                                    // 建立每個月份的資料
+                                    var month = {
+                                        "Disabled": false,
+                                        "Group": null,
+                                        "Selected": false,
+                                        "Text": monthText,
+                                        "Value": monthValue
+                                    };
+
+                                    monthsData.Data.push(month);
+                                }
+                                oColumn.Options = monthsData;
+                                oColumn.val = "";
+                            }
+                            
+                        }
+                        if (o.ColumnType == 11) {
+                            this.GetUILandCodeListOption(o.ColumnID);
+                        }
+                        if (o.ColumnType == 12 || o.ColumnType == 13) {
+                            this.GetUIAreaListOption(o.ColumnID);
+                        }
+                    })
+                },
+                RemoveCategory(i) {
+                    let Selected = this.UI_ListSelectedCategory
+                    Selected.splice(i, 1);
+                    let SelectedS_N = Selected.map(o => o.S_N);
+                    this.searchconfig.find(o => o.ColumnID == 'NewWWWDynamiSettingService_Category').val = JSON.stringify(SelectedS_N);
+                    this.ui_listcategory.forEach(o => {
+                        o.UI_Checked = false;
+                        if (SelectedS_N.includes(o.S_N)) {
+                            o.UI_Checked = true;
+                        }
+                    })
+                },
+                GetUIListOption(ColumnID, ColumnType) {
+                    let oColumn = this.searchconfig.find(o => o.ColumnID == ColumnID);
+                    if (oColumn) {
+                        let API_url = `${this.url}?handler=UIListOption`;
+                        $.ajax({
+                            url: API_url, // 將查詢字串附加到 URL 中
+                            type: 'GET',
+                            data: { ColumnID: ColumnID, ColumnType: ColumnType },
+                            success: (response) => {
+                                oColumn.Options = response.Data;
+                                oColumn.val = "";
+                            },
+                            error: (xhr) => {
+                                console.log(xhr.responseText);
+                            }
+                        });
+                    }
+                },
+                GetUILandCodeListOption(ColumnID) {
+                    let oColumn = this.searchconfig.find(o => o.ColumnID == ColumnID);
+                    if (oColumn) {
+                        let API_url = `${this.url}?handler=UILandCodeListOption`;
+                        $.ajax({
+                            url: API_url, // 將查詢字串附加到 URL 中
+                            type: 'GET',
+                            success: (response) => {
+                                oColumn.Options = response.Data;
+                                oColumn.val = "";
+                            },
+                            error: (xhr) => {
+                                console.log(xhr.responseText);
+                            }
+                        });
+                    }
+                },
+                GetUIAreaListOption(ColumnID) {
+                    let oColumn = this.searchconfig.find(o => o.ColumnID == ColumnID);
+                    if (oColumn) {
+                        let API_url = `${this.url}?handler=UIAreaListOption`;
+                        $.ajax({
+                            url: API_url, // 將查詢字串附加到 URL 中
+                            type: 'GET',
+                            success: (response) => {
+                                oColumn.Options = response.Data;
+                                oColumn.val = "";
+                            },
+                            error: (xhr) => {
+                                console.log(xhr.responseText);
+                            }
+                        });
+                    }
+                },
+                GetUIListDepartment() {
+                    let oColumn = this.searchconfig.find(o => o.ColumnID == 'CreateDepartmentS_N');
+                    if (oColumn) {
+                        let API_url = `${this.url}?handler=UIListDepartment`;
+                        $.ajax({
+                            url: API_url, // 將查詢字串附加到 URL 中
+                            type: 'GET',
+                            success: (response) => {
+                                this.UI_ListCreateDepartment = response.Data;
+                                oColumn.val = "-1";
+                            },
+                            error: (xhr) => {
+                                console.log(xhr.responseText);
+                            }
+                        });
+                    }
+                },
+                PopupCategoryUI: function () {
+                    let that = this;
+                    const appInstance_CategoryUI = create_CategoryUI(that.ui_listcategory);
+                    Popup({
+                        width: 'w-l',
+                        height: 'h-l',
+                        headingText: '選擇類別',
+                        contentType: 'html',
+                        contentData: template_CategoryUI,
+                        // 加載後要執行的動作
+                        loadAction: function () {
+                            appInstance_CategoryUI.mount('#CategoryUI')
+                        },
+                        // 關閉後要執行的動作
+                        closeAction: function () {
+                            appInstance_CategoryUI.unmount();
+                        }
+                    })
+                },
+            },
+            computed: {
+                ListSelectedCategory: function () {
+                    let oConfig_Category = this.searchconfig.find(o => o.ColumnID == 'NewWWWDynamiSettingService_Category');
+                    if (oConfig_Category && oConfig_Category.val) {
+                        let value = oConfig_Category.val;
+                        if (value && value != '') {
+                            let list_Selected = JSON.parse(value);
+                            return this.ui_listcategory.filter(o => list_Selected.includes(o.S_N));
+                        }
+                    }
+                    return [];
+                },
+                UI_ListSelectedCategory: function () {
+                    let ListS_N_Selected = this.ListSelectedCategory.map(o => o.S_N);
+                    return this.ListSelectedCategory.filter(o => !ListS_N_Selected.includes(o.ParentS_N))
+                },
+            }
+        });
+    };
+
+    function Vue_CategoryTab(app) {
+        app.component('categorytab', {
+            props: ['ui_listcategory', 'searchconfig'],
+            template: `
+                        <div class="list-text classify" data-type="0" :data-child="ListParentCategory.length" v-if="ListParentCategory.length >1">
+                            <div class="in">
+                                <div class="ct">
+                                    <div class="in">
+                                        <ul data-index="1" data-child="4">
+                                            <li :data-index="i"  v-for="(item,i) in ListParentCategory" :key="item.S_N" :class="{'is-active': item.UI_Checked || item.IsParentChecked }" >
+                                                <span><a href="javascript:void(0)" :title="item.Name" @click="DoSelect(item)" role="tab" target="_self" class="aspx" :aria-selected="item.UI_Checked || item.IsParentChecked ? 'true':'false'">{{item.Name}}</a></span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="list-text classify" data-type="0" data-child="1">
+                            <div class="in">
+                                <div class="ct">
+                                    <div class="in">
+                                        <ul data-index="1" :data-child="ListSubCategory.length">
+                                            <li :data-index="i"  v-for="(item,i) in ListSubCategory" :key="item.S_N"  :class="{'is-active': item.UI_Checked }" >
+                                                    <span><a href="javascript:void(0)" :title="item.Name" @click="DoSelect(item)" role="tab" target="_self" class="aspx" :aria-selected="item.UI_Checked || item.IsParentChecked ? 'true':'false'">{{item.Name}}</a></span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `,
+
+            data: function () {
+                return {
+                    SelectParentS_N :-1,
+                }
+            },
+            mounted() {
+            },
+            methods: {
+                DoSelect: function (item) {
+                    this.ui_listcategory.forEach(o => o.UI_Checked = false);
+                     this.ui_listcategory.forEach(o => o.IsParentChecked = false);
+                    item.UI_Checked = true;
+                    if (item.ParentS_N === 0) {
+                        this.SelectParentS_N = item.S_N;
+                    }else{
+                       var Parent =  this.ui_listcategory.filter(data => data.S_N === item.ParentS_N)[0];
+                       Parent.IsParentChecked = true;
+                    }
+                    if(this.searchconfig.find(o => o.ColumnID == 'NewWWWDynamiSettingService_Category')==undefined){
+                        this.searchconfig.push({ColumnID:'NewWWWDynamiSettingService_Category'});
+                    }
+                    this.searchconfig.find(o => o.ColumnID == 'NewWWWDynamiSettingService_Category').val = JSON.stringify([item.S_N]);
+                    this.$emit('dosearch');
+                }
+            },
+            computed: {
+                ListParentCategory: function () { return this.ui_listcategory.filter(item => item.ParentS_N === 0); },
+                ListSubCategory: function () {
+                    if (this.SelectParentS_N==0) {
+                        return [];
+                    }
+                    return this.ui_listcategory.filter(item => item.ParentS_N === this.SelectParentS_N); 
+                }
+            }
+        });
+    };
+    // function search_Click() {
+    //     $('.search-default span[data-type="landcode"] input').each(function () {
+    //         const val = verifiDatalist($(this).attr('id'));
+    //         if (val !== false) {
+    //             $('#' + $(this).attr('id')).val(val);
+    //         }
+    //     });
+    // }
+    // function verifiDatalist(inputId) {
+    //     const $input = $('#' + inputId),
+    //         $options = $('#' + $input.attr('list') + ' option'),
+    //         inputVal = $input.val();
+    //     let verification = false;
+    //     for (let i = 0; i < $options.length; i++) {
+    //         const $option = $options.eq(i),
+    //             dataVal = $option.data('value'),
+    //             showWord = $option.text(),
+    //             val = $option.val();
+    //         if (showWord.trim() == inputVal.trim()) {
+    //             verification = dataVal;
+    //         }
+    //     }
+    //     return verification;
+    // }
+</script>
+<script>
+    function Vue_categoryitem(app) {
+        app.component('categoryitem', {
+            props: ['parentcategory', 'listallcategory', 'selectcategorytop', 'i'],
+            template:
+                `<div v-bind:class="['item',{'is-parent':isParent},{'is-active':IsOpen}]">
+                                            <div class="item-name" :tabindex="(i+1)" v-if="parentcategory" >
+                                                <input type="checkbox" :name="'UI_Category_'+parentcategory.S_N" :id="'UI_Category_'+parentcategory.S_N" v-model="parentcategory.UI_Checked" :disabled="provideCategory && provideCategory.UI_Checked">
+                                                <label :for="'UI_Category_'+parentcategory.S_N">{{parentcategory.Name}}</label>
+                                                    <a href="#" class="extend" title="展開" @click="Toggle()" v-if="isParent">展開</a>
+                                            </div>
+                                            <div class="cata-list">
+                                                <div class="item" v-for="(item,subi) in UI_ListSubCategory" :key="item.S_N">
+                                                    <categoryitem :parentcategory="item" :listallcategory="listallcategory" :selectcategorytop="selectcategorytop" :i="subi"></categoryitem>
+                                                </div>
+                                            </div>
+                                        </div>`,
+            data: function () {
+                return {
+                    IsOpen: false,
+                };
+            },
+            provide() {
+                return {
+                    provideCategory: this.parentcategory
+                };
+            },
+            inject: ["provideCategory"],
+            watch: {
+                "provideCategory.UI_Checked": {
+                    handler(val) {
+                        this.parentcategory.UI_Checked = val;
+                    },
+                }
+            },
+            computed: {
+                UI_ListSubCategory() {
+                    let a = this.listallcategory.filter(o => o.ParentS_N == this.parentcategory.S_N)
+                    a.forEach(o => {
+                        o.Top = this.selectcategorytop
+                    });
+                    return a;
+                },
+                isParent() {
+                    return this.UI_ListSubCategory && this.UI_ListSubCategory.length > 0;
+                }
+            },
+            methods: {
+                Toggle() {
+                    this.IsOpen = !this.IsOpen;
+                },
+            }
+        })
+    };
+
+    function Vue_category(app) {
+
+        app.component('category', {
+            template: `
+                                <div class="ct">
+                                    <div class="in">
+                                        <div data-index="1" class="group-list search-filter">
+                                            <div class="in">
+                                                <div class="ct">
+                                                    <div class="in">
+                                                        <div class="selected-area">
+                                                            <div class="selected-info">
+                                                                已選擇:
+                                                                <span class="count">{{ListSelectedCategory.length}}</span>/<span class="max">{{ui_listcategory.length}}</span>
+                                                                <a title="清除已選項目" @click="ClearAll()">清除全部</a>
+                                                            </div>
+                                                            <div class="g-chips" data-child="4">
+                                                                <ul>
+                                                                    <li v-for="(item,i) in UI_ListSelectedCategory" :key="item.S_N">
+                                                                        <a title="移除" @click="Remove(item.S_N)"><span>{{item.Name}}</span></a>
+                                                                    </li>
+                                                                </ul>
+                                                            </div>
+                                                        </div>
+                                                        <!-- 頁籤區 -->
+                                                        <ul data-index="1" data-child="2">
+                                                            <li data-index="1">
+                                                                <div class="list-text tab" data-type="0" data-child="1">
+                                                                    <div class="in">
+                                                                        <div class="ct">
+                                                                            <div class="in">
+                                                                                <ul data-index="1" data-child="UI_ListCategory_Top.length">
+                                                                                    <li data-index="1" v-bind:class="[{ 'is-active': Search_Category_Top == item.S_N  }]" v-for="(item,i) in UI_ListCategory_Top" :key="item.S_N" :data-length="GetCount(item.S_N)" @click="ToggleTop(item.S_N)">
+                                                                                        <span>
+                                                                                            <a :title="item.Name">{{item.Name}}</a>
+                                                                                        </span>
+                                                                                    </li>
+                                                                                </ul>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </li>
+                                                            <!--第一層內的東西-->
+                                                            <li data-index="2" class="is-toggle" style="" data-filter="true">
+                                                                <div class="area-form filter">
+                                                                    <div class="in">
+                                                                        <div class="ct">
+                                                                            <div class="in">
+                                                                                <div class="cata-list">
+                                                                                    <categoryitem :parentcategory="UI_Category_Top" :listallcategory="ui_listcategory" :selectcategorytop="Search_Category_Top" :i="0" :key="Search_Category_Top"></categoryitem>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="ft">
+                                    <div class="in">
+                                        <input type="button" class="btn is-premary" value="確定" @click="Save"/>
+                                    </div>
+                                </div>`,
+            props: ['ui_listcategory'],
+            data: function () {
+                return {
+                    Search_Category_Top: -1
+                };
+            },
+            computed: {
+                ListSelectedCategory: function () {
+                   return this.ui_listcategory.filter(o => o.UI_Checked);
+                },
+                UI_ListSelectedCategory: function () {
+                    let ListS_N_Selected = this.ListSelectedCategory.map(o => o.S_N);
+                    return this.ListSelectedCategory.filter(o => !ListS_N_Selected.includes(o.ParentS_N))
+                },
+                UI_ListCategory_Top: function () {
+                    //頁籤的選項
+                    return this.ui_listcategory.filter(o => o.ParentS_N == 0)
+                },
+                UI_Category_Top() {
+                    //目前點選的頁籤
+                    return this.ui_listcategory.find(o => o.S_N == this.Search_Category_Top)
+                },
+            },
+            methods: {
+                GetCount(S_N) {
+                    return this.ListSelectedCategory.filter(o => o.S_N == S_N || (o.Top && o.Top == S_N)).length;
+                },
+                ToggleTop(S_N) {
+                    this.Search_Category_Top = S_N;
+                },
+                Remove(S_N) {
+                    let x = this.UI_ListSelectedCategory.find(o => o.S_N == S_N);
+                    x.UI_Checked = false;
+                },
+                ClearAll() {
+                    this.ui_listcategory.forEach(o => o.UI_Checked = false);
+                },
+                Save: function () {
+                    let _NewWWWDynamiSettingService_Category = this.ListSelectedCategory.map((item, i) => {
+                        return item.S_N
+                    })
+                    vm.$data.Search_Configs.find(o => o.ColumnID == "NewWWWDynamiSettingService_Category").val = JSON.stringify(_NewWWWDynamiSettingService_Category);
+                    app.unmount();
+                    $("#CategoryUI").closest(".area-customize.popuper").remove();
+                }
+            }
+        });
+    };
+
+
+
+    let template_CategoryUI = `
+                        <div id="CategoryUI" class="frame-with-btn">
+                            <category :ui_listcategory="UI_ListCategory"></category>
+                        </div>
+                        `;
+
+    const create_CategoryUI = (ui_listcategory) => {
+        const app_CategoryUI = Vue.createApp({
+            name: 'PopupCategoryUI',
+            data() {
+                return {
+                    UI_ListCategory:ui_listcategory
+                }
+            }
+        })
+
+        Vue_categoryitem(app_CategoryUI);
+        Vue_category(app_CategoryUI);
+        return app_CategoryUI;
+    };
+
+
+
+</script>
+
+
+<script>
+    const CaptchaComponent = {
+        template: `
+                <div class="captcha">
+                    <div class="input">
+                        <input id="captcha" type="text" placeholder="驗證碼" v-model="ValidCode" required>
+                        <div class="img" alt="驗證碼">
+                                <img :src="imgCaptcha" alt="驗證碼">
+                        </div>
+                        <input type="hidden" v-model="EncryptCaptchaString">
+                    </div>
+                    <span class="reload">
+                        <a href="javascript:void(0);" role="button" title="重新產生" v-on:click="changeEncryptCaptchaString"></a>
+                    </span>
+                    <span class="play">
+                        <a href="javascript:void(0);" role="button" title="語音撥放" v-on:click="CaptchaAudio"></a>
+                    </span>
+                </div>`,
+        data() {
+            return {
+                ValidCode: this.validCode,
+                EncryptCaptchaString: this.encryptCaptchaString,
+                imgCaptcha: ''
+            };
+        },
+        methods: {
+            CaptchaAudio() {
+                let that = this;
+                let url = `${CCMS_SiteAPI}CommonAPI?handler=CaptchaAudio&EncryptCaptchaString=${that.EncryptCaptchaString}&t=${new Date().getTime()}`;
+                var audioElement = document.createElement('audio');
+                audioElement.setAttribute('src', url);
+                audioElement.play();
+            },
+            changeEncryptCaptchaString() {
+                let that = this;
+                let url = `${CCMS_SiteAPI}CommonAPI?handler=Captcha`;
+                $.ajax({
+                    url: url, // 將查詢字串附加到 URL 中
+                    type: 'GET',
+                    CM_DisableLoading: true,
+                    success: (response) => {
+                        that.EncryptCaptchaString = response.EncryptCaptchaString;
+                        that.imgCaptcha = response.bmp;
+                        that.ValidCode = "";
+                    },
+                    error: (xhr) => {
+                        console.log(xhr.responseText);
+                    }
+                });
+            }
+        },
+        mounted() {
+            this.changeEncryptCaptchaString();
+        },
+    };
+</script>
+
+
+<script>
+    function getParameterByName(name) {
+        var getUrlString = location.href;
+        var url = new URL(getUrlString);
+        return url.searchParams.get(name);
+    }
+
+
+
+
+    function uuid() { //產生唯一值
+        var d = Date.now();
+        if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+            d += performance.now(); //use high-precision timer if available
+        }
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            var r = (d + Math.random() * 16) % 16 | 0;
+            d = Math.floor(d / 16);
+            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+    }
+
+    function ctSet() { //內容的預設範本
+        return {
+            index: 0, //第幾個 popup
+            id: uuid(),
+            uuid: 'id' + uuid(false),
+            width: 'w-l',
+            height: 'h-l',
+            headingText: '',
+            contentType: 'html',
+            contentData: '',
+            // 加載後要執行的動作
+            loadAction: function () { },
+            // 關閉後要執行的動作
+            closeAction: function () { },
+        }
+    }
+
+    function Popup(opt) {
+
+        var $set = ctSet();
+        $.extend($set, opt);
+
+        let {
+            contentType,
+            headingText,
+            contentData,
+            height,
+            width,
+        } = opt;
+
+        console.log("opt", opt);
+        if (contentType == 'iframe') {
+            contentData = `<div class="iframe">
+                            <iframe src="${contentData}" frameborder="0"></iframe>
+                       </div>`;
+        }
+        else {
+            contentData = `<div class="html">
+                             ${contentData}
+                           </div>`;
+        }
+
+        let template = `<div class="area-customize popuper" style="display:none" id="${$set.id}">
+                            <div class="in ${width} ${height}">
+                                <div class="hd">
+                                    <div class="in">${headingText}</div>
+                                </div>
+                                <div class="ct">
+                                    <div class="in">
+                                        ${contentData}
+                                    </div>
+                                </div>
+                                <div class="ft">
+                                    <div class="in">
+                                            <a href="javascript:;" class="close-btn" title="關閉" tabindex="1">關閉</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        `;
+
+        let $popuper = $(template);
+        $(".group.sys-root>.in>.ct>.in").append($popuper);
+
+        $(`#${$set.id} .close-btn`).on("click", function () {
+            if (typeof (closeAction) == "function") {
+                opt.closeAction();
+            }
+            $(`#${$set.id}`).remove();
+        });
+
+        $popuper.show();
+        opt.loadAction();
+        $(`#${$set.id} .close-btn`).focus();
+    }
+
+    function PopupClose() {
+        $(".area-customize.popuper .close-btn").click();
+    }
+
+    let CMUtility = function () {
+        this.GetPagerQueryString = function (oPager) {
+            return `&PageSize=${oPager.PageSize}&PageNumber=${oPager.PageNumber}`
+        };
+    }
+    let _CMUtility = new CMUtility();
+    _CMUtility.AfterClickOk = function () {
+
+    }
+    _CMUtility.Alert = function (obj = {}) {
+        let title = '訊息';
+        let message = '';
+        let layoutClass = 'area-customize alert';
+        let BtnOk = true;
+        let status = 'status ';
+        if (typeof obj.title != 'undefined' && obj.title) {
+            title = obj.title;
+        }
+        if (typeof obj.message != 'undefined') {
+            message = obj.message;
+        }
+        if (typeof obj.status != 'undefined') {
+            status += obj.status;
+        } else {
+            status += 'is-nomal';
+        }
+        if (typeof obj.BtnOk != 'undefined') {
+            BtnOk = obj.BtnOk;
+        }
+        _CMUtility.AfterClickOk = function () {
+
+        }
+        if(typeof obj.action != 'undefined'){
+            _CMUtility.AfterClickOk = obj.action;
+        }
+        let html = `<div class="${layoutClass}">
+                            <div class="in">
+                                <div class="ct">
+                                    <div class="in">
+                                        <div class="${status}">
+                                            <div class="title">
+                                                ${title}
+                                            </div>
+                                            <div class="p">
+                                                ${message}
+                                            </div>
+                                            <div class="btn-list">`;
+        if (BtnOk == true){
+            html += `                           <a href="javascript:ClickOk()" class="btn is-premary" title="OK" tabindex="2">OK</a>`;
+        }
+        html += `                           </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+        Popup({
+            width: 'w-s',
+            height: 'h-m',
+            headingText: title,
+            contentType: 'html',
+            contentData: html,
+            // 加載後要執行的動作
+            loadAction: function () {
+
+            }
+        })
+    }
+    function ClickOk() {
+        PopupClose();
+        _CMUtility.AfterClickOk();
+    }
+    _CMUtility.WebArchive_Header = function () {
+        if (CM_Data.WebArchiveS_N != 0) {
+            let Node = SiteJs.Menu.Data.find(x => x.S_N === CM_Data.WebArchiveS_N);
+            if (Node) {
+                return Node.Name;
+            }
+        } else {
+            return CM_Data.WebArchive_Name;
+        }
+        return '';
+    }
+</script>
+   
+    <!-- Jason TODO -->
+
+<title>
+        &#x9AD8;&#x96C4;&#x5E02;&#x653F;&#x5E9C;&#x5730;&#x7406;&#x8CC7;&#x8A0A;&#x670D;&#x52D9;&#x7DB2;-&#x8CC7;&#x8A0A;&#x6574;&#x5408;
+</title>
+
+
+</head>
+
+
+
+
+<body data-js="false" data-admin="false" data-lang="&#x7E41;&#x9AD4;&#x4E2D;&#x6587;">
+    <noscript>
+        Your browser does not support JavaScript! 您的瀏覽器不支援JavaScript功能，若網頁功能無法正常使用時，請開啟瀏覽器JavaScript狀態。
+    </noscript>
+    <div class="for_accessibility">
+        <a href="#base-content" class="" title="跳到主要內容區塊">跳到主要內容區塊</a>  
+        <div>
+            <nav><span style="font-size:0em">跳到主要內容區塊</span></nav>
+        </div>
+        <script>
+            var $a = $('.for_accessibility a');
+            $a.on('click', function (evt) {
+                var $href = $($(this).attr('href')),
+                    $target = $href.find('a').eq(0).get(0);
+                setTimeout(function () { try { $target.focus(); } catch (e) { } }, 0);
+            });
+        </script>
+    </div>
+    <script> document.body.setAttribute("data-js", "true");</script>
+   
+    <template id="RenderBodyTemplate">
+        <!-- sys-root 拖曳根節點 -->
+            <div class="group page-content " id="CCMS_Content" data-index="2" data-type="3" data-child="3" data-func="{'linkType':{'domains':['https://landp-ws.kcg.gov.tw']}}">
+                <div class="in">
+                            <div class="ct">
+                                <div class="in">
+                                    <link rel="stylesheet" href="/Style_11/css/cp.css"> <!-- 內頁 -->
+
+
+    <div data-type="0" data-child="1">
+        <div class="in">
+            <div class="ct">
+                <div class="in">
+                    <div class="list-text detail" data-type="0" data-child="1">
+                        <div class="in">
+                            <div class="ct">
+                                <div class="in">
+                                    <ul data-index="1" data-child="0">
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                        <div class="area-editor user-edit" data-type="0" data-child="1">
+                            <div class="in">
+                                <div class="ct">
+                                    <div class="in">
+                                        <p><style>
+	.action_table {
+		LINE-HEIGHT: 150%
+	}
+	
+	.action_title {
+		BORDER-BOTTOM: #cccccc 1px solid; PADDING-BOTTOM: 10px; PADDING-LEFT: 10px; PADDING-RIGHT: 10px; COLOR: #21248a; FONT-SIZE: 120%; FONT-WEIGHT: bold; PADDING-TOP: 10px
+	}
+	
+	P {
+		PADDING-BOTTOM: 10px; MARGIN: 0px; PADDING-LEFT: 10px; PADDING-RIGHT: 10px; PADDING-TOP: 10px
+	}
+	
+	.action_list-1 {
+		COLOR: #3cb2e0; FONT-WEIGHT: bold
+	}
+	
+	.action_list-2 {
+		FONT-WEIGHT: bold
+	}
+	
+	.MsoNormal IMG {
+		PADDING-BOTTOM: 10px; PADDING-LEFT: 10px; PADDING-RIGHT: 10px; PADDING-TOP: 10px
+	}
+	
+	.action_table.mceVisualAid .mceVisualAid ul {
+		list-style: inside; margin: 10px 0; padding: 0 20px;
+	}
+
+</style><table width="100%" class="action_table noborder" border="0" cellspacing="0" cellpadding="3"><tbody><tr><td><table width="100%" border="0" cellpadding="3" cellspacing="0" class="noborder"><tbody><tr><td width="20%" align="center"><a title="平台推動架構" href="https://landp.kcg.gov.tw/gis/CP/5754/"><img style="width: 92px; max-width: 92px;" alt="" src="https://landp-ws.kcg.gov.tw/FS01/FilePath/11/relpic/75/1431/745f4019-9099-478a-9dee-22dfc308700b.png" class="fr-fic fr-dii"><br>平台推動架構</a></td><td width="20%" align="center"><a title="資料整合基礎" href="https://landp.kcg.gov.tw/gis/CP/4736/"><img style="width: 92px; max-width: 92px;" alt="" src="https://landp-ws.kcg.gov.tw/FS01/FilePath/11/relpic/75/1431/6d5314da-bf68-4aa6-9e2b-8b9e40a05b25.png" class="fr-fic fr-dii"><br>資料整合基礎</a></td><td width="20%" align="center"><a title="服務整合" href="https://landp.kcg.gov.tw/gis/CP/4737/"><img style="width: 92px; max-width: 92px;" alt="" src="https://landp-ws.kcg.gov.tw/FS01/FilePath/11/relpic/75/1431/6004befb-9d37-46f3-9eae-d20537ca1295.png" class="fr-fic fr-dii"><br>服務整合</a></td><td width="20%" align="center"><a title="資訊整合" href="https://landp.kcg.gov.tw/gis/CP/4738/"><img style="width: 92px; max-width: 92px;" alt="" src="https://landp-ws.kcg.gov.tw/FS01/FilePath/11/relpic/75/1431/51acc7ce-3fda-4b01-b209-f864dd306a96.png" class="fr-fic fr-dii"><br>資訊整合</a></td><td width="20%" align="center"><a title="作業整合" href="https://landp.kcg.gov.tw/gis/CP/4739/"><img style="width: 92px; max-width: 92px;" alt="" src="https://landp-ws.kcg.gov.tw/FS01/FilePath/11/relpic/75/1431/fdab9283-f46b-423b-b018-bfac0ba0a922.png" class="fr-fic fr-dii"><br>作業整合</a></td></tr></tbody></table></td></tr><tr><td><strong><span style="font-size: 1.5rem; color: rgb(33, 36, 138);">資訊整合</span></strong></td></tr><tr><td><p class="action_list-1">1.地理資訊服務網</p><p>地理資訊服務網是作為推廣GIS發展的入口網，提供各界了解高雄市地理資訊系統發展現況，並提供府內外地理資訊網站連結，促進地理資料整合加值運用及服務提供。</p></td></tr><tr><td><p class="action_list-1">2.高雄地圖網</p><p>「高雄地圖網」(<a title="高雄地圖網(另開新視窗)" target="_blank" href="https://gisdawh.kcg.gov.tw/KCMAP/">https://gisdawh.kcg.gov.tw/KCMAP/</a>)以鑲嵌式圖台為基礎，是作為民眾查詢高雄市電子地圖的整合網站，提供圖資查詢及免費圖資下載服務，其內建GIS工具箱結合高雄市資料開放平台資料，讓使用者可即時載入OpenData轉換為圖資，進行套疊及簡易空間分析。</p><p>網站特色功能如下：</p><ul style="list-style: inside; margin: 10px 0; padding: 0 20px 0 40px; text-indent: -22px;"><li>結合OpenData：提供高雄市政府資料開放平台資料集查詢及公開圖資下載，使用者查詢高雄市資料開放平台OpenData資料後，加入地圖進行展示。</li><li>個人化地圖應用：使用者可保存個人化地圖設定，如Open Data資料查詢及展示設定，供再次利用。</li><li>地圖探索：可指定查詢地圖中心點附近環域距離範圍內之資訊，包含空氣品質、景點、餐飲、觀光、旅館、購物、YouBike、洽公、文教、醫殯、公共運輸場站、交通設施等分布位置及介紹資訊，資料主要來自公部門圖資。</li><li>資料分析：可進行聚合圖、熱區圖分析展示。</li></ul></td></tr><tr><td><table width="100%" border="0" cellspacing="0" cellpadding="3" class="noborder"><tbody><tr><td align="center"><img style="width: 100%;" border="0" alt="高雄地圖網" src="https://landp-ws.kcg.gov.tw/FS01/FilePath/11/relpic/75/1434/f810c525-333b-4713-87f0-ce96c8cdac4b.jpg" class="fr-fic fr-dii"></td></tr><tr><td align="center">高雄地圖網</td></tr></tbody></table></td></tr></tbody></table></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+$(function () {
+    //加上openData 連結
+})
+
+</script>
+                                </div>
+                            </div>
+                        </div>
+            </div>
+        <script>
+$(function () {
+    //2023/8/10 birdshiu 新增，要給首頁的某部份 div 動畫用
+    var $set = {
+        debug: false,
+        activeClass: 'run-animate',
+        originalClass: 'ready-animate'
+    }
+
+    var $body = $('html,body'),
+        $window = $(window),
+        $window_h = $window.height(),
+        $targets = $('.' + $set.originalClass);
+
+    var $window_t = $window.scrollTop();
+
+    $window.on('scroll', function (evt) {
+
+        $window_t = $window.scrollTop();
+        $window_h = $window.height();
+
+        $targets.each(function (i, n) {
+            var $this = $(this),
+                $this_o = $this.offset(),
+                $this_t = $this_o.top;
+
+            if ($window_t + ($window_h * 0.90) > $this_t) {
+                $this.addClass($set.activeClass);
+                $this.removeClass($set.originalClass);
+
+                $targets = $('.' + $set.originalClass);
+            }
+        });
+
+    }).scroll();
+});
+</script>
+
+    </template>
+    <div data-replace="sys-root" style="display:none">--------------- sys-root-------------</div>
+    <script>
+        $(document).ready(function () {
+            var url = CM_Data.StaticHtmlFolerName() + 'sys-root.html';
+            var targetDiv = $('[data-replace="sys-root"]');
+            if (getParameterByName('j') == '1') {
+                $('template').each(function () {
+                    var targetDiv = $('body');
+                    const RenderBodyTemplate = $(this).html();
+                    console.log(RenderBodyTemplate);
+                    targetDiv.append(RenderBodyTemplate);
+                });
+            } else {
+                $.ajax({
+                    url: url,
+                    type: 'get',
+                    CM_DisableLoading: true,
+                    success: function (data) {
+                        targetDiv.replaceWith(data);
+                    }
+                });
+            }
+
+        });
+    </script>
+    <!-- sys-root 結束 -->
+    <script src="/Style_11/js/require.js"></script>
+    <script>
+        requirejs.config({
+            baseUrl: window.location.origin + '/Style_11'+'/js'
+        });
+        requirejs(['main'], function(func){ //執行主程式
+            func();
+        });
+    </script>
+            <template id="RenderPageFooter">
+                
+<div class="group page-footer"  data-index="0"   data-type="3" >
+    <div class="in">
+        
+            <div class="ct">
+                <div class="in">
+                    
+    
+<div class="area-editor system-info"  data-index="0"   data-type="0" >
+    <div class="in">
+        
+            <div class="ct">
+                <div class="in">
+                    
+      <p></p>
+
+                </div>
+            </div>
+        
+
+    </div>
+</div>
+
+
+
+
+
+
+
+                
+
+
+
+
+                
+
+
+
+                
+
+
+
+                
+
+
+
+
+
+
+    
+
+
+
+
+
+    <div class="list-text jump-tool" data-index="3" data-type="0" data-child="1">
+        <div class="in">
+            <div class="ct">
+                <div class="in">
+                    <ul data-index="1" data-child="2">
+                        <li data-index="1" class="back">
+                            <span>
+                                <a href="javascript:window.location =document.referrer;" title="回上一頁" target="_self" role="button">回上一頁</a>
+                            </span>
+                        </li>
+                        <li data-index="2" class="to-top">
+                            <span>
+                                <a href="javascript:ScrollToTop();" title="回最上面" target="_self" role="button">回最上面</a>
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+                </div>
+            </div>
+        
+    </div>
+</div>
+
+
+
+
+
+
+            </template>
+</body>
+</html>
+
+<!--85F8EBEAA7B445563C7D354EB38F14A31C4C76EF0AD6D8D85F1C2132FC7EC44C6365E7DA5B3B6D6608565B78FF7258F30714683CA01EC82DE9366DD8458EB0FF-->

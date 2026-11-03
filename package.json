@@ -16,6 +16,7 @@
     "test:web-console": "pnpm --filter @location/web-console test",
     "build:web-console": "pnpm --filter @location/web-console build",
     "check:government-scene": "node scripts/check-government-scene-sources.mjs --out data/government-scene-sources/taipei101.latest-check.json",
+    "check:government-scene:kaohsiung": "node --use-system-ca scripts/check-government-scene-sources.mjs --manifest data/government-scene-sources/kaohsiung.sources.json --out data/government-scene-sources/kaohsiung.latest-check.json",
     "resource:scaffold": "python scripts/scaffold-resource.py",
     "test:e2e": "node scripts/require-dependency.mjs e2e",
     "app:android": "node scripts/require-dependency.mjs android",

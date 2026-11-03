@@ -37,6 +37,7 @@ export function GovernmentMapPreview() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [view, setView] = useState<"model" | "map">("model");
+  const [scene, setScene] = useState<"taipei" | "kaohsiung">("taipei");
 
   useEffect(() => {
     if (view !== "map" || !containerRef.current) return;
@@ -48,5 +49,5 @@ export function GovernmentMapPreview() {
     return () => { marker.remove(); map.remove(); mapRef.current = null; };
   }, [view]);
 
-return <div className="showcase-live-map" aria-label="台北101免費地圖與政府3D模型"><div className="showcase-map-view-toggle" role="group" aria-label="3D／2D 視圖"><button type="button" className={view === "model" ? "selected" : ""} onClick={() => setView("model")}>3D</button><button type="button" className={view === "map" ? "selected" : ""} onClick={() => setView("map")}>2D</button></div>{view === "model" ? <Suspense fallback={<div className="showcase-i3s-loading">正在載入 3D 渲染器…</div>}><GovernmentI3SPreview /></Suspense> : <><div ref={containerRef} className="showcase-live-map-canvas" /><div className="showcase-live-map-badge">免費底圖 · OpenMapTiles／OpenStreetMap</div><div className="showcase-live-map-note">道路、建築與地名底圖；3D模型可切回上方政府圖層。</div></>}</div>;
+return <div className="showcase-live-map" aria-label="臺北與高雄免費地圖與政府3D模型"><div className="showcase-map-view-toggle" role="group" aria-label="3D／2D 視圖"><button type="button" className={view === "model" ? "selected" : ""} onClick={() => setView("model")}>3D</button><button type="button" className={view === "map" ? "selected" : ""} onClick={() => setView("map")}>2D</button><select aria-label="選擇政府 3D 城市" value={scene} onChange={(event) => setScene(event.target.value as "taipei" | "kaohsiung")}><option value="taipei">臺北 101</option><option value="kaohsiung">高雄</option></select></div>{view === "model" ? <Suspense fallback={<div className="showcase-i3s-loading">正在載入 3D 渲染器…</div>}><GovernmentI3SPreview scene={scene} /></Suspense> : <><div ref={containerRef} className="showcase-live-map-canvas" /><div className="showcase-live-map-badge">免費底圖 · OpenMapTiles／OpenStreetMap</div><div className="showcase-live-map-note">道路、建築與地名底圖；3D模型可切回上方政府圖層。</div></>}</div>;
 }
