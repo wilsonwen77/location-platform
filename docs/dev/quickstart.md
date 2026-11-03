@@ -1,74 +1,125 @@
-# 本機開發 quickstart（T15 Slice 1）
+# 本機開發 quickstart（T15 Slice 2 已 ship，Slice 3 整合測另案）
 
 ## 目的
 
-讓新進開發者或新 session 在**本機**跑起 `api-host`（FastAPI 後端）＋ `web-console`（Vite + React 前端）＋ PostgreSQL，驗證可登入、可打 `/v1/me`。
+讓新進開發者或新 session 在**本機**跑起 `api-host`（FastAPI 後端）＋ PostgreSQL postgis，驗證 `/health/live` 與 `/health/ready` 真回應。
+Web console（Vite + React 前端）與 `/v1/me` 真業務路由需等 Slice 3 整合測（跑 migration + seed）後才能全鏈路跑通。
 
-**本文現狀：** Slice 1 只提供 env 契約（`.env.example`）與現況差距說明。**真正的「一指令跑起全套」還差一個 M 卡**（Dockerfile＋compose＋bootstrap），見下方「下一步建議」。
+## T15 進度（2026-11-03 更新）
 
-## 現狀差距（紅字殘留）
+| Slice | 狀態 | commit | 內容 |
+|---|---|---|---|
+| Slice 1 | ✅ 已 ship | `dc6c565` | `.env.example` 11 keys 契約 + 本 quickstart |
+| Slice 2a | ✅ 已 ship | `1ce6c0d` | `bootstrap.py` 讀 env → `create_app()`；13/13 unit |
+| Slice 2b | ✅ 已 ship | `5e45ee1` | `apps/api-host/Dockerfile`（python:3.14-slim）＋ `.dockerignore`；真 build 綠 |
+| Slice 2c | ✅ 已 ship | `749a541` | `infra/compose/dev.yml`（db + api）；`/health/live` 真打 200 |
+| **Slice 2d** | ✅ 本次 | — | 本 quickstart 更新：加 bash vs cmd 註解避坑、現狀全部反映 |
+| Slice 3 | 🔴 未做 | — | migration bootstrap + seed + `/v1/me` 真打 + `/v1/auth/dev-login` 鏈路 |
+| Slice 4 | 🔴 未做 | — | Python 3.14 本機 toolchain drift（TOOLCHAIN-E-DRIFT-001） |
 
-| 差距 | 影響 | 本 Slice 處理？ |
-|---|---|---|
-| 🔴 `apps/api-host/` 沒有 `Dockerfile` | 不能用 docker build 跑 | ❌（下 M 卡） |
-| 🔴 `apps/api-host/src/api_host/main.py:130` 的 `app = create_app()` 是「可匯入空殼」沒帶 DSN／auth／secrets | import 得了但服務不了 /v1/me | ❌（下 M 卡） |
-| 🔴 無 `docker-compose.dev.yml`（只有測試用的 `infra/compose/test.yml`） | 要手起 db、api、web 三個 process | ❌（下 M 卡） |
-| 🟡 `pyproject.toml` 要 Python 3.14；本機 Codex 註解自述 3.12.10 | uv sync 失敗、`uv run` 不能用 | ❌（原案 TOOLCHAIN-E-DRIFT-001） |
-| 🟡 web-console `vite.config.ts` proxy 到 `127.0.0.1:8000` 寫死（可用 `API_TARGET` env 覆蓋） | docker 內走別的 host 要改 | ✅（env 契約列入 `.env.example`） |
-| 🟢 env 變數清單散落在 code 無集中文件 | 新開發者不知道要設什麼 | ✅（本 slice 建 `.env.example`） |
+## 一指令起全套（Slice 2 整組已可跑）
 
-## 目前能做的事（本 Slice 已完成）
-
-1. `cp platform/.env.example platform/.env` 並照註釋填值
-2. 讀 `.env.example` 認識 11 個必要 env 變數
-3. 等 M 卡做完後，再按本文「下一步建議」的流程啟動
-
-## 下一步建議（M 卡要做的事）
-
-### 需要新增的檔案
-
-| 檔案 | 用途 |
-|---|---|
-| `apps/api-host/Dockerfile` | FROM python:3.14 → COPY → uv sync → CMD uvicorn |
-| `apps/api-host/src/api_host/bootstrap.py` | 讀 env → 組 AuthConfig／SingleKeySecrets／NoRevocation／StaticAuthz → 呼叫 create_app(dsn=..., auth=..., ...) |
-| `infra/compose/dev.yml` | db（refactor test.yml 的 db service）＋ api-host（build Dockerfile）＋ 可選 web-console dev |
-| `package.json` 新 script `dev:up` | `docker compose -f infra/compose/dev.yml up --build` |
-
-### 預計一指令流程
+### Bash（Git Bash / WSL / Linux / macOS）
 
 ```bash
-# 預計 M 卡做完後能這樣跑：
-cp platform/.env.example platform/.env
-# 編輯 .env 填入 LOC_AUTH_SECRET / LOC_BINDINGS_HMAC_KEY（用 openssl rand -base64 48 自產）
-pnpm dev:up                             # 啟 db + api-host（docker）
-# 另外一個 terminal：
-pnpm --filter @location/web-console dev # 啟 vite dev server on 4173
+cd D:/location/platform
+cp infra/compose/dev.env.sample .env
+# 編輯 .env 把 LOC_AUTH_SECRET / LOC_BINDINGS_HMAC_KEY 換成 openssl rand -base64 48 的輸出
+QF_LIVE_OK=1 docker compose -f infra/compose/dev.yml up -d --build
+curl http://127.0.0.1:8001/health/live
+curl http://127.0.0.1:8001/health/ready
 ```
 
-然後打開 `http://127.0.0.1:4173`，若 `LOC_ENABLE_DEV_LOGIN=1`，`DevLoginPanel` 會顯示示範帳號可一鍵登入。
+### Windows cmd.exe
 
-## 現在能做的驗證（Slice 1）
+```cmd
+cd /d D:\location\platform
+copy infra\compose\dev.env.sample .env
+rem ↑ 這才是 cmd 的註解；井號 "#" 在 cmd 不是註解、會被下一行 curl 當 URL 一部分
+rem 編輯 .env 把 LOC_AUTH_SECRET / LOC_BINDINGS_HMAC_KEY 換成真實密鑰
+set QF_LIVE_OK=1 && docker compose -f infra/compose/dev.yml up -d --build
+curl http://127.0.0.1:8001/health/live
+curl http://127.0.0.1:8001/health/ready
+```
 
-### env 契約完整性
+### PowerShell
+
+```powershell
+cd D:\location\platform
+Copy-Item infra\compose\dev.env.sample .env
+# PowerShell 的 "#" 是註解、OK。這行只是提醒：編輯 .env 換真實密鑰
+$env:QF_LIVE_OK = "1"
+docker compose -f infra/compose/dev.yml up -d --build
+Invoke-WebRequest http://127.0.0.1:8001/health/live
+Invoke-WebRequest http://127.0.0.1:8001/health/ready
+```
+
+### 預期回應
+
+```json
+{"status":"ok","time":"...+00:00"}
+```
+
+### 關 stack
+
+```bash
+QF_LIVE_OK=1 docker compose -f D:/location/platform/infra/compose/dev.yml down -v
+rm -f D:/location/platform/.env
+```
+
+## 常見踩坑（記下避開）
+
+| 踩坑 | 症狀 | 解法 |
+|---|---|---|
+| cmd.exe 以 `#` 當 URL | `curl http://.../live # 回 200` 跳 `curl: (3) URL rejected: No host part in the URL` + `curl: (6) Could not resolve host: xn--zbs` | cmd 不要跟 `#` 註解；註解用 `rem` 另起一行 |
+| host port 8000 被佔 | compose up 看起來成功但 host port map 無效，`curl 127.0.0.1:8000` 回 404 | 本 compose 預設 host port 走 `LOC_API_PORT=8001`；若 8001 也被佔，env 另設 |
+| `/health/ready` 現在 200 但代表「有 DB 連線」不代表「有 migration」 | 看到 200 不等於能打 `/v1/me` | 真業務需 Slice 3 跑 migration + seed |
+| compose down 被 QF LIVE 保護閘擋 | `BLOCKED 品質聯邦 LIVE 服務保護閘` | 本輪 dev stack 非 production，指令前加 `QF_LIVE_OK=1` |
+| Python 3.14 vs 本機 3.12 | 本機 `python -m pytest` 跑得起（psycopg 不是 unit 必要），但 `uv sync` 失敗 | Docker image 用 3.14；unit test 用本機 3.12 OK |
+
+## 現在能做的驗證（含 Slice 2 整組）
+
+### Slice 1：env 契約完整性
 ```bash
 cd D:/location/platform
 test -f .env.example && echo "env 範本在"
-# 確認列了 11 個 key
-grep -c "^[A-Z_]*=" .env.example
-# 應該 >= 11
+grep -c "^[A-Z_][A-Z_0-9]*=" .env.example   # 應 >= 11
 ```
 
-### Python toolchain 差距
+### Slice 2a：bootstrap unit
 ```bash
 cd D:/location/platform
-python --version   # 3.12.10（本機）
-# pyproject.toml 要 >=3.14 → uv sync 會失敗，M 卡解
+python -m pytest tests/unit/api_host/test_bootstrap_env_contract.py -v
+# 預期 13 passed
 ```
 
-## 紅線（Slice 1 守住）
+### Slice 2b：Docker image build + fail-closed
+```bash
+docker build -t loc-api-host:dev -f apps/api-host/Dockerfile .
+docker run --rm --entrypoint python loc-api-host:dev -c "from api_host.bootstrap import build_app; print('OK')"
+docker run --rm loc-api-host:dev   # 無 env 預期 BootstrapError exit 1
+```
 
-- 本 slice 不產生 Dockerfile／compose／bootstrap 執行物
-- 本 slice 不產生真實密鑰（`.env.example` 都是示意字串）
-- `.env`（真實值檔案）**已被 `.gitignore` 守住**（platform/.gitignore 第 1 行）；永遠不 commit
-- 不碰正式部署、不 push、不改 identity 驗證邏輯
+### Slice 2c：compose up + health 兩打
+見上面「一指令起全套」。
+
+### Python toolchain drift
+```bash
+python --version    # 3.12.10 本機
+# pyproject.toml 要 >=3.14；本機 uv sync 不過；Dockerfile 走 python:3.14-slim 繞過
+```
+
+## 下一步（Slice 3 整合測、未做）
+
+- 加 `scripts/run-migrations.py` 或 compose 新 `migrate` service（跑 `infra/migrations/*.sql`）
+- 加 `scripts/seed-dev-login.py`（建 principal / tenant / active_context 供 dev-login）
+- 真打 `POST /v1/auth/dev-login` → 取 token → `GET /v1/me` → 看 Alice 身分
+- 若通過：T15 完整收口
+
+## 紅線
+
+- 不碰正式部署、不 push image、不打 `:latest` tag
+- `.env`（真實值）**已被 `.gitignore` 守住**（platform/.gitignore 第 1 行）；永遠不 commit
+- `QF_LIVE_OK=1` 只用於本輪自建的 `location-platform-dev-*`；不碰 Wilson production container（flagship60b-*／member-local-*／newsletter-dev）
+- 不改 identity 驗證邏輯、不改 `create_app` 契約、不產生真實密鑰
 - 不碰 Codex 11/2 unstaged 檔
