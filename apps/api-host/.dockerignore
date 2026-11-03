@@ -1,0 +1,40 @@
+# PLATFORM-T15-DEPLOY-SLICE2B：排除不該進 image 的檔。
+# 關鍵：永遠不把 .env（含真實密鑰）進 image；永遠不把 qf/evidence 進 image。
+
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+
+.git/
+.gitignore
+.gitattributes
+
+node_modules/
+dist/
+build/
+.venv/
+
+# 真實環境變數檔；image 內不預填
+.env
+.env.*
+!.env.example
+
+# QF 證據與交接檔不進 image
+qf/
+backups*/
+
+# 契約／文件類
+docs/
+*.md
+LICENSE*
+
+# IDE
+.vscode/
+.idea/
+
+# 測試檔不進正式 image
+tests/
+**/test_*.py
