@@ -1,0 +1,54 @@
+# PLATFORM-T15-DEPLOY-SLICE2C：本機開發用 compose（db + api-host）。
+#
+# 用法：
+#   cd D:/location/platform
+#   cp infra/compose/dev.env.sample .env
+#   # 編輯 .env 填入真實 LOC_AUTH_SECRET / LOC_BINDINGS_HMAC_KEY
+#   docker compose -f infra/compose/dev.yml up -d
+#   curl http://127.0.0.1:8000/health/live
+#
+# 清理：
+#   docker compose -f infra/compose/dev.yml down -v
+#
+# 🔴 不作正式部署、不 push、不接 production db。
+# 🟡 本 compose 不跑 migration；/health/ready 預期 503 直到 Slice 3 整合測跑 migration。
+
+name: location-platform-dev
+
+services:
+  db:
+    # postgis/postgis:18-3.6（固定 digest，與 infra/compose/test.yml 一致）
+    image: postgis/postgis@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-location}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-location_test_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-location}
+    # 對外曝 55432 避開常見 5432；對內走 service 名稱 db:5432
+    ports:
+      - "127.0.0.1:${LOC_DB_PORT:-55432}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-location} -d ${POSTGRES_DB:-location} -h 127.0.0.1 -p 5432"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    restart: "no"
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api-host/Dockerfile
+    env_file:
+      - ../../.env
+    environment:
+      # 覆蓋 .env 的 DSN，讓 api container 走 compose service 名稱而非本機 55432
+      LOC_API_DSN: postgresql+psycopg://${POSTGRES_USER:-location}:${POSTGRES_PASSWORD:-location_test_pw}@db:5432/${POSTGRES_DB:-location}
+    # host port 8001 避開本機其他 Python 開發伺服器（如 vite dev server／其他 session）
+    ports:
+      - "127.0.0.1:${LOC_API_PORT:-8001}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
