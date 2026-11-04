@@ -229,4 +229,12 @@ import modules.inventory.domain as _m  # noqa: E402
 check("dependency pure-stdlib", _m.__file__.endswith("domain.py"))
 
 print("inventory domain: %d passed, %d failed" % (_passed, _failed))
-sys.exit(0 if _failed == 0 else 1)
+
+
+# T-DEBT-04：pytest wrapper。頂層 check() 已於 import 時跑完、這裡只斷言結果。
+def test_inventory_domain_all_checks_pass() -> None:
+    assert _failed == 0, f"{_failed} inventory domain check(s) failed; 見上方輸出"
+
+
+if __name__ == "__main__":
+    sys.exit(0 if _failed == 0 else 1)
