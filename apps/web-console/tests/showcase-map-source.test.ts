@@ -13,10 +13,12 @@ test("台北101展示板使用本機免費 PMTiles 台灣底圖並保留來源�
   assert.match(source, /台北101/);
 });
 
-test("展示板預設使用 Google 白底，但保留其他配色切換", () => {
-  assert.match(showcaseSource, /useState<SurfaceKey>\("google"\)/);
+test("展示板預設採指揮中心視覺（Ocean Command + 黑底 + 夜間），其他配色仍可切換", () => {
+  assert.match(showcaseSource, /useState<ThemeKey>\("command"\)/);
+  assert.match(showcaseSource, /useState<TimeKey>\("night"\)/);
+  assert.match(showcaseSource, /useState<SurfaceKey>\("black"\)/);
   assert.match(showcaseSource, /surface === "care"/);
-  assert.match(showcaseSource, /surface === "black"/);
+  assert.match(showcaseSource, /surface === "google"/);
 });
 
 test("政府免費 I3S 使用網頁 3D 渲染器並保留底圖切換", () => {

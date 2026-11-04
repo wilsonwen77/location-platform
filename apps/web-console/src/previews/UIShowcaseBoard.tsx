@@ -21,10 +21,11 @@ const governanceModes: Record<GovernanceKey, { label: string; note: string }> = 
 };
 
 export function UIShowcaseBoard() {
-  const [theme, setTheme] = useState<ThemeKey>("care");
-  const [time, setTime] = useState<TimeKey>("day");
-  // Google 白底是目前展示板的預設，其他配色仍可在右上角切換。
-  const [surface, setSurface] = useState<SurfaceKey>("google");
+  // Wilson 2026-11-03 10:38 授權：往「指揮中心會議感」方向。
+  // Ocean Command + 黑底 + 夜間 = 專業深度（Slice 3g），其他配色仍可在右上角切換。
+  const [theme, setTheme] = useState<ThemeKey>("command");
+  const [time, setTime] = useState<TimeKey>("night");
+  const [surface, setSurface] = useState<SurfaceKey>("black");
   const [scene, setScene] = useState("長照中心");
   const [navMode, setNavMode] = useState("室內");
   const [governance, setGovernance] = useState<GovernanceKey>("operations");
