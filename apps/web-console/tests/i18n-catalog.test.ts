@@ -53,6 +53,34 @@ test("listKnownKeys 全部有權威繁中值", () => {
   }
 });
 
+test("T14-S2a: session action keys 已擴充（5 條 session/secureConnection）", () => {
+  const keys = listKnownKeys();
+  assert.ok(keys.length >= 15, `expected >=15 keys, got ${keys.length}`);
+  assert.equal(t("zh-TW", "session.action.verify"), "驗證並載入角色");
+  assert.equal(t("zh-TW", "session.action.reverify"), "重新驗證");
+  assert.equal(t("zh-TW", "session.action.verifying"), "驗證中…");
+  assert.equal(t("zh-TW", "session.action.logout"), "登出並清除");
+  assert.equal(t("zh-TW", "session.secureConnection"), "安全連線");
+  assert.equal(t("en", "session.action.verify"), "Verify & load role");
+  assert.equal(t("en", "session.action.reverify"), "Re-verify");
+  assert.equal(t("en", "session.action.verifying"), "Verifying…");
+  assert.equal(t("en", "session.action.logout"), "Log out & clear");
+  assert.equal(t("en", "session.secureConnection"), "Secure connection");
+});
+
+test("T14-S2a: ja 未翻譯新 key 走 fallback+warning（故意違規活證）", () => {
+  const warnings: string[] = [];
+  const prev = setMissingKeyWarner((msg) => warnings.push(msg));
+  try {
+    const value = t("ja", "session.action.verify");
+    assert.equal(value, "驗證並載入角色");
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /missing key "session\.action\.verify"/);
+  } finally {
+    setMissingKeyWarner(prev);
+  }
+});
+
 test("SOS 保護 key 清單含 3 條、isSosProtected 正確", () => {
   assert.equal(SOS_PROTECTED_KEYS.length, 3);
   assert.ok(isSosProtected("sos.alert.title"));

@@ -37,7 +37,12 @@ export type CommonKey =
   | "a11y.menu"
   | "sos.alert.title"
   | "sos.alert.body"
-  | "sos.confirm.send";
+  | "sos.confirm.send"
+  | "session.action.verify"
+  | "session.action.reverify"
+  | "session.action.verifying"
+  | "session.action.logout"
+  | "session.secureConnection";
 
 const authoritative: Record<CommonKey, string> = {
   "common.save": "儲存",
@@ -50,6 +55,11 @@ const authoritative: Record<CommonKey, string> = {
   "sos.alert.title": "緊急求救",
   "sos.alert.body": "請確認要發送緊急求救訊號",
   "sos.confirm.send": "發送求救",
+  "session.action.verify": "驗證並載入角色",
+  "session.action.reverify": "重新驗證",
+  "session.action.verifying": "驗證中…",
+  "session.action.logout": "登出並清除",
+  "session.secureConnection": "安全連線",
 };
 
 const translations: Record<Locale, Partial<Record<CommonKey, string>>> = {
@@ -65,6 +75,11 @@ const translations: Record<Locale, Partial<Record<CommonKey, string>>> = {
     "sos.alert.title": "Emergency SOS",
     "sos.alert.body": "Confirm sending the emergency SOS signal",
     "sos.confirm.send": "Send SOS",
+    "session.action.verify": "Verify & load role",
+    "session.action.reverify": "Re-verify",
+    "session.action.verifying": "Verifying…",
+    "session.action.logout": "Log out & clear",
+    "session.secureConnection": "Secure connection",
   },
   ja: {},
   th: {},
