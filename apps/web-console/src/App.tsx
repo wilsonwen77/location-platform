@@ -234,7 +234,7 @@ export default function App() {
     </header>
 
     {!currentUser && <DevLoginPanel busy={busy} onToken={(tok) => { handleTokenChange(tok); setTimeout(() => connectSession(), 0); }} />}
-    <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />
+    <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} locale={locale} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />
     <StatusMessage message={message} />
 
     {currentUser ? <><nav className="module-switch" aria-label="總控台模組">
