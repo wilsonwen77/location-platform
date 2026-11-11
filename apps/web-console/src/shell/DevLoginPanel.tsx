@@ -3,11 +3,13 @@
 // 僅做 dev 登入；正式 IdP 另案（DG-IDP-001）。
 import { useEffect, useState } from "react";
 import { classifyDevLoginProbe, shouldRenderDevLoginPanel } from "./devLoginModel";
+import { t, type Locale } from "../i18n/catalog";
 
 type DevUser = { username: string; display_name: string };
 
 type Props = {
   busy: boolean;
+  locale: Locale;
   onToken: (token: string, username: string) => void;
 };
 
@@ -18,7 +20,7 @@ type Status =
   | { kind: "ready"; users: DevUser[] }
   | { kind: "error"; message: string };
 
-export function DevLoginPanel({ busy, onToken }: Props) {
+export function DevLoginPanel({ busy, locale, onToken }: Props) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [pending, setPending] = useState<string | null>(null);
 
@@ -32,13 +34,13 @@ export function DevLoginPanel({ busy, onToken }: Props) {
         const probe = classifyDevLoginProbe(res.status, ct);
         if (probe === "disabled") { setStatus({ kind: "disabled" }); return; }
         if (probe === "error") {
-          setStatus({ kind: "error", message: `後端未啟動或探測失敗（${res.status}）` });
+          setStatus({ kind: "error", message: `${t(locale, "devLogin.error.probeFailed")}（${res.status}）` });
           return;
         }
         const data = (await res.json()) as { users?: DevUser[] };
         setStatus({ kind: "ready", users: data.users ?? [] });
       })
-      .catch(() => { if (!aborted) setStatus({ kind: "error", message: "無法連線到後端" }); });
+      .catch(() => { if (!aborted) setStatus({ kind: "error", message: t(locale, "devLogin.error.backendUnreachable") }); });
     return () => { aborted = true; };
   }, []);
 
@@ -52,13 +54,13 @@ export function DevLoginPanel({ busy, onToken }: Props) {
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { detail?: string };
-        setStatus({ kind: "error", message: body.detail || `登入失敗（${res.status}）` });
+        setStatus({ kind: "error", message: body.detail || `${t(locale, "devLogin.error.loginFailed")}（${res.status}）` });
         return;
       }
       const data = (await res.json()) as { token: string };
       onToken(data.token, username);
     } catch {
-      setStatus({ kind: "error", message: "無法連線到後端" });
+      setStatus({ kind: "error", message: t(locale, "devLogin.error.backendUnreachable") });
     } finally {
       setPending(null);
     }
@@ -91,12 +93,12 @@ export function DevLoginPanel({ busy, onToken }: Props) {
       </div>
       <div className="cmd-login__body">
         <div className="cmd-login__header">
-          <span className="cmd-login__badge">DEV ONLY · 示範登入</span>
-          <h2 id="cmd-login-title">指揮台身分驗證</h2>
-          <p>選擇示範帳號一鍵登入；或下方貼入 Bearer Token。<br />
-            正式環境此面板自動關閉（後端旗標 off）。</p>
+          <span className="cmd-login__badge">{t(locale, "devLogin.badge")}</span>
+          <h2 id="cmd-login-title">{t(locale, "devLogin.title")}</h2>
+          <p>{t(locale, "devLogin.hint.line1")}<br />
+            {t(locale, "devLogin.hint.line2")}</p>
         </div>
-        {status.kind === "loading" && <div className="cmd-login__wait">掃描中…</div>}
+        {status.kind === "loading" && <div className="cmd-login__wait">{t(locale, "devLogin.scanning")}</div>}
         {status.kind === "error" && <div className="cmd-login__err">⚠ {status.message}</div>}
         {status.kind === "ready" && (
           <ul className="cmd-login__roster">
@@ -114,7 +116,7 @@ export function DevLoginPanel({ busy, onToken }: Props) {
                 </button>
               </li>
             ))}
-            {status.users.length === 0 && <li className="cmd-login__empty">尚無示範帳號</li>}
+            {status.users.length === 0 && <li className="cmd-login__empty">{t(locale, "devLogin.empty")}</li>}
           </ul>
         )}
       </div>

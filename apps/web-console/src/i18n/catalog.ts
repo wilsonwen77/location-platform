@@ -42,7 +42,16 @@ export type CommonKey =
   | "session.action.reverify"
   | "session.action.verifying"
   | "session.action.logout"
-  | "session.secureConnection";
+  | "session.secureConnection"
+  | "devLogin.badge"
+  | "devLogin.title"
+  | "devLogin.hint.line1"
+  | "devLogin.hint.line2"
+  | "devLogin.scanning"
+  | "devLogin.empty"
+  | "devLogin.error.probeFailed"
+  | "devLogin.error.backendUnreachable"
+  | "devLogin.error.loginFailed";
 
 const authoritative: Record<CommonKey, string> = {
   "common.save": "儲存",
@@ -60,6 +69,15 @@ const authoritative: Record<CommonKey, string> = {
   "session.action.verifying": "驗證中…",
   "session.action.logout": "登出並清除",
   "session.secureConnection": "安全連線",
+  "devLogin.badge": "DEV ONLY · 示範登入",
+  "devLogin.title": "指揮台身分驗證",
+  "devLogin.hint.line1": "選擇示範帳號一鍵登入；或下方貼入 Bearer Token。",
+  "devLogin.hint.line2": "正式環境此面板自動關閉（後端旗標 off）。",
+  "devLogin.scanning": "掃描中…",
+  "devLogin.empty": "尚無示範帳號",
+  "devLogin.error.probeFailed": "後端未啟動或探測失敗",
+  "devLogin.error.backendUnreachable": "無法連線到後端",
+  "devLogin.error.loginFailed": "登入失敗",
 };
 
 const translations: Record<Locale, Partial<Record<CommonKey, string>>> = {
@@ -80,6 +98,15 @@ const translations: Record<Locale, Partial<Record<CommonKey, string>>> = {
     "session.action.verifying": "Verifying…",
     "session.action.logout": "Log out & clear",
     "session.secureConnection": "Secure connection",
+    "devLogin.badge": "DEV ONLY · Demo Login",
+    "devLogin.title": "Command Deck Identity Verification",
+    "devLogin.hint.line1": "Pick a demo account to log in, or paste a Bearer Token below.",
+    "devLogin.hint.line2": "This panel auto-hides in production (backend flag off).",
+    "devLogin.scanning": "Scanning…",
+    "devLogin.empty": "No demo accounts available",
+    "devLogin.error.probeFailed": "Backend not reachable or probe failed",
+    "devLogin.error.backendUnreachable": "Cannot reach backend",
+    "devLogin.error.loginFailed": "Login failed",
   },
   ja: {},
   th: {},

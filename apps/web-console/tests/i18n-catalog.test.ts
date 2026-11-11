@@ -81,6 +81,38 @@ test("T14-S2a: ja 未翻譯新 key 走 fallback+warning（故意違規活證）"
   }
 });
 
+test("T14-S2c: devLogin keys 已擴充（9 條 devLogin/*）", () => {
+  const keys = listKnownKeys();
+  assert.ok(keys.length >= 24, `expected >=24 keys, got ${keys.length}`);
+  assert.equal(t("zh-TW", "devLogin.badge"), "DEV ONLY · 示範登入");
+  assert.equal(t("zh-TW", "devLogin.title"), "指揮台身分驗證");
+  assert.equal(t("zh-TW", "devLogin.hint.line1"), "選擇示範帳號一鍵登入；或下方貼入 Bearer Token。");
+  assert.equal(t("zh-TW", "devLogin.hint.line2"), "正式環境此面板自動關閉（後端旗標 off）。");
+  assert.equal(t("zh-TW", "devLogin.scanning"), "掃描中…");
+  assert.equal(t("zh-TW", "devLogin.empty"), "尚無示範帳號");
+  assert.equal(t("zh-TW", "devLogin.error.probeFailed"), "後端未啟動或探測失敗");
+  assert.equal(t("zh-TW", "devLogin.error.backendUnreachable"), "無法連線到後端");
+  assert.equal(t("zh-TW", "devLogin.error.loginFailed"), "登入失敗");
+  assert.equal(t("en", "devLogin.badge"), "DEV ONLY · Demo Login");
+  assert.equal(t("en", "devLogin.title"), "Command Deck Identity Verification");
+  assert.equal(t("en", "devLogin.scanning"), "Scanning…");
+  assert.equal(t("en", "devLogin.empty"), "No demo accounts available");
+  assert.equal(t("en", "devLogin.error.backendUnreachable"), "Cannot reach backend");
+});
+
+test("T14-S2c: ja 未翻譯 devLogin key 走 fallback+warning（故意違規活證）", () => {
+  const warnings: string[] = [];
+  const prev = setMissingKeyWarner((msg) => warnings.push(msg));
+  try {
+    const value = t("ja", "devLogin.title");
+    assert.equal(value, "指揮台身分驗證");
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /missing key "devLogin\.title"/);
+  } finally {
+    setMissingKeyWarner(prev);
+  }
+});
+
 test("SOS 保護 key 清單含 3 條、isSosProtected 正確", () => {
   assert.equal(SOS_PROTECTED_KEYS.length, 3);
   assert.ok(isSosProtected("sos.alert.title"));

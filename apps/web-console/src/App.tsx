@@ -233,7 +233,7 @@ export default function App() {
       <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷；安全事件也遵守同一原則</div>
     </header>
 
-    {!currentUser && <DevLoginPanel busy={busy} onToken={(tok) => { handleTokenChange(tok); setTimeout(() => connectSession(), 0); }} />}
+    {!currentUser && <DevLoginPanel busy={busy} locale={locale} onToken={(tok) => { handleTokenChange(tok); setTimeout(() => connectSession(), 0); }} />}
     <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} locale={locale} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />
     <StatusMessage message={message} />
 
