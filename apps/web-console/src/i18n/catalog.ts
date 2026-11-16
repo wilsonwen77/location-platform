@@ -51,7 +51,19 @@ export type CommonKey =
   | "devLogin.empty"
   | "devLogin.error.probeFailed"
   | "devLogin.error.backendUnreachable"
-  | "devLogin.error.loginFailed";
+  | "devLogin.error.loginFailed"
+  | "session.heading.loggedIn"
+  | "session.heading.connecting"
+  | "session.tokenNoticeSuffix"
+  | "session.sameOriginNote"
+  | "session.tokenLabel"
+  | "session.tokenPlaceholder"
+  | "session.summary.ariaLabel"
+  | "session.summary.user"
+  | "session.summary.tenant"
+  | "session.summary.role"
+  | "session.summary.roleUnassigned"
+  | "session.summary.siteScope";
 
 const authoritative: Record<CommonKey, string> = {
   "common.save": "儲存",
@@ -78,6 +90,18 @@ const authoritative: Record<CommonKey, string> = {
   "devLogin.error.probeFailed": "後端未啟動或探測失敗",
   "devLogin.error.backendUnreachable": "無法連線到後端",
   "devLogin.error.loginFailed": "登入失敗",
+  "session.heading.loggedIn": "目前登入情境",
+  "session.heading.connecting": "連接目前工作階段",
+  "session.tokenNoticeSuffix": "，重新整理或登出就會清除。",
+  "session.sameOriginNote": "API 固定使用目前網站來源，不能改成其他網址。",
+  "session.tokenLabel": "登入 Token",
+  "session.tokenPlaceholder": "貼上 Bearer Token，不含 Bearer 字樣",
+  "session.summary.ariaLabel": "目前使用者與授權範圍",
+  "session.summary.user": "目前使用者",
+  "session.summary.tenant": "客戶",
+  "session.summary.role": "角色",
+  "session.summary.roleUnassigned": "未指派",
+  "session.summary.siteScope": "站點範圍",
 };
 
 const translations: Record<Locale, Partial<Record<CommonKey, string>>> = {
@@ -107,6 +131,18 @@ const translations: Record<Locale, Partial<Record<CommonKey, string>>> = {
     "devLogin.error.probeFailed": "Backend not reachable or probe failed",
     "devLogin.error.backendUnreachable": "Cannot reach backend",
     "devLogin.error.loginFailed": "Login failed",
+    "session.heading.loggedIn": "Current session context",
+    "session.heading.connecting": "Connect current work session",
+    "session.tokenNoticeSuffix": ", cleared on refresh or logout.",
+    "session.sameOriginNote": "API uses current site origin only, cannot change to other URL.",
+    "session.tokenLabel": "Login Token",
+    "session.tokenPlaceholder": "Paste Bearer Token without 'Bearer' prefix",
+    "session.summary.ariaLabel": "Current user and authorized scope",
+    "session.summary.user": "Current user",
+    "session.summary.tenant": "Tenant",
+    "session.summary.role": "Role",
+    "session.summary.roleUnassigned": "Unassigned",
+    "session.summary.siteScope": "Site scope",
   },
   ja: {},
   th: {},

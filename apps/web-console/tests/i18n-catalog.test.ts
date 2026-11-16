@@ -113,6 +113,39 @@ test("T14-S2c: ja 未翻譯 devLogin key 走 fallback+warning（故意違規活�
   }
 });
 
+test("T14-S2d: SessionPanel 剩 12 條 session.* key 已擴充", () => {
+  const keys = listKnownKeys();
+  assert.ok(keys.length >= 36, `expected >=36 keys, got ${keys.length}`);
+  assert.equal(t("zh-TW", "session.heading.loggedIn"), "目前登入情境");
+  assert.equal(t("zh-TW", "session.heading.connecting"), "連接目前工作階段");
+  assert.equal(t("zh-TW", "session.tokenNoticeSuffix"), "，重新整理或登出就會清除。");
+  assert.equal(t("zh-TW", "session.sameOriginNote"), "API 固定使用目前網站來源，不能改成其他網址。");
+  assert.equal(t("zh-TW", "session.tokenLabel"), "登入 Token");
+  assert.equal(t("zh-TW", "session.tokenPlaceholder"), "貼上 Bearer Token，不含 Bearer 字樣");
+  assert.equal(t("zh-TW", "session.summary.ariaLabel"), "目前使用者與授權範圍");
+  assert.equal(t("zh-TW", "session.summary.user"), "目前使用者");
+  assert.equal(t("zh-TW", "session.summary.tenant"), "客戶");
+  assert.equal(t("zh-TW", "session.summary.role"), "角色");
+  assert.equal(t("zh-TW", "session.summary.roleUnassigned"), "未指派");
+  assert.equal(t("zh-TW", "session.summary.siteScope"), "站點範圍");
+  assert.equal(t("en", "session.heading.loggedIn"), "Current session context");
+  assert.equal(t("en", "session.summary.tenant"), "Tenant");
+  assert.equal(t("en", "session.summary.roleUnassigned"), "Unassigned");
+});
+
+test("T14-S2d: ja 未翻譯 session.summary.* 走 fallback+warning（故意違規活證）", () => {
+  const warnings: string[] = [];
+  const prev = setMissingKeyWarner((msg) => warnings.push(msg));
+  try {
+    const value = t("ja", "session.summary.user");
+    assert.equal(value, "目前使用者");
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /missing key "session\.summary\.user"/);
+  } finally {
+    setMissingKeyWarner(prev);
+  }
+});
+
 test("SOS 保護 key 清單含 3 條、isSosProtected 正確", () => {
   assert.equal(SOS_PROTECTED_KEYS.length, 3);
   assert.ok(isSosProtected("sos.alert.title"));
