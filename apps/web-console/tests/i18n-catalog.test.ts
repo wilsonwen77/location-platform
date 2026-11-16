@@ -146,6 +146,30 @@ test("T14-S2d: ja 未翻譯 session.summary.* 走 fallback+warning（故意違�
   }
 });
 
+test("T14-S3: zh-TW.json / en.json 外部化、完整覆蓋全部 CommonKey（無缺值）", () => {
+  const keys = listKnownKeys();
+  assert.equal(keys.length, 36, `expected exactly 36 CommonKey after Slice 2d; JSON must cover all`);
+  for (const key of keys) {
+    const zh = t("zh-TW", key);
+    const en = t("en", key);
+    assert.equal(typeof zh, "string");
+    assert.ok(zh.length > 0, `zh-TW missing value for ${key}`);
+    assert.equal(typeof en, "string");
+    assert.ok(en.length > 0, `en missing value for ${key}`);
+  }
+});
+
+test("T14-S3: 從 JSON 讀取的值與原 inline 一致（隨機抽樣驗證）", () => {
+  assert.equal(t("zh-TW", "common.save"), "儲存");
+  assert.equal(t("zh-TW", "sos.alert.title"), "緊急求救");
+  assert.equal(t("zh-TW", "devLogin.title"), "指揮台身分驗證");
+  assert.equal(t("zh-TW", "session.summary.roleUnassigned"), "未指派");
+  assert.equal(t("en", "common.save"), "Save");
+  assert.equal(t("en", "sos.alert.title"), "Emergency SOS");
+  assert.equal(t("en", "devLogin.title"), "Command Deck Identity Verification");
+  assert.equal(t("en", "session.summary.roleUnassigned"), "Unassigned");
+});
+
 test("SOS 保護 key 清單含 3 條、isSosProtected 正確", () => {
   assert.equal(SOS_PROTECTED_KEYS.length, 3);
   assert.ok(isSosProtected("sos.alert.title"));
