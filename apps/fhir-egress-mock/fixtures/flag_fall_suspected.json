@@ -1,0 +1,50 @@
+{
+  "resourceType": "Flag",
+  "status": "active",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/flag-category",
+          "code": "safety",
+          "display": "Safety"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "https://terminology.ltc.example.org/CodeSystem/ltc-location-event",
+        "code": "fall",
+        "display": "fall_suspected"
+      }
+    ],
+    "text": "fall_suspected"
+  },
+  "subject": {
+    "reference": "asset:opaque-xyz-001"
+  },
+  "period": {
+    "start": "2026-11-18T04:30:00+08:00"
+  },
+  "meta": {
+    "security": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-Confidentiality",
+        "code": "R",
+        "display": "Restricted"
+      }
+    ],
+    "tag": [
+      {
+        "system": "https://location.platform/meta/tenant",
+        "code": "tenant-abc"
+      },
+      {
+        "system": "https://location.platform/meta/zone-ref",
+        "code": "site-1/floor-2/zone-7"
+      }
+    ]
+  }
+}

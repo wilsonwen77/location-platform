@@ -1,0 +1,22 @@
+{
+  "resourceType": "Flag",
+  "status": "active",
+  "category": [
+    {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/flag-category", "code": "safety", "display": "Safety"}]}
+  ],
+  "code": {
+    "coding": [
+      {"system": "https://terminology.ltc.example.org/CodeSystem/ltc-location-event", "code": "bed-exit", "display": "bed_exit"}
+    ],
+    "text": "bed_exit"
+  },
+  "subject": {"reference": "asset:opaque-xyz-002"},
+  "period": {"start": "2026-11-18T04:35:00+08:00"},
+  "meta": {
+    "security": [{"system": "http://terminology.hl7.org/CodeSystem/v3-Confidentiality", "code": "R", "display": "Restricted"}],
+    "tag": [
+      {"system": "https://location.platform/meta/tenant", "code": "tenant-abc"},
+      {"system": "https://location.platform/meta/zone-ref", "code": "site-1/floor-3/zone-1"}
+    ]
+  }
+}
