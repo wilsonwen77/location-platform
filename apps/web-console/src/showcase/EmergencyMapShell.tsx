@@ -11,6 +11,7 @@ import { ALL_POIS, POI_COLORS, POI_GLYPHS, type Poi } from "./poiData";
 import { PoiCard } from "./PoiCard";
 import { loadOpenData } from "./openDataLoader";
 import { fetchRoute, formatDistance, formatDuration, haversine, distanceToLineString, maneuverArrow, type RouteResult, type RouteProfile } from "./routing";
+import { fetchFlightsNear, flightsToGeoJSON, type Flight } from "./adsb";
 
 // 註冊 pmtiles 協定（city3d 底圖需要）；MapLibre 的 addProtocol 允許重複呼叫但會覆蓋、
 // 用 flag 保護避免與 CopConsole/CivilDefDemo/GovernmentMapPreview 重複註冊時的多餘建構。
@@ -73,6 +74,13 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
   const spokenStepRef = useRef<number>(-1);
   const offRouteCountRef = useRef<number>(0);
   const [rerouting, setRerouting] = useState(false);
+
+  // S5 民航機 adsb.lol state
+  const [showFlights, setShowFlights] = useState(false);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
+  const [flightsError, setFlightsError] = useState<string | null>(null);
+  const flightsPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const t = useMemo(() => (key: string) => tShowcase(locale, key), [locale]);
 
@@ -349,6 +357,91 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
     }
   }, [followActive, followMode, navRoute]);
 
+  // S5 民航機：showFlights → 每 15s poll adsb.lol
+  useEffect(() => {
+    if (!showFlights) {
+      if (flightsPollRef.current) { clearInterval(flightsPollRef.current); flightsPollRef.current = null; }
+      return;
+    }
+    const poll = () => {
+      // 以台灣中心（台中附近）為中心、半徑 150nm（涵蓋全台 + 周邊空域）
+      fetchFlightsNear(24.0, 121.0, 150)
+        .then((fs) => { setFlights(fs); setFlightsError(null); })
+        .catch((err) => setFlightsError(err.message ?? String(err)));
+    };
+    poll();
+    flightsPollRef.current = setInterval(poll, 15000);
+    return () => { if (flightsPollRef.current) clearInterval(flightsPollRef.current); flightsPollRef.current = null; };
+  }, [showFlights]);
+
+  // S5 民航機：flights 更新 → 刷新 GeoJSON source
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    const ensureFlightLayer = () => {
+      if (!m.isStyleLoaded()) { m.once("styledata", ensureFlightLayer); return; }
+      const data = flightsToGeoJSON(showFlights ? flights : []);
+      const src = m.getSource("flights") as maplibregl.GeoJSONSource | undefined;
+      if (src) { src.setData(data); }
+      else {
+        m.addSource("flights", { type: "geojson", data });
+        m.addLayer({
+          id: "flights-icon",
+          type: "symbol",
+          source: "flights",
+          layout: {
+            "text-field": "✈",
+            "text-size": ["interpolate", ["linear"], ["get", "altFt"], 0, 16, 10000, 20, 35000, 24],
+            "text-rotate": ["get", "trackDeg"],
+            "text-rotation-alignment": "map",
+            "text-allow-overlap": true,
+            "text-ignore-placement": true,
+          },
+          paint: {
+            "text-color": "#1a73e8",
+            "text-halo-color": "#ffffff",
+            "text-halo-width": 2,
+          },
+        });
+        m.addLayer({
+          id: "flights-label",
+          type: "symbol",
+          source: "flights",
+          minzoom: 9,
+          layout: {
+            "text-field": ["coalesce", ["get", "flight"], ["get", "reg"], ["get", "hex"]] as maplibregl.ExpressionSpecification,
+            "text-font": ["NotoSans-Regular"],
+            "text-size": 10,
+            "text-offset": [0, 1.2],
+            "text-anchor": "top",
+            "text-allow-overlap": false,
+          },
+          paint: { "text-color": "#0b3b7a", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+        });
+        // 點飛機 icon 彈卡
+        m.on("click", "flights-icon", (e) => {
+          const f = e.features?.[0];
+          if (!f) return;
+          const p = f.properties as Record<string, string | number>;
+          setSelectedFlight({
+            hex: String(p.hex),
+            flight: p.flight ? String(p.flight) : undefined,
+            type: p.type ? String(p.type) : undefined,
+            reg: p.reg ? String(p.reg) : undefined,
+            lat: (f.geometry as GeoJSON.Point).coordinates[1],
+            lon: (f.geometry as GeoJSON.Point).coordinates[0],
+            altFt: Number(p.altFt),
+            speedKnots: Number(p.speedKnots),
+            trackDeg: Number(p.trackDeg),
+          });
+        });
+        m.on("mouseenter", "flights-icon", () => { m.getCanvas().style.cursor = "pointer"; });
+        m.on("mouseleave", "flights-icon", () => { m.getCanvas().style.cursor = ""; });
+      }
+    };
+    ensureFlightLayer();
+  }, [flights, showFlights, basemap, theme]);
+
   const resetNav = () => {
     stopFollow();
     setFollowActive(false);
@@ -513,6 +606,14 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
           aria-label={navMode ? t("showcase.nav.exit") : t("showcase.nav.enter")}
         >
           🧭
+        </button>
+        <button
+          style={{ ...styles.toolBtn, ...(showFlights ? { background: "#1a73e8", color: "#fff" } : {}) }}
+          onClick={() => setShowFlights((v) => !v)}
+          title={showFlights ? t("showcase.flights.hide") : t("showcase.flights.show")}
+          aria-label={showFlights ? t("showcase.flights.hide") : t("showcase.flights.show")}
+        >
+          ✈
         </button>
       </div>
 
@@ -708,8 +809,64 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
           <button style={{ ...styles.iconBtn, marginLeft: 12 }} onClick={resetNav}>✕</button>
         </div>
       )}
+
+      {/* S5 飛機層狀態 chip */}
+      {showFlights && !selectedFlight && (
+        <div style={styles.flightsChip}>
+          {flightsError
+            ? <>⚠ {t("showcase.flights.error")}: {flightsError}</>
+            : <>✈ {t("showcase.flights.active")}: {flights.length} · opensky-network.org</>}
+        </div>
+      )}
+
+      {/* S5 選中飛機卡 */}
+      {selectedFlight && (
+        <aside style={styles.flightCard} role="dialog" aria-label="Flight details">
+          <div style={styles.flightCardHeader}>
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: "#202124" }}>
+                ✈ {selectedFlight.flight || selectedFlight.reg || selectedFlight.hex}
+              </div>
+              <div style={{ fontSize: 12, color: "#5f6368", marginTop: 2 }}>
+                {selectedFlight.type ? `${t("showcase.flights.type")}: ${selectedFlight.type}` : ""}
+                {selectedFlight.reg && selectedFlight.reg !== selectedFlight.flight ? ` · ${selectedFlight.reg}` : ""}
+              </div>
+            </div>
+            <button style={styles.iconBtn} onClick={() => setSelectedFlight(null)} aria-label={t("showcase.action.close")}>✕</button>
+          </div>
+          <div style={styles.flightCardBody}>
+            <div style={styles.flightStat}>
+              <div style={styles.flightStatLabel}>{t("showcase.flights.alt")}</div>
+              <div style={styles.flightStatValue}>{Math.round(selectedFlight.altFt).toLocaleString()} ft</div>
+              <div style={styles.flightStatSub}>{Math.round(selectedFlight.altFt * 0.3048).toLocaleString()} m</div>
+            </div>
+            <div style={styles.flightStat}>
+              <div style={styles.flightStatLabel}>{t("showcase.flights.speed")}</div>
+              <div style={styles.flightStatValue}>{Math.round(selectedFlight.speedKnots)} kt</div>
+              <div style={styles.flightStatSub}>{Math.round(selectedFlight.speedKnots * 1.852)} km/h</div>
+            </div>
+            <div style={styles.flightStat}>
+              <div style={styles.flightStatLabel}>{t("showcase.flights.heading")}</div>
+              <div style={styles.flightStatValue}>{Math.round(selectedFlight.trackDeg)}°</div>
+              <div style={styles.flightStatSub}>{headingCompass(selectedFlight.trackDeg, locale)}</div>
+            </div>
+          </div>
+          <div style={styles.flightCardFoot}>
+            <a href={`https://globe.adsb.lol/?icao=${selectedFlight.hex}`} target="_blank" rel="noopener noreferrer" style={{ color: "#1a73e8", fontSize: 12 }}>
+              adsb.lol › {selectedFlight.hex}
+            </a>
+          </div>
+        </aside>
+      )}
     </div>
   );
+}
+
+function headingCompass(deg: number, locale: ShowcaseLocale): string {
+  const dirs = locale === "en"
+    ? ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    : ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
+  return dirs[Math.round((deg % 360) / 45) % 8];
 }
 
 function LegendRow({ glyph, color, label }: { glyph: string; color: string; label: string }) {
@@ -990,6 +1147,51 @@ const styles: Record<string, CSSProperties> = {
     zIndex: 29,
     fontWeight: 500,
   },
+  // S5 民航機 chip + card
+  flightsChip: {
+    position: "absolute",
+    bottom: 12,
+    right: 60,
+    padding: "6px 12px",
+    background: "rgba(26,115,232,0.92)",
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: 500,
+    borderRadius: 14,
+    zIndex: 19,
+    boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
+  },
+  flightCard: {
+    position: "absolute",
+    right: 60,
+    bottom: 56,
+    width: "min(360px, 94vw)",
+    background: "#fff",
+    borderRadius: 12,
+    boxShadow: "0 4px 16px rgba(0,0,0,0.25)",
+    overflow: "hidden",
+    zIndex: 28,
+  },
+  flightCardHeader: {
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    padding: "14px 16px",
+    borderBottom: "1px solid #e8eaed",
+    background: "#f8f9fa",
+  },
+  flightCardBody: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, 1fr)",
+    gap: 8,
+    padding: "14px 16px",
+  },
+  flightStat: { display: "flex", flexDirection: "column", gap: 2, textAlign: "center" },
+  flightStatLabel: { fontSize: 11, color: "#5f6368", textTransform: "uppercase", letterSpacing: 0.4 },
+  flightStatValue: { fontSize: 16, fontWeight: 700, color: "#202124" },
+  flightStatSub: { fontSize: 11, color: "#80868b" },
+  flightCardFoot: { padding: "10px 16px", borderTop: "1px solid #e8eaed", background: "#f8f9fa" },
+
   followArrived: {
     position: "absolute",
     top: "40%",

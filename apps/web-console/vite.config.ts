@@ -13,12 +13,27 @@ export default defineConfig({
     port: Number(process.env.VITE_PORT ?? 5281),
     strictPort: false,
     allowedHosts: [".trycloudflare.com", ".360port.top", "localhost", "127.0.0.1"],
-    proxy: { "/v1": { target: process.env.API_TARGET ?? "http://127.0.0.1:8000", changeOrigin: false } },
+    proxy: {
+      "/v1": { target: process.env.API_TARGET ?? "http://127.0.0.1:8000", changeOrigin: false },
+      // OpenSky Network 公益航空追蹤（擋 CORS、走 vite dev proxy）
+      "/api/opensky": {
+        target: "https://opensky-network.org",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/api\/opensky/, "/api"),
+      },
+    },
   },
   preview: {
     host: "127.0.0.1",
     port: 4273,
-    proxy: { "/v1": { target: process.env.API_TARGET ?? "http://127.0.0.1:8000", changeOrigin: false } },
+    proxy: {
+      "/v1": { target: process.env.API_TARGET ?? "http://127.0.0.1:8000", changeOrigin: false },
+      "/api/opensky": {
+        target: "https://opensky-network.org",
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/api\/opensky/, "/api"),
+      },
+    },
   },
   build: { sourcemap: true },
 });
