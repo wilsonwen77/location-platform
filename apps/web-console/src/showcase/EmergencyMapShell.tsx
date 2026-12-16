@@ -445,6 +445,27 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
         {dataSource.loading ? t("showcase.hint.loading") : (dataSource.medical === "open-data" && dataSource.shelter === "open-data") ? "Open Data · data.gov.tw" : t("showcase.badge.demo")}
       </div>
 
+      {/* S2-I 快捷 category chip（主畫面可見、不必開側欄）*/}
+      {!followActive && !navMode && (() => {
+        const showAll = visible.has("medical") && visible.has("shelter");
+        const medOnly = visible.has("medical") && !visible.has("shelter");
+        const shelterOnly = visible.has("shelter") && !visible.has("medical");
+        const chipBase: CSSProperties = {
+          padding: "6px 14px", borderRadius: 18, border: "1px solid #dadce0",
+          background: "#fff", color: "#202124", fontSize: 13, fontWeight: 500,
+          cursor: "pointer", boxShadow: "0 1px 3px rgba(0,0,0,0.12)",
+          display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap",
+        };
+        const chipActive: CSSProperties = { background: "#1a73e8", color: "#fff", border: "1px solid #1a73e8" };
+        return (
+          <div style={styles.filterChips} role="group" aria-label={t("showcase.filter.label")}>
+            <button style={{ ...chipBase, ...(showAll ? chipActive : {}) }} onClick={() => setVisible(new Set(["medical", "shelter"]))}>📋 {t("showcase.filter.all")}</button>
+            <button style={{ ...chipBase, ...(medOnly ? chipActive : {}) }} onClick={() => setVisible(new Set(["medical"]))}>🏥 {t("showcase.layer.medical")}</button>
+            <button style={{ ...chipBase, ...(shelterOnly ? chipActive : {}) }} onClick={() => setVisible(new Set(["shelter"]))}>🏠 {t("showcase.layer.shelter")}</button>
+          </div>
+        );
+      })()}
+
       <div style={styles.toolbar} role="toolbar" aria-label="Map controls">
         <button style={styles.toolBtn} onClick={handleLocate} title={t("showcase.action.locate")} aria-label={t("showcase.action.locate")}>📍</button>
         <button style={styles.toolBtn} onClick={handleZoomIn} title={t("showcase.action.zoomIn")} aria-label={t("showcase.action.zoomIn")}>＋</button>
@@ -883,6 +904,20 @@ const styles: Record<string, CSSProperties> = {
     cursor: "pointer",
     boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
     zIndex: 20,
+  },
+
+  // S2-I 快捷 filter chip row
+  filterChips: {
+    position: "absolute",
+    top: 102,
+    left: "50%",
+    transform: "translateX(-50%)",
+    display: "flex",
+    gap: 8,
+    zIndex: 16,
+    maxWidth: "94vw",
+    flexWrap: "wrap",
+    justifyContent: "center",
   },
 
   // S6-C 跟隨導航頂部大箭頭卡（Google Maps 風）
