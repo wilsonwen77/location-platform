@@ -1,7 +1,8 @@
-// data.gov.tw 開放資料 loader：優先讀 /opendata/*.csv、失敗則 fallback demo。
-// 建議用法：
-//   把 data.gov.tw 下載的 CSV 命名為 medical.csv / shelter.csv、放到 public/opendata/
-//   前端 fetch("/opendata/medical.csv") 即可讀取、無 CORS 問題、部署也能用。
+// 開放資料 loader、三層優先序：
+//   1. /data/taipei-shelters.geojson（已內附 6052 筆台北市防空避難、data.taipei 政府資料）
+//   2. /opendata/wikidata-medical.json（Wikidata SPARQL 拉的 183 筆台灣醫院、有 wiki 連結）
+//   3. /opendata/{medical|shelter}.csv（如 Wilson 另外下載 data.gov.tw CSV 放進來）
+//   4. 示意資料（poiData.ts MEDICAL_POIS / SHELTER_POIS）
 //
 // 欄位對應（彈性、容錯）：
 //   name  ← "機構名稱" | "名稱" | "name"
@@ -17,28 +18,155 @@ import { MEDICAL_POIS, SHELTER_POIS, type Poi, type MedicalKind, type ShelterKin
 
 const MED_URL = "/opendata/medical.csv";
 const SHEL_URL = "/opendata/shelter.csv";
+const WIKIDATA_MED_URL = "/opendata/wikidata-medical.json";
+const TAIPEI_SHELTER_URL = "/data/taipei-shelters.geojson";
+
+export type DataSource = "taipei-opendata" | "wikidata" | "csv" | "demo";
+
+export interface ShelterRecord {
+  id: string;
+  kind: "air_raid" | "evacuation";
+  category: "shelter";
+  name: { "zh-TW": string; en: string };
+  lng: number;
+  lat: number;
+  district?: string;
+  city?: string;
+  address?: { "zh-TW": string; en: string };
+  capacity?: number;
+  shelterBuildingType?: string;  // "公有建築物" / "私有建築物"
+  source: DataSource;
+}
+
+export interface MedicalRecord extends Poi {
+  city?: string;
+  district?: string;
+  wikiUrl?: string;
+  website?: string;
+  source: DataSource;
+}
 
 export interface LoadResult {
   medical: readonly Poi[];
   shelter: readonly Poi[];
-  medicalSource: "open-data" | "demo";
-  shelterSource: "open-data" | "demo";
+  medicalFull: readonly MedicalRecord[];
+  shelterFull: readonly ShelterRecord[];
+  medicalSource: DataSource;
+  shelterSource: DataSource;
   errors: readonly string[];
 }
 
 export async function loadOpenData(): Promise<LoadResult> {
   const errors: string[] = [];
-  const [medResult, shelResult] = await Promise.all([
-    tryLoadMedical().catch((e) => { errors.push(`medical: ${(e as Error).message}`); return null; }),
-    tryLoadShelter().catch((e) => { errors.push(`shelter: ${(e as Error).message}`); return null; }),
-  ]);
+
+  // 醫療優先：Wikidata JSON > CSV > demo
+  const wikimed = await tryLoadWikidataMedical().catch((e) => { errors.push(`wikidata-medical: ${(e as Error).message}`); return null; });
+  const csvMed = !wikimed || wikimed.length === 0 ? await tryLoadMedical().catch((e) => { errors.push(`csv-medical: ${(e as Error).message}`); return null; }) : null;
+
+  // 避難所優先：台北 geojson (6052 筆) > CSV > demo
+  const taipeiShel = await tryLoadTaipeiShelters().catch((e) => { errors.push(`taipei-shelter: ${(e as Error).message}`); return null; });
+  const csvShel = !taipeiShel || taipeiShel.length === 0 ? await tryLoadShelter().catch((e) => { errors.push(`csv-shelter: ${(e as Error).message}`); return null; }) : null;
+
+  const medicalFull: readonly MedicalRecord[] =
+    wikimed && wikimed.length > 0 ? wikimed
+    : csvMed && csvMed.length > 0 ? csvMed.map((p) => ({ ...p, source: "csv" as DataSource }))
+    : MEDICAL_POIS.map((p) => ({ ...p, source: "demo" as DataSource }));
+
+  const shelterFull: readonly ShelterRecord[] =
+    taipeiShel && taipeiShel.length > 0 ? taipeiShel
+    : csvShel && csvShel.length > 0 ? csvShel.map((p) => ({
+        id: p.id, kind: (p as { kind: "air_raid" | "evacuation" }).kind, category: "shelter" as const,
+        name: p.name, lng: p.lng, lat: p.lat, address: p.address, source: "csv" as DataSource,
+      }))
+    : SHELTER_POIS.map((p) => ({
+        id: p.id, kind: (p as { kind: "air_raid" | "evacuation" }).kind, category: "shelter" as const,
+        name: p.name, lng: p.lng, lat: p.lat, address: p.address, source: "demo" as DataSource,
+      }));
+
+  const medicalSource: DataSource =
+    wikimed && wikimed.length > 0 ? "wikidata"
+    : csvMed && csvMed.length > 0 ? "csv" : "demo";
+  const shelterSource: DataSource =
+    taipeiShel && taipeiShel.length > 0 ? "taipei-opendata"
+    : csvShel && csvShel.length > 0 ? "csv" : "demo";
+
   return {
-    medical: medResult && medResult.length > 0 ? medResult : [...MEDICAL_POIS],
-    shelter: shelResult && shelResult.length > 0 ? shelResult : [...SHELTER_POIS],
-    medicalSource: medResult && medResult.length > 0 ? "open-data" : "demo",
-    shelterSource: shelResult && shelResult.length > 0 ? "open-data" : "demo",
+    medical: medicalFull as readonly Poi[],
+    shelter: shelterFull as readonly Poi[],
+    medicalFull,
+    shelterFull,
+    medicalSource,
+    shelterSource,
     errors,
   };
+}
+
+interface WikidataMedItem {
+  id: string;
+  wikidataId: string;
+  name: string;
+  nameEn: string | null;
+  lat: number;
+  lon: number;
+  city: string | null;
+  address: string | null;
+  phone: string | null;
+  website: string | null;
+  wikiUrl: string | null;
+}
+
+async function tryLoadWikidataMedical(): Promise<MedicalRecord[]> {
+  const resp = await fetch(WIKIDATA_MED_URL);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const list = (await resp.json()) as WikidataMedItem[];
+  return list.map((it) => ({
+    id: it.id,
+    kind: "hospital" as MedicalKind,
+    category: "medical" as const,
+    name: { "zh-TW": it.name, en: it.nameEn ?? it.name },
+    lng: it.lon,
+    lat: it.lat,
+    address: it.address ? { "zh-TW": it.address, en: it.address } : undefined,
+    phone: it.phone ?? undefined,
+    city: it.city ?? undefined,
+    district: undefined,
+    wikiUrl: it.wikiUrl ?? undefined,
+    website: it.website ?? undefined,
+    source: "wikidata" as DataSource,
+  }));
+}
+
+interface TaipeiShelterFeature {
+  type: "Feature";
+  geometry: { type: "Point"; coordinates: [number, number] };
+  properties: {
+    kind: "air_raid" | "evacuation";
+    name: string;
+    type?: string;
+    district?: string;
+    address?: string;
+    capacity?: number;
+  };
+}
+
+async function tryLoadTaipeiShelters(): Promise<ShelterRecord[]> {
+  const resp = await fetch(TAIPEI_SHELTER_URL);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const data = (await resp.json()) as { features: TaipeiShelterFeature[] };
+  return data.features.map((f, i) => ({
+    id: `tp-shel-${i}`,
+    kind: f.properties.kind,
+    category: "shelter" as const,
+    name: { "zh-TW": f.properties.name, en: f.properties.name },
+    lng: f.geometry.coordinates[0],
+    lat: f.geometry.coordinates[1],
+    district: f.properties.district,
+    city: "臺北市",
+    address: f.properties.address ? { "zh-TW": f.properties.address, en: f.properties.address } : undefined,
+    capacity: f.properties.capacity,
+    shelterBuildingType: f.properties.type,
+    source: "taipei-opendata" as DataSource,
+  }));
 }
 
 async function tryLoadMedical(): Promise<Poi[]> {

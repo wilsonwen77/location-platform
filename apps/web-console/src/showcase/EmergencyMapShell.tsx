@@ -9,7 +9,7 @@ import { getBasemapStyle, BASEMAP_MODES, BASEMAP_CAMERA, type BasemapMode, type 
 import { tShowcase, type ShowcaseLocale } from "./i18nShowcase";
 import { ALL_POIS, POI_COLORS, POI_GLYPHS, type Poi } from "./poiData";
 import { PoiCard } from "./PoiCard";
-import { loadOpenData } from "./openDataLoader";
+import { loadOpenData, type ShelterRecord, type MedicalRecord } from "./openDataLoader";
 import { fetchRoute, formatDistance, formatDuration, haversine, distanceToLineString, maneuverArrow, type RouteResult, type RouteProfile } from "./routing";
 import { fetchFlightsNear, flightsToGeoJSON, type Flight } from "./adsb";
 
@@ -47,7 +47,14 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null);
   const [search, setSearch] = useState("");
   const [pois, setPois] = useState<readonly Poi[]>(ALL_POIS);
-  const [dataSource, setDataSource] = useState<{ medical: "open-data" | "demo"; shelter: "open-data" | "demo"; loading: boolean }>({ medical: "demo", shelter: "demo", loading: true });
+  // F1 大資料集：醫院 + 避難所分流。pois 走 React Marker（少量、有彈卡）、allShelters 走 maplibre native circle layer（6052 筆）+ 清單 drawer。
+  const [allShelters, setAllShelters] = useState<readonly ShelterRecord[]>([]);
+  const [allMedical, setAllMedical] = useState<readonly MedicalRecord[]>([]);
+  const [resourceListOpen, setResourceListOpen] = useState(false);
+  const [resourceListTab, setResourceListTab] = useState<"shelter" | "medical">("shelter");
+  const [resourceDistrictFilter, setResourceDistrictFilter] = useState<string>("");
+  const [resourceSearch, setResourceSearch] = useState("");
+  const [dataSource, setDataSource] = useState<{ medical: "taipei-opendata" | "wikidata" | "csv" | "demo"; shelter: "taipei-opendata" | "wikidata" | "csv" | "demo"; loading: boolean }>({ medical: "demo", shelter: "demo", loading: true });
 
   // S6 導航模式 state
   const [navMode, setNavMode] = useState<boolean>(false);
@@ -442,6 +449,59 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
     ensureFlightLayer();
   }, [flights, showFlights, basemap, theme]);
 
+  // F1 全量避難所（6052 筆）走 maplibre native circle layer、避免 React Marker 卡死
+  const [selectedShelter, setSelectedShelter] = useState<ShelterRecord | null>(null);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    const ensureShelterLayer = () => {
+      if (!m.isStyleLoaded()) { m.once("styledata", ensureShelterLayer); return; }
+      const showShelters = visible.has("shelter") && allShelters.length > 0;
+      const features = showShelters ? allShelters.map((s) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [s.lng, s.lat] },
+        properties: {
+          id: s.id,
+          name: s.name["zh-TW"],
+          district: s.district ?? "",
+          capacity: s.capacity ?? 0,
+          buildingType: s.shelterBuildingType ?? "",
+          kind: s.kind,
+          address: s.address?.["zh-TW"] ?? "",
+        },
+      })) : [];
+      const data: GeoJSON.FeatureCollection = { type: "FeatureCollection", features };
+      const src = m.getSource("shelters-bulk") as maplibregl.GeoJSONSource | undefined;
+      if (src) { src.setData(data); }
+      else {
+        m.addSource("shelters-bulk", { type: "geojson", data });
+        m.addLayer({
+          id: "shelters-bulk-circle",
+          type: "circle",
+          source: "shelters-bulk",
+          minzoom: 11,
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2, 14, 4, 17, 7],
+            "circle-color": "#ea580c",
+            "circle-opacity": 0.75,
+            "circle-stroke-width": 1,
+            "circle-stroke-color": "#ffffff",
+          },
+        });
+        m.on("click", "shelters-bulk-circle", (e) => {
+          const f = e.features?.[0];
+          if (!f) return;
+          const p = f.properties as Record<string, string | number>;
+          const shelter = allShelters.find((s) => s.id === String(p.id));
+          if (shelter) setSelectedShelter(shelter);
+        });
+        m.on("mouseenter", "shelters-bulk-circle", () => { m.getCanvas().style.cursor = "pointer"; });
+        m.on("mouseleave", "shelters-bulk-circle", () => { m.getCanvas().style.cursor = ""; });
+      }
+    };
+    ensureShelterLayer();
+  }, [allShelters, visible, basemap, theme]);
+
   const resetNav = () => {
     stopFollow();
     setFollowActive(false);
@@ -461,7 +521,12 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
     let cancelled = false;
     loadOpenData().then((r) => {
       if (cancelled) return;
-      setPois([...r.medical, ...r.shelter]);
+      // medical 全部走 React Marker（183 筆、有彈卡 OK）；shelter 6052 筆太多、
+      // Marker 只顯「公有/首都/主要」前 50 筆代表性當彈卡入口、全量走 maplibre circle layer + 清單 drawer。
+      const shelterMarkerSample = r.shelterFull.filter((s) => s.shelterBuildingType === "公有建築物").slice(0, 50) as readonly Poi[];
+      setPois([...r.medical, ...shelterMarkerSample]);
+      setAllShelters(r.shelterFull);
+      setAllMedical(r.medicalFull);
       setDataSource({ medical: r.medicalSource, shelter: r.shelterSource, loading: false });
     }).catch(() => { if (!cancelled) setDataSource((s) => ({ ...s, loading: false })); });
     return () => { cancelled = true; };
@@ -561,8 +626,10 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
         )}
       </div>
 
-      <div style={{ ...styles.demoBadge, background: dataSource.loading ? "rgba(26,115,232,0.95)" : (dataSource.medical === "open-data" && dataSource.shelter === "open-data") ? "rgba(52,168,83,0.95)" : "rgba(251,188,4,0.95)", color: dataSource.loading || (dataSource.medical === "open-data" && dataSource.shelter === "open-data") ? "#fff" : "#202124" }}>
-        {dataSource.loading ? t("showcase.hint.loading") : (dataSource.medical === "open-data" && dataSource.shelter === "open-data") ? "Open Data · data.gov.tw" : t("showcase.badge.demo")}
+      <div style={{ ...styles.demoBadge, background: dataSource.loading ? "rgba(26,115,232,0.95)" : (dataSource.medical !== "demo" && dataSource.shelter !== "demo") ? "rgba(52,168,83,0.95)" : "rgba(251,188,4,0.95)", color: dataSource.loading || (dataSource.medical !== "demo" && dataSource.shelter !== "demo") ? "#fff" : "#202124" }}>
+        {dataSource.loading ? t("showcase.hint.loading")
+          : (dataSource.medical !== "demo" && dataSource.shelter !== "demo") ? `Open Data · ${dataSourceLabel(dataSource)}`
+          : t("showcase.badge.demo")}
       </div>
 
       {/* S2-I 快捷 category chip（主畫面可見、不必開側欄）*/}
@@ -614,6 +681,14 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
           aria-label={showFlights ? t("showcase.flights.hide") : t("showcase.flights.show")}
         >
           ✈
+        </button>
+        <button
+          style={{ ...styles.toolBtn, ...(resourceListOpen ? { background: "#1a73e8", color: "#fff" } : {}) }}
+          onClick={() => setResourceListOpen((v) => !v)}
+          title={t("showcase.resources.toggle")}
+          aria-label={t("showcase.resources.toggle")}
+        >
+          📋
         </button>
       </div>
 
@@ -819,6 +894,133 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
         </div>
       )}
 
+      {/* F1 選中避難所卡（走 bulk circle layer 的彈卡）*/}
+      {selectedShelter && (
+        <aside style={styles.flightCard} role="dialog" aria-label="Shelter details">
+          <div style={styles.flightCardHeader}>
+            <div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: "#202124" }}>
+                {selectedShelter.kind === "air_raid" ? "🛡" : "🏠"} {selectedShelter.name["zh-TW"]}
+              </div>
+              <div style={{ fontSize: 12, color: "#5f6368", marginTop: 2 }}>
+                {selectedShelter.city ?? ""}{selectedShelter.district ?? ""}
+                {selectedShelter.shelterBuildingType ? ` · ${selectedShelter.shelterBuildingType}` : ""}
+              </div>
+            </div>
+            <button style={styles.iconBtn} onClick={() => setSelectedShelter(null)} aria-label="close">✕</button>
+          </div>
+          <div style={{ padding: "10px 14px", fontSize: 13, color: "#3c4043", lineHeight: 1.5 }}>
+            {selectedShelter.address && <div><b>📍 {t("showcase.card.address")}：</b>{selectedShelter.address["zh-TW"]}</div>}
+            {selectedShelter.capacity ? <div><b>👥 {t("showcase.card.capacity")}：</b>{selectedShelter.capacity.toLocaleString()} 人</div> : null}
+            <div style={{ marginTop: 6, fontSize: 11, color: "#80868b" }}>資料：臺北市政府警察局 · 防空避難設備位置</div>
+          </div>
+        </aside>
+      )}
+
+      {/* F1 資源清單 drawer（可查詢 6052 筆台北避難所 + 183 筆醫院）*/}
+      {resourceListOpen && (
+        <aside style={styles.resourceDrawer} role="dialog" aria-label="資源清單">
+          <div style={styles.resourceHeader}>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>📋 {t("showcase.resources.title")}</div>
+            <button style={styles.iconBtn} onClick={() => setResourceListOpen(false)} aria-label="close">✕</button>
+          </div>
+          <div style={styles.resourceTabs}>
+            <button
+              style={{ ...styles.resourceTab, ...(resourceListTab === "shelter" ? styles.resourceTabActive : {}) }}
+              onClick={() => { setResourceListTab("shelter"); setResourceDistrictFilter(""); }}
+            >
+              🏠 {t("showcase.layer.shelter")} ({allShelters.length.toLocaleString()})
+            </button>
+            <button
+              style={{ ...styles.resourceTab, ...(resourceListTab === "medical" ? styles.resourceTabActive : {}) }}
+              onClick={() => { setResourceListTab("medical"); setResourceDistrictFilter(""); }}
+            >
+              🏥 {t("showcase.layer.medical")} ({allMedical.length.toLocaleString()})
+            </button>
+          </div>
+          <div style={styles.resourceFilters}>
+            <select
+              style={styles.resourceSelect}
+              value={resourceDistrictFilter}
+              onChange={(e) => setResourceDistrictFilter(e.target.value)}
+            >
+              <option value="">{t("showcase.resources.allDistricts")}</option>
+              {(() => {
+                const list = resourceListTab === "shelter" ? allShelters : allMedical;
+                const set = new Set<string>();
+                for (const r of list) {
+                  const d = ("district" in r && r.district) || ("city" in r && r.city) || "";
+                  if (d) set.add(d as string);
+                }
+                return [...set].sort((a, b) => a.localeCompare(b, "zh-TW")).map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ));
+              })()}
+            </select>
+            <input
+              style={styles.resourceSearch}
+              type="search"
+              placeholder={t("showcase.resources.searchPlaceholder")}
+              value={resourceSearch}
+              onChange={(e) => setResourceSearch(e.target.value)}
+            />
+          </div>
+          <div style={styles.resourceList}>
+            {(() => {
+              const q = resourceSearch.trim().toLowerCase();
+              const list = resourceListTab === "shelter" ? allShelters : allMedical;
+              const filtered = list.filter((r) => {
+                if (resourceDistrictFilter) {
+                  const d = ("district" in r && r.district) || ("city" in r && r.city) || "";
+                  if (d !== resourceDistrictFilter) return false;
+                }
+                if (!q) return true;
+                const name = r.name["zh-TW"].toLowerCase();
+                const addr = (r.address?.["zh-TW"] ?? "").toLowerCase();
+                return name.includes(q) || addr.includes(q);
+              });
+              const visibleList = filtered.slice(0, 200);
+              if (visibleList.length === 0) {
+                return <div style={{ padding: 16, color: "#80868b", fontSize: 13 }}>{t("showcase.resources.empty")}</div>;
+              }
+              return (
+                <>
+                  {visibleList.map((r) => (
+                    <button
+                      key={r.id}
+                      style={styles.resourceItem}
+                      onClick={() => {
+                        mapRef.current?.easeTo({ center: [r.lng, r.lat], zoom: 17, duration: 800 });
+                        if (resourceListTab === "shelter") setSelectedShelter(r as ShelterRecord);
+                        else setSelectedPoi(r as Poi);
+                      }}
+                    >
+                      <div style={{ fontWeight: 600, fontSize: 13, color: "#202124" }}>{r.name["zh-TW"]}</div>
+                      <div style={{ fontSize: 11, color: "#5f6368", marginTop: 2 }}>
+                        {("district" in r && r.district) ? r.district + " · " : ""}
+                        {r.address?.["zh-TW"] ?? ""}
+                        {resourceListTab === "shelter" && "capacity" in r && (r as ShelterRecord).capacity
+                          ? ` · 可容 ${(r as ShelterRecord).capacity!.toLocaleString()} 人` : ""}
+                      </div>
+                    </button>
+                  ))}
+                  {filtered.length > 200 && (
+                    <div style={{ padding: "10px 14px", fontSize: 11, color: "#80868b", textAlign: "center" }}>
+                      {locale === "en" ? `Showing first 200 of ${filtered.length.toLocaleString()} — refine filter / search` : `顯示前 200 筆、共 ${filtered.length.toLocaleString()} 筆、請縮小篩選或搜尋`}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+          <div style={styles.resourceFoot}>
+            {resourceListTab === "shelter"
+              ? "資料：臺北市政府警察局 · 防空避難設備位置（data.taipei 政府開放授權）"
+              : "資料：Wikidata SPARQL · 台灣醫療機構（CC0）"}
+          </div>
+        </aside>
+      )}
+
       {/* S5 選中飛機卡 */}
       {selectedFlight && (
         <aside style={styles.flightCard} role="dialog" aria-label="Flight details">
@@ -860,6 +1062,15 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
       )}
     </div>
   );
+}
+
+function dataSourceLabel(d: { medical: string; shelter: string }): string {
+  const parts: string[] = [];
+  if (d.medical === "wikidata") parts.push("醫院 Wikidata");
+  else if (d.medical === "csv") parts.push("醫院 CSV");
+  if (d.shelter === "taipei-opendata") parts.push("避難所 台北 6052 筆");
+  else if (d.shelter === "csv") parts.push("避難所 CSV");
+  return parts.join(" + ") || "mixed";
 }
 
 function headingCompass(deg: number, locale: ShowcaseLocale): string {
@@ -1147,6 +1358,32 @@ const styles: Record<string, CSSProperties> = {
     zIndex: 29,
     fontWeight: 500,
   },
+  // F1 資源清單 drawer
+  resourceDrawer: {
+    position: "absolute",
+    top: 60,
+    right: 12,
+    width: "min(380px, 94vw)",
+    maxHeight: "calc(100vh - 80px)",
+    background: "#fff",
+    borderRadius: 12,
+    boxShadow: "0 4px 20px rgba(0,0,0,0.25)",
+    display: "flex",
+    flexDirection: "column",
+    zIndex: 28,
+    overflow: "hidden",
+  },
+  resourceHeader: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid #e8eaed", background: "#f8f9fa" },
+  resourceTabs: { display: "flex", borderBottom: "1px solid #e8eaed" },
+  resourceTab: { flex: 1, padding: "10px 8px", fontSize: 13, background: "#fff", border: "none", borderBottom: "2px solid transparent", cursor: "pointer", color: "#5f6368" },
+  resourceTabActive: { color: "#1a73e8", borderBottomColor: "#1a73e8", fontWeight: 600, background: "#f0f6ff" },
+  resourceFilters: { display: "flex", gap: 8, padding: "10px 12px", borderBottom: "1px solid #e8eaed" },
+  resourceSelect: { flex: "0 0 100px", padding: "6px 8px", fontSize: 12, border: "1px solid #dadce0", borderRadius: 6, background: "#fff" },
+  resourceSearch: { flex: 1, padding: "6px 10px", fontSize: 13, border: "1px solid #dadce0", borderRadius: 6 },
+  resourceList: { flex: 1, overflowY: "auto", minHeight: 160 },
+  resourceItem: { display: "block", width: "100%", textAlign: "left", padding: "10px 14px", background: "#fff", border: "none", borderBottom: "1px solid #f1f3f4", cursor: "pointer" },
+  resourceFoot: { padding: "8px 12px", fontSize: 10, color: "#80868b", background: "#f8f9fa", borderTop: "1px solid #e8eaed", textAlign: "center" },
+
   // S5 民航機 chip + card
   flightsChip: {
     position: "absolute",
