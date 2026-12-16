@@ -20,6 +20,8 @@ import { LocaleSwitcher } from "./i18n/LocaleSwitcher.tsx";
 import { localeText, normalizeLocale, type Locale } from "./i18n/catalog.ts";
 import { CareOverviewPreview } from "./previews/CareOverviewPreview.tsx";
 import { UIShowcaseBoard } from "./previews/UIShowcaseBoard.tsx";
+import { EmergencyMapShell } from "./showcase/EmergencyMapShell";
+import { EnterpriseLanding } from "./showcase/EnterpriseLanding";
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -73,6 +75,14 @@ export default function App() {
   const [assignment, setAssignment] = useState({ tenantId: "", principalId: "", roleCode: "", siteId: "", validUntil: "", reason: "" });
   const [assignmentResult, setAssignmentResult] = useState<RoleAssignment | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
+  const [showEmergencyMap, setShowEmergencyMap] = useState(false);
+  // Enterprise 英文展示 landing：預設若 URL 有 ?enterprise=1 或根路徑 ?view=landing 時顯示；
+  // 展示用途、不影響既有 console 流程；topbar 加一個 Enterprise 按鈕也能開。
+  const [showEnterprise, setShowEnterprise] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const p = new URLSearchParams(window.location.search);
+    return p.get("enterprise") === "1" || p.get("view") === "landing";
+  });
 
   // API 固定走目前網站的同源路徑，避免管理員 Token 被送到任意網址。
   const api = useMemo(() => new RoleApi("", token), [token]);
@@ -230,8 +240,12 @@ export default function App() {
     <header className="topbar">
       <div><p className="product-name">Location Control</p><h1>{localeText(locale, "productName")}</h1></div>
       <LocaleSwitcher value={locale} onChange={setLocale} />
+      <button type="button" onClick={() => setShowEmergencyMap(true)} style={{ marginLeft: 8, padding: "6px 12px", borderRadius: 18, border: "1px solid #dadce0", background: "#fff", color: "#1a73e8", fontWeight: 500, cursor: "pointer", fontSize: 13 }} aria-label="Open Emergency Map">🚨 Emergency Map</button>
+      <button type="button" onClick={() => setShowEnterprise(true)} style={{ marginLeft: 8, padding: "6px 12px", borderRadius: 18, border: "1px solid #dadce0", background: "#fff", color: "#0f172a", fontWeight: 500, cursor: "pointer", fontSize: 13 }} aria-label="Open Enterprise Landing">🏢 Enterprise</button>
       <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷；安全事件也遵守同一原則</div>
     </header>
+    {showEmergencyMap && <EmergencyMapShell defaultLocale={locale === "en" ? "en" : "zh-TW"} onClose={() => setShowEmergencyMap(false)} />}
+    {showEnterprise && <EnterpriseLanding onOpenMap={() => { setShowEnterprise(false); setShowEmergencyMap(true); }} onClose={() => setShowEnterprise(false)} />}
 
     {!currentUser && <DevLoginPanel busy={busy} locale={locale} onToken={(tok) => { handleTokenChange(tok); setTimeout(() => connectSession(), 0); }} />}
     <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} locale={locale} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />
