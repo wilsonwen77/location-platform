@@ -135,6 +135,37 @@ export function haversine(a: [number, number], b: [number, number]): number {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+// 計算點到 LineString 最短距離（公尺）— 偏離重算用
+export function distanceToLineString(point: [number, number], line: GeoJSON.LineString): number {
+  let best = Infinity;
+  const coords = line.coordinates as [number, number][];
+  for (let i = 0; i < coords.length - 1; i++) {
+    best = Math.min(best, pointToSegmentMeters(point, coords[i], coords[i + 1]));
+  }
+  return best;
+}
+
+// 點到線段的垂直距離（球面近似、短距離內誤差小）
+function pointToSegmentMeters(p: [number, number], a: [number, number], b: [number, number]): number {
+  // 把 lon/lat 換成平面米（用 a 作為參考點的切平面）
+  const toMeters = (lon: number, lat: number): [number, number] => {
+    const lat0 = a[1] * Math.PI / 180;
+    const mPerDegLat = 111320;
+    const mPerDegLon = 111320 * Math.cos(lat0);
+    return [(lon - a[0]) * mPerDegLon, (lat - a[1]) * mPerDegLat];
+  };
+  const [px, py] = toMeters(p[0], p[1]);
+  const [ax, ay] = [0, 0];
+  const [bx, by] = toMeters(b[0], b[1]);
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.sqrt(px * px + py * py);
+  let t = ((px - ax) * dx + (py - ay) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const qx = ax + t * dx, qy = ay + t * dy;
+  return Math.sqrt((px - qx) ** 2 + (py - qy) ** 2);
+}
+
 // 找 geometry 上距離目標點最近的頂點索引
 export function nearestVertexIndex(geom: GeoJSON.LineString, point: [number, number]): number {
   let best = 0, bestD = Infinity;

@@ -10,7 +10,7 @@ import { tShowcase, type ShowcaseLocale } from "./i18nShowcase";
 import { ALL_POIS, POI_COLORS, POI_GLYPHS, type Poi } from "./poiData";
 import { PoiCard } from "./PoiCard";
 import { loadOpenData } from "./openDataLoader";
-import { fetchRoute, formatDistance, formatDuration, haversine, maneuverArrow, type RouteResult, type RouteProfile } from "./routing";
+import { fetchRoute, formatDistance, formatDuration, haversine, distanceToLineString, maneuverArrow, type RouteResult, type RouteProfile } from "./routing";
 
 // 註冊 pmtiles 協定（city3d 底圖需要）；MapLibre 的 addProtocol 允許重複呼叫但會覆蓋、
 // 用 flag 保護避免與 CopConsole/CivilDefDemo/GovernmentMapPreview 重複註冊時的多餘建構。
@@ -71,6 +71,8 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
   const followWatchIdRef = useRef<number | null>(null);
   const followDemoRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const spokenStepRef = useRef<number>(-1);
+  const offRouteCountRef = useRef<number>(0);
+  const [rerouting, setRerouting] = useState(false);
 
   const t = useMemo(() => (key: string) => tShowcase(locale, key), [locale]);
 
@@ -276,6 +278,31 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
       setFollowArrived(true);
       stopFollow();
       speak(locale === "en" ? "You have arrived." : "您已抵達目的地");
+      return;
+    }
+    // 偏離重算：距離 route LineString 最近點 > 50m 連續 3 次 → refetch
+    const offDist = distanceToLineString(pos, r.geometry);
+    if (offDist > 50) {
+      offRouteCountRef.current += 1;
+      if (offRouteCountRef.current >= 3 && !rerouting && navEnd) {
+        setRerouting(true);
+        speak(locale === "en" ? "Rerouting." : "重新規劃路線");
+        fetchRoute(pos, navEnd, navProfile)
+          .then((newRoute) => {
+            setNavRoute(newRoute);
+            setNavStart(pos);
+            setFollowStepIdx(0);
+            spokenStepRef.current = 0;
+            offRouteCountRef.current = 0;
+            if (newRoute.steps[0]) {
+              speak(newRoute.steps[0].instruction[locale] ?? newRoute.steps[0].instruction["zh-TW"]);
+            }
+          })
+          .catch((err) => { setNavError(err.message ?? String(err)); })
+          .finally(() => setRerouting(false));
+      }
+    } else {
+      offRouteCountRef.current = 0;
     }
   };
 
@@ -665,11 +692,13 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
         );
       })()}
 
-      {/* 跟隨模式 chip：顯示 GPS or Demo */}
+      {/* 跟隨模式 chip：顯示 GPS or Demo + 偏離重算狀態 */}
       {followActive && !followArrived && (
         <div style={styles.followModeChip}>
-          {followMode === "gps" ? t("showcase.nav.modeGps") : t("showcase.nav.modeDemo")}
-          {followError && followMode === "demo" && <span style={{ marginLeft: 6, opacity: 0.8 }}>· {t("showcase.nav.gpsFallback")}</span>}
+          {rerouting
+            ? <><span style={{ marginRight: 4 }}>🔄</span>{t("showcase.nav.rerouting")}</>
+            : followMode === "gps" ? t("showcase.nav.modeGps") : t("showcase.nav.modeDemo")}
+          {!rerouting && followError && followMode === "demo" && <span style={{ marginLeft: 6, opacity: 0.8 }}>· {t("showcase.nav.gpsFallback")}</span>}
         </div>
       )}
 
