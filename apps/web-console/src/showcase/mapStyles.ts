@@ -186,6 +186,30 @@ export function makeCity3dStyle(): StyleSpecification {
       },
       { id: "place-label", type: "symbol", source: "omt", "source-layer": "place", layout: { "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 12, 16] }, paint: { "text-color": "#1f2d3d", "text-halo-color": "#ffffff", "text-halo-width": 1.6 } },
       { id: "road-label", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 14, layout: { "symbol-placement": "line", "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": 11 }, paint: { "text-color": "#5f6368", "text-halo-color": "#ffffff", "text-halo-width": 1.4 } },
+      // 地標金色圓點（補 OSM 建築形狀不像的視覺信號）
+      {
+        id: "landmark-dot-casing",
+        type: "circle",
+        source: "landmarks",
+        minzoom: 10,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 9, 18, 14],
+          "circle-color": "#b45309",
+          "circle-opacity": 0.95,
+        },
+      },
+      {
+        id: "landmark-dot",
+        type: "circle",
+        source: "landmarks",
+        minzoom: 10,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3, 14, 6, 18, 10],
+          "circle-color": "#fde293",
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "#fff",
+        },
+      },
       // 地標名稱 symbol
       {
         id: "landmark-label",
@@ -197,7 +221,7 @@ export function makeCity3dStyle(): StyleSpecification {
           "text-font": ["NotoSans-Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 14, 13, 18, 16],
           "text-anchor": "top",
-          "text-offset": [0, 0.6],
+          "text-offset": [0, 1.0],
           "text-allow-overlap": false,
         },
         paint: { "text-color": "#b45309", "text-halo-color": "#ffffff", "text-halo-width": 2 },
@@ -299,6 +323,30 @@ export function makeCity3dDarkStyle(): StyleSpecification {
       },
       { id: "place-label", type: "symbol", source: "omt", "source-layer": "place", layout: { "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 12, 16] }, paint: { "text-color": "#e8edf4", "text-halo-color": "#0f1823", "text-halo-width": 1.8 } },
       { id: "road-label", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 14, layout: { "symbol-placement": "line", "text-field": nameExpr, "text-font": ["NotoSans-Regular"], "text-size": 11 }, paint: { "text-color": "#b5c0cf", "text-halo-color": "#0f1823", "text-halo-width": 1.6 } },
+      // 地標金色圓點（dark 版、更亮）
+      {
+        id: "landmark-dot-casing",
+        type: "circle",
+        source: "landmarks",
+        minzoom: 10,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 9, 18, 14],
+          "circle-color": "#1a1208",
+          "circle-opacity": 0.95,
+        },
+      },
+      {
+        id: "landmark-dot",
+        type: "circle",
+        source: "landmarks",
+        minzoom: 10,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3, 14, 6, 18, 10],
+          "circle-color": "#ffd98c",
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "#fff3d6",
+        },
+      },
       // 地標名稱 symbol：101/市府/中正紀念堂等（五都共 19 個）
       {
         id: "landmark-label",
@@ -310,7 +358,7 @@ export function makeCity3dDarkStyle(): StyleSpecification {
           "text-font": ["NotoSans-Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 14, 13, 18, 16],
           "text-anchor": "top",
-          "text-offset": [0, 0.6],
+          "text-offset": [0, 1.0],
           "text-allow-overlap": false,
         },
         paint: { "text-color": "#ffe2a0", "text-halo-color": "#0f1823", "text-halo-width": 2 },
