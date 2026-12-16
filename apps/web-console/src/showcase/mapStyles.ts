@@ -53,6 +53,16 @@ export const hybridStyle: StyleSpecification = {
       attribution: ARCGIS_ATTRIB,
       maxzoom: 19,
     },
+    // 道路/鐵路 vector-like raster overlay（S2-H 增強、把街道疊在衛星上、像 Google Earth 混合）
+    arcgis_transport: {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: ARCGIS_STREET_ATTRIB,
+      maxzoom: 19,
+    },
     arcgis_labels: {
       type: "raster",
       tiles: [
@@ -65,6 +75,8 @@ export const hybridStyle: StyleSpecification = {
   },
   layers: [
     { id: "sat-base", type: "raster", source: "arcgis_sat" },
+    // 道路疊層半透明、讓衛星影像仍可見但路線清晰
+    { id: "transport-overlay", type: "raster", source: "arcgis_transport", paint: { "raster-opacity": 0.85 } },
     { id: "labels-overlay", type: "raster", source: "arcgis_labels" },
   ],
 };
