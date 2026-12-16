@@ -1,5 +1,5 @@
 // 右側浮動資訊卡：點 marker 後顯示 POI 細節。
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { type Poi, POI_COLORS, POI_GLYPHS } from "./poiData";
 import { tShowcase, type ShowcaseLocale } from "./i18nShowcase";
 
@@ -44,8 +44,43 @@ export function PoiCard({ poi, locale, onClose }: Props) {
         <div style={styles.coords}>
           {poi.lat.toFixed(5)}, {poi.lng.toFixed(5)}
         </div>
+        {(poi.wikiUrl || poi.website) && (
+          <div style={styles.linksRow}>
+            {poi.wikiUrl && <a href={poi.wikiUrl} target="_blank" rel="noopener noreferrer" style={styles.linkChip}>📖 {t("showcase.card.wiki")}</a>}
+            {poi.website && <a href={poi.website} target="_blank" rel="noopener noreferrer" style={styles.linkChip}>🌐 {t("showcase.card.website")}</a>}
+          </div>
+        )}
+        {poi.wikiUrl && <WikiSummary wikiUrl={poi.wikiUrl} locale={locale} />}
       </div>
     </aside>
+  );
+}
+
+// F2 從 zh.wikipedia.org REST API 拉條目第一段摘要
+function WikiSummary({ wikiUrl, locale }: { wikiUrl: string; locale: ShowcaseLocale }) {
+  const [summary, setSummary] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    // wikiUrl: https://zh.wikipedia.org/wiki/<title> → 取 title
+    const m = /\/wiki\/(.+)$/.exec(wikiUrl);
+    if (!m) { setLoading(false); setErr("no-title"); return; }
+    const title = m[1];
+    const host = locale === "en" ? "en.wikipedia.org" : "zh.wikipedia.org";
+    fetch(`https://${host}/api/rest_v1/page/summary/${encodeURIComponent(title)}`)
+      .then((r) => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+      .then((j) => { if (!cancelled) { setSummary((j as { extract?: string }).extract ?? null); setLoading(false); } })
+      .catch((e) => { if (!cancelled) { setErr((e as Error).message); setLoading(false); } });
+    return () => { cancelled = true; };
+  }, [wikiUrl, locale]);
+  if (loading) return <div style={styles.wikiLoading}>{tShowcase(locale, "showcase.card.wikiLoading")}</div>;
+  if (err || !summary) return null;
+  return (
+    <div style={styles.wikiBox}>
+      <div style={styles.wikiTitle}>{tShowcase(locale, "showcase.card.wikiExcerpt")}</div>
+      <div style={styles.wikiBody}>{summary.length > 220 ? summary.slice(0, 220) + "…" : summary}</div>
+    </div>
   );
 }
 
@@ -96,6 +131,12 @@ const styles: Record<string, CSSProperties> = {
   rowLabel: { width: 72, fontSize: 12, color: "#5f6368", flexShrink: 0 },
   rowValue: { flex: 1, fontSize: 13, color: "#202124", wordBreak: "break-word" },
   coords: { marginTop: 10, fontSize: 11, color: "#80868b", fontFamily: "ui-monospace, Menlo, monospace" },
+  linksRow: { display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" },
+  linkChip: { padding: "4px 10px", background: "#e8f0fe", color: "#1a73e8", textDecoration: "none", borderRadius: 12, fontSize: 12, fontWeight: 500 },
+  wikiLoading: { marginTop: 10, padding: "8px 10px", fontSize: 12, color: "#80868b", background: "#f8f9fa", borderRadius: 6 },
+  wikiBox: { marginTop: 10, padding: "10px 12px", background: "#f8f9fa", borderRadius: 6, borderLeft: "3px solid #1a73e8" },
+  wikiTitle: { fontSize: 11, color: "#1a73e8", fontWeight: 600, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.4 },
+  wikiBody: { fontSize: 12, color: "#3c4043", lineHeight: 1.5 },
 };
 
 export default PoiCard;

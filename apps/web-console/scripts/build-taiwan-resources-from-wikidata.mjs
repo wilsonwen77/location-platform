@@ -191,11 +191,17 @@ async function main() {
   await writeFile(OUT_MED, JSON.stringify(medList, null, 0));
   console.log(`[medical] wrote ${medList.length} items → ${OUT_MED}`);
 
-  console.log("[shelter] SPARQL query…");
+  console.log("[shelter-wikidata] SPARQL query…");
   const shel = await fetchSparql(QUERY_SHELTER);
   const shelList = normalize(shel, "shelter");
   await writeFile(OUT_SHEL, JSON.stringify(shelList, null, 0));
-  console.log(`[shelter] wrote ${shelList.length} items → ${OUT_SHEL}`);
+  console.log(`[shelter-wikidata] wrote ${shelList.length} items → ${OUT_SHEL}`);
+
+  console.log("[shelter-osm] Overpass bbox query…");
+  const osm = await fetchOsmShelters();
+  const osmList = normalizeOsm(osm);
+  await writeFile(OUT_OSM_SHEL, JSON.stringify(osmList, null, 0));
+  console.log(`[shelter-osm] wrote ${osmList.length} items → ${OUT_OSM_SHEL}`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

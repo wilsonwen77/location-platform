@@ -993,6 +993,7 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
                         mapRef.current?.easeTo({ center: [r.lng, r.lat], zoom: 17, duration: 800 });
                         if (resourceListTab === "shelter") setSelectedShelter(r as ShelterRecord);
                         else setSelectedPoi(r as Poi);
+                        setResourceListOpen(false);  // 關 drawer 讓彈卡可見
                       }}
                     >
                       <div style={{ fontWeight: 600, fontSize: 13, color: "#202124" }}>{r.name["zh-TW"]}</div>

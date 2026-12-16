@@ -18,6 +18,10 @@ export interface Poi {
   capacity?: number;
   hazards?: readonly string[];
   note?: { "zh-TW": string; en: string };
+  // F2 可選欄位：Wikidata / 官方網站（醫院 open data 常帶）
+  wikiUrl?: string;      // zh.wikipedia.org 頁面
+  website?: string;      // 官方網站
+  wikidataId?: string;   // Q-id、用於 fetch wiki summary
 }
 
 export const MEDICAL_POIS: readonly Poi[] = [
