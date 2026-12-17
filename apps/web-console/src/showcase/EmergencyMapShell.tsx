@@ -912,8 +912,22 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
         <aside style={styles.flightCard} role="dialog" aria-label="Shelter details">
           <div style={styles.flightCardHeader}>
             <div>
+              {/* 2026-12-17 Wilson: 點擊時明確標示「避難所」類別、不要只顯示大樓名稱 */}
+              <div style={{
+                display: "inline-block",
+                padding: "2px 8px",
+                borderRadius: 4,
+                background: selectedShelter.kind === "air_raid" ? "#ff6b35" : "#4a90e2",
+                color: "#fff",
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: 0.5,
+                marginBottom: 4,
+              }}>
+                {selectedShelter.kind === "air_raid" ? "🛡 防空避難所" : "🏠 疏散避難所"}
+              </div>
               <div style={{ fontSize: 16, fontWeight: 700, color: "#202124" }}>
-                {selectedShelter.kind === "air_raid" ? "🛡" : "🏠"} {selectedShelter.name["zh-TW"]}
+                {selectedShelter.name["zh-TW"]}
               </div>
               <div style={{ fontSize: 12, color: "#5f6368", marginTop: 2 }}>
                 {selectedShelter.city ?? ""}{selectedShelter.district ?? ""}
