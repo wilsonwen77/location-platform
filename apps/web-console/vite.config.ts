@@ -35,5 +35,21 @@ export default defineConfig({
       },
     },
   },
-  build: { sourcemap: true },
+  build: {
+    sourcemap: true,
+    // 2026-12-17 Wilson: code-split 降低初次互動時間
+    rollupOptions: {
+      output: {
+        manualChunks: (id: string) => {
+          if (id.includes("node_modules/maplibre-gl")) return "maplibre";
+          if (id.includes("node_modules/pmtiles")) return "pmtiles";
+          if (
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/react-dom/") ||
+            id.includes("node_modules/scheduler/")
+          ) return "react-vendor";
+        },
+      },
+    },
+  },
 });

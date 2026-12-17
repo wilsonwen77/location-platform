@@ -172,14 +172,14 @@ export function makeCity3dStyle(): StyleSpecification {
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        // 2026-12-17 Wilson: 相機 ~500m 以內（zoom 16）才顯示立體、遠看只留 2D fallback
-        minzoom: 16,
+        // 2026-12-17 Wilson: 遠端建築逐漸半透明、更遠看不見（zoom 14-16 opacity fade）
+        minzoom: 14,
         filter: ["<", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
           "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 0, "#eef1f5", 20, "#dde2e8", 50, "#ccd3dc", 150, "#b2bcc9", 280, "#a0a8b0"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.95,
+          "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, 0.3, 15.5, 0.65, 16, 0.95],
         },
       },
       // 高樓 >=300m：金色強調（台北 101 這種真正的天際線地標、不是所有辦公樓）
@@ -188,8 +188,8 @@ export function makeCity3dStyle(): StyleSpecification {
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        // 2026-12-17 Wilson: 同 building-3d、zoom 16 以內才顯示
-        minzoom: 16,
+        // 2026-12-17 Wilson: 同 building-3d、zoom 14-16 opacity fade
+        minzoom: 14,
         // 2026-12-17 Wilson: 101 基座 polygon (id=11593289652) render_height=508 卻 min_height=0、
         // 會把整個商場基座都拉到 508m。排除「>=400m 且 min_height=0」的異常大 polygon、
         // 讓真正的塔身分段 polygon (min_height > 0) 顯示。
@@ -204,7 +204,7 @@ export function makeCity3dStyle(): StyleSpecification {
           "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 300, "#e6a84a", 400, "#f2c070", 500, "#ffd98c"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 1,
+          "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, 0.35, 15.5, 0.75, 16, 1],
           "fill-extrusion-vertical-gradient": true,
         },
       },
@@ -302,13 +302,13 @@ export function makeCity3dDarkStyle(): StyleSpecification {
         minzoom: 13,
         paint: { "fill-color": "#3b4a5e", "fill-outline-color": "#556579", "fill-antialias": true },
       },
-      // 2026-12-17 Wilson: 一般建築改純灰（去藍調）、zoom 16 以內（~500m）才顯示立體
+      // 2026-12-17 Wilson: 一般建築改純灰（去藍調）、zoom 14-16 opacity fade（遠端漸漸看不見）
       {
         id: "building-3d",
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        minzoom: 16,
+        minzoom: 14,
         filter: ["<", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
           "fill-extrusion-color": [
@@ -322,7 +322,7 @@ export function makeCity3dDarkStyle(): StyleSpecification {
           ],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.95,
+          "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, 0.3, 15.5, 0.65, 16, 0.95],
         },
       },
       // 高樓 >=300m：金色強調（台北 101 這種真正的天際線地標、不是所有辦公樓）
@@ -331,8 +331,8 @@ export function makeCity3dDarkStyle(): StyleSpecification {
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        // 2026-12-17 Wilson: zoom 16 以內才顯示
-        minzoom: 16,
+        // 2026-12-17 Wilson: zoom 14-16 opacity fade
+        minzoom: 14,
         // 同 light-theme：排除 101 錯誤的 508m-from-ground polygon
         filter: ["all",
           [">=", ["coalesce", ["get", "render_height"], 10], 300],
@@ -350,7 +350,7 @@ export function makeCity3dDarkStyle(): StyleSpecification {
           ],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 1,
+          "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, 0.35, 15.5, 0.75, 16, 1],
           "fill-extrusion-vertical-gradient": true,
         },
       },
