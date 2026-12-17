@@ -1,0 +1,25 @@
+{
+  "name": "@location/intro-video",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LC1 — 60s English intro video (Remotion + edge-tts)",
+  "scripts": {
+    "render": "remotion render LC1Intro out/lc1-intro-v1.mp4",
+    "studio": "remotion studio",
+    "tts": "python scripts/generate-tts.py"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.467",
+    "@remotion/cli": "4.0.467",
+    "@remotion/renderer": "4.0.467",
+    "puppeteer": "^26.3.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.467"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "typescript": "5.9.3"
+  }
+}
