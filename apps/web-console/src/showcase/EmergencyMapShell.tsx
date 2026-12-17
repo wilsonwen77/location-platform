@@ -12,7 +12,7 @@ import { PoiCard } from "./PoiCard";
 import { loadOpenData, type ShelterRecord, type MedicalRecord } from "./openDataLoader";
 import { fetchRoute, formatDistance, formatDuration, haversine, distanceToLineString, maneuverArrow, type RouteResult, type RouteProfile } from "./routing";
 import { fetchFlightsNear, flightsToGeoJSON, type Flight } from "./adsb";
-import { taipei101Model } from "./landmarkModels";
+// 2026-12-17 Wilson 回饋：重疊 model 不妥、暫不用 landmarkModels；保留檔供未來參考
 
 // 註冊 pmtiles 協定（city3d 底圖需要）；MapLibre 的 addProtocol 允許重複呼叫但會覆蓋、
 // 用 flag 保護避免與 CopConsole/CivilDefDemo/GovernmentMapPreview 重複註冊時的多餘建構。
@@ -512,38 +512,7 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
     ensureShelterLayer();
   }, [allShelters, visible, basemap, theme]);
 
-  // 2026-12-17 Wilson 指示：101 竹節 3D 模型（簡化 geojson、覆蓋 OSM 原本單塊方柱）
-  useEffect(() => {
-    const m = mapRef.current;
-    if (!m) return;
-    if (basemap !== "city3d") return;  // 只在 3D 立體模式顯示
-    let retries = 0;
-    const ensure101 = () => {
-      if (!m.isStyleLoaded()) {
-        if (retries++ < 15) { setTimeout(ensure101, 300); }
-        return;
-      }
-      retries = 0;
-      if (!m.getSource("taipei-101-model")) {
-        m.addSource("taipei-101-model", { type: "geojson", data: taipei101Model() });
-        m.addLayer({
-          id: "taipei-101-model-fill",
-          type: "fill-extrusion",
-          source: "taipei-101-model",
-          paint: {
-            "fill-extrusion-color": ["get", "color"],
-            "fill-extrusion-height": ["get", "height"],
-            "fill-extrusion-base": ["get", "base"],
-            "fill-extrusion-opacity": 0.95,
-            "fill-extrusion-vertical-gradient": true,
-          },
-        });
-      }
-      // 把層移到頂（覆蓋原 OSM 101 polygon extrusion）
-      try { m.moveLayer("taipei-101-model-fill"); } catch { /* ignore */ }
-    };
-    ensure101();
-  }, [basemap, theme]);
+  // 2026-12-17 Wilson 回饋：竹節重疊 model 不妥、移除；101 回到 OSM 原方柱（金色高樓層表現）
 
   const resetNav = () => {
     stopFollow();

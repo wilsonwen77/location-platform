@@ -188,9 +188,9 @@ export function makeCity3dStyle(): StyleSpecification {
         source: "omt",
         "source-layer": "building",
         minzoom: 12,
-        filter: ["all", [">=", ["coalesce", ["get", "render_height"], 10], 300], ["<", ["coalesce", ["get", "render_height"], 10], 400]],
+        filter: [">=", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
-          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 300, "#e6a84a", 400, "#f2c070"],
+          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 300, "#e6a84a", 400, "#f2c070", 500, "#ffd98c"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
           "fill-extrusion-opacity": 1,
@@ -321,7 +321,7 @@ export function makeCity3dDarkStyle(): StyleSpecification {
         source: "omt",
         "source-layer": "building",
         minzoom: 12,
-        filter: ["all", [">=", ["coalesce", ["get", "render_height"], 10], 300], ["<", ["coalesce", ["get", "render_height"], 10], 400]],
+        filter: [">=", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
           "fill-extrusion-color": [
             "interpolate", ["linear"], ["get", "render_height"],
