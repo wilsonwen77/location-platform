@@ -18,3 +18,18 @@ Thumbs.db
 # 自架底圖產物與工具（大檔，由 scripts/build-basemap-taiwan.sh 產生，不進版控）
 apps/web-console/public/basemap/*.pmtiles
 scripts/.tools/
+
+# ===== 內部治理（公開版不含）=====
+# 2026-12-18 B2 洗歷史：這些路徑從 history 剔除、未來也不再 track
+qf/
+intents/
+PLATFORM-*.manifest.json
+acceptance.manifest.*.json
+
+# intro-video 工作產物（node_modules 已被 ignore）
+# 保留：public/screenshots（Remotion render 需要）+ public/audio/narration.mp3 + out/lc1-intro-v3-compressed.mp4（demo）
+# 排除：原始 TTS 片段、超大 mp4、audio 工作目錄
+apps/intro-video/audio/
+apps/intro-video/out/lc1-intro-v1.mp4
+apps/intro-video/out/lc1-intro-v2.mp4
+apps/intro-video/out/lc1-intro-v3.mp4
