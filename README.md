@@ -1,77 +1,192 @@
-# 智慧定位平台（location-platform）
+# LC1 — Taiwan's Open Emergency Map
 
-由我方總控、各客戶可用自己的帳號獨立營運，也能選配白牌 App 或獨立部署的智慧定位平台。
-產品以 Web 平台 ＋ React Native App 為主。
+**One map, every scenario.**
+From daily life to disaster. From evacuation to coordination.
 
-## 現在的狀態：後端施工版，尚非正式產品
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Built in Taiwan](https://img.shields.io/badge/Built%20in-🇹🇼%20Taiwan-blue.svg)](#)
+[![Open Source](https://img.shields.io/badge/Open-Source-success.svg)](#)
 
-這個 repo 已不再只是空殼，已有可執行、可測試的後端模組，但尚未完成正式產品。
+---
 
-- 已完成並接線：登入驗證、ActiveContext、租戶與站點 RLS、契約產生、站點／資產／綁定／觀測／定位等施工切片。
-- 高速模組工廠已接線：JSON 規格可產生 domain、application、repository、SQL、route、契約與測試骨架。
-- 大樓後端已完成：查詢、新增、修改、停用、角色 capability、站點隔離與 If-Match 版本保護。
-- Safety、清點交接與稽核等模組已有分階段成果；是否可交付須看各自 manifest，不可只看資料夾存在。
-- 尚未完成：完整角色管理後台、全部 Web／App 畫面、3D 現場、ERP／HIS 正式整合及完整硬體韌體。
-- 尚未完成：實體手機測試、真實硬體、正式主機、正式客戶資料、部署與上架。
+## 🎬 60-second Introduction
 
-正式產品仍未完成；每項能力以對應 manifest、測試證據及 final gate 為準。
+https://github.com/wilsonwen77/location-platform/raw/main/apps/intro-video/out/lc1-intro-v3-compressed.mp4
 
-## 高速模組工廠
+> *Click the file above to play. Voice-over by Microsoft Aria Neural (en-US). 1920×1080 · 68.7s · 17.2 MB.*
 
-| 命令 | 用途 |
-| --- | --- |
-| `npm run test:fast-factory` | 一次驗證權限核心、產生器、大樓單元與契約，不啟動資料庫 |
-| `npm run test:fast-factory:db` | 在上述驗證後，再跑真 PostgreSQL＋HTTP 整合測試 |
-| `npm run resource:scaffold -- --spec resource-specs/buildings.json --out-dir <目錄>` | 從安全 JSON 規格產生完整 CRUD 模組骨架 |
+---
 
-產生器輸出必須經人工／AI 審查與該資源的真資料庫測試後才能接入系統，不能因為是自動產生就直接視為完成。
+## What is LC1?
 
-## 目錄
+**LC1** is a free, open-source emergency map built for Taiwan — a country facing earthquakes, typhoons, air-raid drills and crisis coordination challenges every year.
 
-```text
-apps/        web-console / mobile-app / api-host / worker / device-simulator（空 shell）
-modules/     12 個後端模組邊界，每個都是小模組（藍圖 02 §4）
-packages/    workspace 契約與共用套件邊界
-infra/       compose（本輪只做依賴 smoke）
-docs/        decisions（本輪決策紀錄）
-scripts/     工具鏈與依賴關卡腳本
-tests/       toolchain（版型與版本漂移測試）
-qf/          intent / manifest / evidence / handoff
+Most Taiwan emergency data today is **scattered, outdated, or locked behind closed systems**. LC1 brings them together:
+
+- 📊 **Open data** — Wikidata hospitals + government shelter datasets
+- 🗺️ **Open map** — MapLibre GL + OpenMapTiles + self-hosted basemap
+- 🔌 **Open API** — HL7 FHIR R4 Location resource + Bundle export
+- 🆓 **100% free · 0 ads · 0 tracking · 0 lock-in**
+
+Taiwan has **93,000+ emergency shelters** and **23 million people**. LC1 makes this data available in one place, in one standard.
+
+---
+
+## 🌟 Features
+
+### Five Mission Scenarios
+
+| Scenario | Why it matters |
+|----------|----------------|
+| 🌋 **Earthquake** | 2,300 earthquakes a year. First-90-second navigation to safety. |
+| 🛡️ **Air-raid shelter** | 5,983 underground shelters indexed in Taoyuan alone. |
+| 🌀 **Typhoon** | Real-time route rerouting when flooding closes roads. |
+| 🚑 **Civil-police link** | FHIR R4 export plugs into any hospital's EMR system. |
+| 🪖 **Civil-military drills** | Open API allows coordination with COP (Common Operational Picture) systems. |
+
+### Five Live Technical Features
+
+1. **🗺️ 3D buildings** — Cinematic 85° camera, 60 FPS WebGL, buildings fade out at distance
+2. **🛩️ Live airspace** — Every civilian flight tracked in real time via OpenSky Network (`CAL123 · B773 · 38,000 ft`)
+3. **🧭 Voice-guided navigation** — OSRM routing + auto-reroute when off-path + voice announcements (zh-TW / en)
+4. **🛡️ Shelter intelligence** — Air-raid vs evacuation classification, capacity, distance, address
+5. **💊 FHIR R4 interop** — One-click export to HL7 FHIR R4 Bundle for hospital / police / military systems
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js ≥ 20 (see `.node-version`)
+- Python ≥ 3.11 (see `.python-version`)
+
+### Launch the web console (showcase only)
+
+```bash
+cd apps/web-console
+npm install
+npm run dev
+# Opens at http://localhost:5281
 ```
 
-## 根命令
+Then click **"Open Emergency Map"** on the landing page.
 
-| 命令 | 本輪實際狀態 |
-| --- | --- |
-| `pnpm bootstrap` | 可跑；install 後會跑工具鏈檢查，因版本漂移而非零 |
-| `pnpm toolchain:check` | 可跑；本機必為 `TOOLCHAIN-E-DRIFT-001` 非零（刻意） |
-| `pnpm lint` | 可跑 |
-| `pnpm typecheck` | 可跑 |
-| `pnpm test` | 可跑 |
-| `pnpm test:contract` | 可跑；包含共用契約與 building 契約 |
-| `npm run test:fast-factory` | 可跑；快速驗證高速模組工廠與大樓後端 |
-| `npm run test:fast-factory:db` | 可跑；需要 Docker，會建立並清除隔離 PostgreSQL 測試容器 |
-| `pnpm test:e2e` | `BLOCKED_UPSTREAM-E2E-001`（等 PLATFORM-T16） |
-| `pnpm app:android` | `BLOCKED_DEPENDENCY-ANDROID-001`（缺 JDK／Android SDK） |
-| `pnpm db:migrate` | `BLOCKED_DEPENDENCY-POSTGRES-001`（缺 PostgreSQL） |
-| `pnpm compose:test` | 可跑依賴 smoke |
-| `uv run pytest` | 阻塞：本機 Python 3.12.10，`requires-python >=3.14` |
-| `uv run alembic upgrade head` | 阻塞：缺 PostgreSQL，且 migration 屬 PLATFORM-T03 |
+### Build & preview
 
-這些阻塞命令都是**真實入口並誠實以非零退出**，不是永遠回傳成功的假腳本。
+```bash
+npm run build
+npx vite preview --port 4173
+# Opens at http://localhost:4173
+```
 
-## 安全與語意硬規則（後續施工不得破壞）
+### Reproduce the intro video
 
-- BLE MAC／QR 不是可信裝置身分；未確認的 Tag 能力一律 unknown。
-- 裝置靜止／休眠不等於人失去活動。
-- 環境／裝置溫度不等於體溫。
-- `fall_suspected` 不等於醫療診斷。
-- `server received` 不等於真人已看見，更不等於救援已到場。
-- 桌面瀏覽器調成手機尺寸不是實體手機證據；模擬器與 fixture 不是真實硬體證據。
-- 跨租戶、跨品牌、跨站點預設拒絕。
+```bash
+cd apps/intro-video
+npm install
+python scripts/generate-tts.py           # 10 narration segments (needs edge-tts)
+node scripts/capture-ui.mjs              # 5 live UI screenshots (needs Chrome)
+npx remotion render LC1Intro out/intro.mp4
+```
 
-## 版本權威
+---
 
-`construction-blueprint/`（0.2.1）是唯一施工依據；`execution-spec/`（0.1.9）只是規劃背景。
-工具版本的 required 值全部來自藍圖，`toolchain.lock.json` 另外記錄本機實測值，
-兩者不符時由檢查器非零擋下，不修改規格配合本機。
+## 🏗️ Architecture
+
+```
+apps/
+├── web-console/         # React + Vite + MapLibre GL showcase UI
+│   ├── src/showcase/    # Emergency Map (3D, shelters, airspace, routing, FHIR)
+│   ├── src/community/   # Community landing page (bilingual)
+│   └── src/enterprise/  # Enterprise landing page
+├── intro-video/         # Remotion-based promo video generator
+│   ├── src/scenes/      # 11 React scenes (Cold open → CTA)
+│   ├── scripts/         # TTS + UI auto-capture
+│   └── out/             # Rendered MP4
+└── api/                 # Backend services (not in this release)
+```
+
+### Showcase-only disclosure
+
+This repository contains **the public showcase layer** of LC1. The enterprise / government-grade backend (RBAC, SpiceDB authorization, PostgreSQL + PostGIS, real-time dispatch, HL7 FHIR egress gateway) is developed separately and **not in this public release**.
+
+---
+
+## 📊 Data Sources
+
+All datasets are from **open, free, government-authorized sources**:
+
+| Source | Content | License |
+|--------|---------|---------|
+| **Wikidata** | 2,000+ hospitals in Taiwan (coordinates, phone, address) | CC0 |
+| **桃園市 Open Data (Taoyuan)** | 5,983 air-raid shelters | Government open data |
+| **新北市 Open Data** | 578 shelters | Government open data |
+| **OpenStreetMap** | Base roads, buildings, POI | ODbL |
+| **OpenMapTiles** | Vector tile schema | BSD-3 |
+| **OpenSky Network** | Civilian flight tracking | CC-BY-SA |
+
+More cities (Taichung, Tainan, Kaohsiung) loading soon.
+
+---
+
+## 🗺️ Roadmap
+
+- ✅ 2026-Q4: 3D buildings, shelter classification, FHIR R4 export
+- ✅ 2026-Q4: Community page, bilingual (zh-TW / en)
+- 🔄 2027-Q1: **Street-view VR reconnaissance** (Mapillary 360° panorama)
+- 🔄 2027-Q1: Earthquake / typhoon real-time simulation overlays
+- 📋 2027: Mobile app (React Native)
+- 📋 2027: Full Taiwan coverage (6 metropolitan cities)
+
+---
+
+## 🤝 Contributing
+
+LC1 is a **community-driven, open-source project**.
+
+- 🐛 **Bug reports** — [GitHub Issues](https://github.com/wilsonwen77/location-platform/issues)
+- 💡 **Feature requests** — welcome, open an issue first for discussion
+- 🔧 **Pull requests** — small focused PRs preferred
+- 🌐 **Translations** — help bring LC1 to more languages
+
+### Red lines (please read)
+
+LC1 handles emergency data that could be sensitive. Please:
+- **No scraping of private citizen data** — only government-authorized open datasets
+- **No destructive automation** — no bulk SMS, no mass alerting without human consent
+- **No weaponization** — this is a civil defense tool, not an offensive system
+
+---
+
+## 📜 License
+
+MIT License — see [LICENSE](LICENSE).
+
+**TL;DR**: Free to use, modify, distribute (even commercially). Attribution appreciated but not required.
+
+---
+
+## 🙏 Acknowledgements
+
+- **Government open data** teams at Taoyuan, New Taipei, and Taipei municipalities
+- **OpenStreetMap contributors** worldwide
+- **Wikidata community** for the hospital registry
+- **OpenSky Network** for free civil aviation tracking
+- **Microsoft Edge TTS** for free Neural voice synthesis
+- **Remotion** for React-based video rendering
+- **MapLibre GL** for open-source WebGL mapping
+
+Built in 🇹🇼 **Taiwan**, for everyone who deserves safety information.
+
+---
+
+## 📬 Contact
+
+Questions? Collaboration ideas? Open an [issue](https://github.com/wilsonwen77/location-platform/issues) — we read them all.
+
+🌐 **Website**: https://lc1.360port.top (coming soon)
+📘 **Documentation**: this README (expanding)
+
+---
+
+*Last updated: 2026-12-18 · v3 intro video published*
