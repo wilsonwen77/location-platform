@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, lazy, Suspense, type FormEvent } from "react";
 import { ApiProblem, RoleApi, type RoleAssignment } from "./role-management/api";
 import { SessionApi } from "./shell/api";
 import { SessionPanel } from "./shell/SessionPanel";
@@ -20,8 +20,10 @@ import { LocaleSwitcher } from "./i18n/LocaleSwitcher.tsx";
 import { localeText, normalizeLocale, type Locale } from "./i18n/catalog.ts";
 import { CareOverviewPreview } from "./previews/CareOverviewPreview.tsx";
 import { UIShowcaseBoard } from "./previews/UIShowcaseBoard.tsx";
-import { EmergencyMapShell } from "./showcase/EmergencyMapShell";
-import { EnterpriseLanding } from "./showcase/EnterpriseLanding";
+// 2026-12-17 Wilson: maplibre lazy-load、首頁不載入 ~800KB 地圖程式庫、點 Emergency Map 按鈕才動態 import
+const EmergencyMapShell = lazy(() => import("./showcase/EmergencyMapShell"));
+const EnterpriseLanding = lazy(() => import("./showcase/EnterpriseLanding").then((m) => ({ default: m.EnterpriseLanding })));
+const CommunityPage = lazy(() => import("./community/CommunityPage").then((m) => ({ default: m.CommunityPage })));
 import {
   buildDraftRequest, canActivate, capabilityLabel, groupCapabilities, makeIdempotencyKey,
   summarizeImpact, validateDraft, type DraftInput, type RoleImpact, type RoleRevision,
@@ -82,6 +84,10 @@ export default function App() {
     if (typeof window === "undefined") return false;
     const p = new URLSearchParams(window.location.search);
     return p.get("enterprise") === "1" || p.get("view") === "landing";
+  });
+  const [showCommunity, setShowCommunity] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("view") === "community";
   });
 
   // API 固定走目前網站的同源路徑，避免管理員 Token 被送到任意網址。
@@ -242,10 +248,25 @@ export default function App() {
       <LocaleSwitcher value={locale} onChange={setLocale} />
       <button type="button" onClick={() => setShowEmergencyMap(true)} style={{ marginLeft: 8, padding: "6px 12px", borderRadius: 18, border: "1px solid #dadce0", background: "#fff", color: "#1a73e8", fontWeight: 500, cursor: "pointer", fontSize: 13 }} aria-label="Open Emergency Map">🚨 Emergency Map</button>
       <button type="button" onClick={() => setShowEnterprise(true)} style={{ marginLeft: 8, padding: "6px 12px", borderRadius: 18, border: "1px solid #dadce0", background: "#fff", color: "#0f172a", fontWeight: 500, cursor: "pointer", fontSize: 13 }} aria-label="Open Enterprise Landing">🏢 Enterprise</button>
+      {/* 2026-12-17 Wilson: 粉絲團入口（站內公告頁）*/}
+      <button type="button" onClick={() => setShowCommunity(true)} style={{ marginLeft: 8, padding: "6px 12px", borderRadius: 18, border: "1px solid #dadce0", background: "#fff", color: "#0f9d58", fontWeight: 500, cursor: "pointer", fontSize: 13 }} aria-label="Open Community">🌿 社群</button>
       <div className="context-strip" aria-label="安全提醒"><span className="pulse" />前端只提出申請，後端才是最後權限判斷；安全事件也遵守同一原則</div>
     </header>
-    {showEmergencyMap && <EmergencyMapShell defaultLocale={locale === "en" ? "en" : "zh-TW"} onClose={() => setShowEmergencyMap(false)} />}
-    {showEnterprise && <EnterpriseLanding onOpenMap={() => { setShowEnterprise(false); setShowEmergencyMap(true); }} onClose={() => setShowEnterprise(false)} />}
+    {showEmergencyMap && (
+      <Suspense fallback={<div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "rgba(255,255,255,0.9)", fontSize: 18, color: "#1a73e8", zIndex: 9999 }}>🗺 Loading map…</div>}>
+        <EmergencyMapShell defaultLocale={locale === "en" ? "en" : "zh-TW"} onClose={() => setShowEmergencyMap(false)} />
+      </Suspense>
+    )}
+    {showEnterprise && (
+      <Suspense fallback={<div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "#fff", fontSize: 18 }}>Loading…</div>}>
+        <EnterpriseLanding onOpenMap={() => { setShowEnterprise(false); setShowEmergencyMap(true); }} onClose={() => setShowEnterprise(false)} />
+      </Suspense>
+    )}
+    {showCommunity && (
+      <Suspense fallback={<div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "#fff", fontSize: 18 }}>Loading…</div>}>
+        <CommunityPage locale={locale === "en" ? "en" : "zh-TW"} onClose={() => setShowCommunity(false)} />
+      </Suspense>
+    )}
 
     {!currentUser && <DevLoginPanel busy={busy} locale={locale} onToken={(tok) => { handleTokenChange(tok); setTimeout(() => connectSession(), 0); }} />}
     <SessionPanel token={token} tokenNotice={tokenSafetyNotice} currentUser={currentUser} busy={busy} locale={locale} onTokenChange={handleTokenChange} onConnect={connectSession} onLogout={logout} />

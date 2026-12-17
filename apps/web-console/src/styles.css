@@ -59,11 +59,13 @@ textarea { resize: vertical; line-height: 1.45; }
 .signed-out-state > span { color: var(--amber); font-size: 3rem; font-weight: 900; line-height: .9; }
 .signed-out-state h2 { margin: 0 0 8px; color: var(--navy); font-size: 1.5rem; }
 .signed-out-state p { margin: 0; color: #5b6b72; line-height: 1.65; }
-.module-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 230px)); gap: 8px; margin-top: 18px; }
-.module-switch button { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; border: 1px solid #9dafb5; background: #f7f9f8; color: #52656d; padding: 11px 14px; text-align: left; font-weight: 850; }
-.module-switch button span { display: grid; place-items: center; width: 28px; height: 28px; background: #dde6e8; color: #52656d; font-size: .76rem; }
-.module-switch button[aria-current="page"] { background: var(--navy); border-color: var(--navy); color: white; }
-.module-switch button[aria-current="page"] span { background: var(--amber); color: #261d0a; }
+/* 2026-12-17 Wilson: 首頁選單改清爽、不要深藍黑；Google Workspace 風、active = Google Blue */
+.module-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 230px)); gap: 10px; margin-top: 18px; }
+.module-switch button { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; border: 1px solid #dadce0; background: #ffffff; color: #3c4043; padding: 12px 14px; text-align: left; font-weight: 600; border-radius: 10px; transition: all 0.15s ease; cursor: pointer; }
+.module-switch button:hover { background: #f1f3f4; border-color: #1a73e8; transform: translateY(-1px); box-shadow: 0 2px 6px rgba(26,115,232,0.12); }
+.module-switch button span { display: grid; place-items: center; width: 28px; height: 28px; background: #e8f0fe; color: #1a73e8; font-size: .76rem; border-radius: 6px; font-weight: 700; }
+.module-switch button[aria-current="page"] { background: linear-gradient(135deg, #1a73e8 0%, #4285f4 100%); border-color: #1a73e8; color: #ffffff; box-shadow: 0 2px 8px rgba(26,115,232,0.28); }
+.module-switch button[aria-current="page"] span { background: rgba(255,255,255,0.22); color: #ffffff; }
 .mode-switch { display: flex; gap: 4px; margin: 18px 0 0; border-bottom: 1px solid #99aaaf; }
 .mode-switch button { border: 0; background: transparent; padding: 12px 16px; color: #53646b; font-weight: 800; }
 .mode-switch button[aria-current="page"] { color: var(--navy); box-shadow: inset 0 -4px 0 var(--cyan); }
