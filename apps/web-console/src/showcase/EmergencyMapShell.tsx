@@ -12,6 +12,7 @@ import { PoiCard } from "./PoiCard";
 import { loadOpenData, type ShelterRecord, type MedicalRecord } from "./openDataLoader";
 import { fetchRoute, formatDistance, formatDuration, haversine, distanceToLineString, maneuverArrow, type RouteResult, type RouteProfile } from "./routing";
 import { fetchFlightsNear, flightsToGeoJSON, type Flight } from "./adsb";
+import { taipei101Model } from "./landmarkModels";
 
 // 註冊 pmtiles 協定（city3d 底圖需要）；MapLibre 的 addProtocol 允許重複呼叫但會覆蓋、
 // 用 flag 保護避免與 CopConsole/CivilDefDemo/GovernmentMapPreview 重複註冊時的多餘建構。
@@ -105,6 +106,7 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     m.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }), "bottom-left");
     mapRef.current = m;
+    (window as unknown as { __lc1Map?: maplibregl.Map }).__lc1Map = m;  // debug only
     return () => {
       m.remove();
       mapRef.current = null;
@@ -454,8 +456,14 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
   useEffect(() => {
     const m = mapRef.current;
     if (!m) return;
+    let retries = 0;
     const ensureShelterLayer = () => {
-      if (!m.isStyleLoaded()) { m.once("styledata", ensureShelterLayer); return; }
+      if (!m.isStyleLoaded()) {
+        // isStyleLoaded 可能回 false、在 styledata 後重試；最多 10 次
+        if (retries++ < 10) { setTimeout(ensureShelterLayer, 300); }
+        return;
+      }
+      retries = 0;
       const showShelters = visible.has("shelter") && allShelters.length > 0;
       const features = showShelters ? allShelters.map((s) => ({
         type: "Feature" as const,
@@ -498,9 +506,44 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
         m.on("mouseenter", "shelters-bulk-circle", () => { m.getCanvas().style.cursor = "pointer"; });
         m.on("mouseleave", "shelters-bulk-circle", () => { m.getCanvas().style.cursor = ""; });
       }
+      // 確保 shelter circle 層在最上方（city3d 的 building-3d fill-extrusion 會把 circle 蓋掉）
+      try { m.moveLayer("shelters-bulk-circle"); } catch { /* ignore */ }
     };
     ensureShelterLayer();
   }, [allShelters, visible, basemap, theme]);
+
+  // 2026-12-17 Wilson 指示：101 竹節 3D 模型（簡化 geojson、覆蓋 OSM 原本單塊方柱）
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    if (basemap !== "city3d") return;  // 只在 3D 立體模式顯示
+    let retries = 0;
+    const ensure101 = () => {
+      if (!m.isStyleLoaded()) {
+        if (retries++ < 15) { setTimeout(ensure101, 300); }
+        return;
+      }
+      retries = 0;
+      if (!m.getSource("taipei-101-model")) {
+        m.addSource("taipei-101-model", { type: "geojson", data: taipei101Model() });
+        m.addLayer({
+          id: "taipei-101-model-fill",
+          type: "fill-extrusion",
+          source: "taipei-101-model",
+          paint: {
+            "fill-extrusion-color": ["get", "color"],
+            "fill-extrusion-height": ["get", "height"],
+            "fill-extrusion-base": ["get", "base"],
+            "fill-extrusion-opacity": 0.95,
+            "fill-extrusion-vertical-gradient": true,
+          },
+        });
+      }
+      // 把層移到頂（覆蓋原 OSM 101 polygon extrusion）
+      try { m.moveLayer("taipei-101-model-fill"); } catch { /* ignore */ }
+    };
+    ensure101();
+  }, [basemap, theme]);
 
   const resetNav = () => {
     stopFollow();
