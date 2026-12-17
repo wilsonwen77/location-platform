@@ -21,6 +21,7 @@ const SHEL_URL = "/opendata/shelter.csv";
 const WIKIDATA_MED_URL = "/opendata/wikidata-medical.json";
 const TAIPEI_SHELTER_URL = "/data/taipei-shelters.geojson";
 const NTPC_SHELTER_URL = "/data/ntpc-shelters.geojson";
+const TAOYUAN_SHELTER_URL = "/data/taoyuan-shelters.geojson";
 
 // 新北 29 區白名單（geocode 腳本的 CSV parse 把部分非行政區值寫進了 district 欄；用白名單清掉）
 const NTPC_DISTRICTS = new Set([
@@ -75,7 +76,8 @@ export async function loadOpenData(): Promise<LoadResult> {
   // 避難所：台北 geojson (6052 筆) + 新北 geojson (578 筆) 合併；若都失敗才降回 CSV/demo
   const taipeiShel = await tryLoadTaipeiShelters().catch((e) => { errors.push(`taipei-shelter: ${(e as Error).message}`); return null; });
   const ntpcShel = await tryLoadNTPCShelters().catch((e) => { errors.push(`ntpc-shelter: ${(e as Error).message}`); return null; });
-  const combinedGeo: ShelterRecord[] = [...(taipeiShel ?? []), ...(ntpcShel ?? [])];
+  const taoyuanShel = await tryLoadCityShelters(TAOYUAN_SHELTER_URL, "桃園市", "tao").catch((e) => { errors.push(`taoyuan-shelter: ${(e as Error).message}`); return null; });
+  const combinedGeo: ShelterRecord[] = [...(taipeiShel ?? []), ...(ntpcShel ?? []), ...(taoyuanShel ?? [])];
   const csvShel = combinedGeo.length === 0 ? await tryLoadShelter().catch((e) => { errors.push(`csv-shelter: ${(e as Error).message}`); return null; }) : null;
 
   const medicalFull: readonly MedicalRecord[] =
@@ -196,6 +198,27 @@ async function tryLoadNTPCShelters(): Promise<ShelterRecord[]> {
       source: "taipei-opendata" as DataSource,
     };
   });
+}
+
+// 通用 city shelter loader（桃園／台中／台南／高雄等共用 schema：由 build-city-shelters-geojson.mjs 產出）
+async function tryLoadCityShelters(url: string, cityName: string, idPrefix: string): Promise<ShelterRecord[]> {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const data = (await resp.json()) as { features: Array<{ geometry: { coordinates: [number, number] }; properties: { kind: "air_raid" | "evacuation"; name: string; type?: string; district?: string; address?: string; capacity?: number } }> };
+  return data.features.map((f, i) => ({
+    id: `${idPrefix}-shel-${i}`,
+    kind: f.properties.kind,
+    category: "shelter" as const,
+    name: { "zh-TW": f.properties.name, en: f.properties.name },
+    lng: f.geometry.coordinates[0],
+    lat: f.geometry.coordinates[1],
+    district: f.properties.district,
+    city: cityName,
+    address: f.properties.address ? { "zh-TW": f.properties.address, en: f.properties.address } : undefined,
+    capacity: f.properties.capacity,
+    shelterBuildingType: f.properties.type,
+    source: "taipei-opendata" as DataSource,
+  }));
 }
 
 async function tryLoadTaipeiShelters(): Promise<ShelterRecord[]> {

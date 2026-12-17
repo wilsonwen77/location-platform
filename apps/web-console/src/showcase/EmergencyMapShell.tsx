@@ -1081,7 +1081,7 @@ function dataSourceLabel(d: { medical: string; shelter: string }): string {
   const parts: string[] = [];
   if (d.medical === "wikidata") parts.push("醫院 Wikidata");
   else if (d.medical === "csv") parts.push("醫院 CSV");
-  if (d.shelter === "taipei-opendata") parts.push("避難所 台北+新北 6,630 筆");
+  if (d.shelter === "taipei-opendata") parts.push("避難所 台北+新北+桃園 12,613 筆");
   else if (d.shelter === "csv") parts.push("避難所 CSV");
   return parts.join(" + ") || "mixed";
 }
