@@ -10,6 +10,7 @@ import { tShowcase, type ShowcaseLocale } from "./i18nShowcase";
 import { ALL_POIS, POI_COLORS, POI_GLYPHS, type Poi } from "./poiData";
 import { PoiCard } from "./PoiCard";
 import { loadOpenData, type ShelterRecord, type MedicalRecord } from "./openDataLoader";
+import { downloadFhirBundle } from "./fhirLocationExport";
 import { fetchRoute, formatDistance, formatDuration, haversine, distanceToLineString, maneuverArrow, type RouteResult, type RouteProfile } from "./routing";
 import { fetchFlightsNear, flightsToGeoJSON, type Flight } from "./adsb";
 // 2026-12-17 Wilson 回饋：重疊 model 不妥、暫不用 landmarkModels；保留檔供未來參考
@@ -934,7 +935,19 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
         <aside style={styles.resourceDrawer} role="dialog" aria-label="資源清單">
           <div style={styles.resourceHeader}>
             <div style={{ fontSize: 16, fontWeight: 700 }}>📋 {t("showcase.resources.title")}</div>
-            <button style={styles.iconBtn} onClick={() => setResourceListOpen(false)} aria-label="close">✕</button>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              {resourceListTab === "shelter" && allShelters.length > 0 && (
+                <button
+                  style={{ ...styles.iconBtn, fontSize: 12, padding: "4px 8px", width: "auto" }}
+                  onClick={() => downloadFhirBundle(allShelters, `lc1-shelters-${new Date().toISOString().slice(0, 10)}.fhir.json`)}
+                  title="匯出 FHIR R4 Location Bundle（內部格式、不對外送）"
+                  aria-label="Export FHIR"
+                >
+                  💊 FHIR
+                </button>
+              )}
+              <button style={styles.iconBtn} onClick={() => setResourceListOpen(false)} aria-label="close">✕</button>
+            </div>
           </div>
           <div style={styles.resourceTabs}>
             <button
