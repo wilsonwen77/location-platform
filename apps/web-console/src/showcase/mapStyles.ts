@@ -165,31 +165,32 @@ export function makeCity3dStyle(): StyleSpecification {
         minzoom: 13,
         paint: { "fill-color": "#dde2e8", "fill-outline-color": "#c4cbd4", "fill-antialias": true },
       },
-      // 建築立體化（<200m）：planetiler OpenMapTiles schema 的 render_height / render_min_height
+      // 建築立體化（<300m）：planetiler OpenMapTiles schema 的 render_height / render_min_height
+      // 2026-12-17 Wilson：景點精緻化只針對重點、金色閾值提高到 300m（避免遍地金色）、其他走一般灰色
       {
         id: "building-3d",
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
         minzoom: 13,
-        filter: ["<", ["coalesce", ["get", "render_height"], 10], 200],
+        filter: ["<", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
-          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 0, "#eef1f5", 20, "#dde2e8", 50, "#ccd3dc", 150, "#b2bcc9"],
+          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 0, "#eef1f5", 20, "#dde2e8", 50, "#ccd3dc", 150, "#b2bcc9", 280, "#a0a8b0"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
           "fill-extrusion-opacity": 0.95,
         },
       },
-      // 高樓 >=200m：金色強調（101、85 大樓等天際線地標）
+      // 高樓 >=300m：金色強調（台北 101 這種真正的天際線地標、不是所有辦公樓）
       {
         id: "building-3d-highrise",
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
         minzoom: 12,
-        filter: [">=", ["coalesce", ["get", "render_height"], 10], 200],
+        filter: [">=", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
-          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 200, "#e6a84a", 350, "#f2c070", 500, "#ffd98c"],
+          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 300, "#e6a84a", 400, "#f2c070", 500, "#ffd98c"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
           "fill-extrusion-opacity": 1,
@@ -297,7 +298,7 @@ export function makeCity3dDarkStyle(): StyleSpecification {
         source: "omt",
         "source-layer": "building",
         minzoom: 13,
-        filter: ["<", ["coalesce", ["get", "render_height"], 10], 200],
+        filter: ["<", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
           "fill-extrusion-color": [
             "interpolate", ["linear"], ["get", "render_height"],
@@ -306,25 +307,26 @@ export function makeCity3dDarkStyle(): StyleSpecification {
             50, "#7488a0",
             100, "#8ca5c2",
             180, "#a8c0dc",
+            280, "#b8c8dc",
           ],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
           "fill-extrusion-opacity": 0.95,
         },
       },
-      // 高樓 >=200m：金色強調（101、85 大樓等天際線地標）
+      // 高樓 >=300m：金色強調（台北 101 這種真正的天際線地標、不是所有辦公樓）
       {
         id: "building-3d-highrise",
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
         minzoom: 12,
-        filter: [">=", ["coalesce", ["get", "render_height"], 10], 200],
+        filter: [">=", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
           "fill-extrusion-color": [
             "interpolate", ["linear"], ["get", "render_height"],
-            200, "#d4a259",
-            350, "#f0c070",
+            300, "#d4a259",
+            400, "#f0c070",
             500, "#ffda8c",
           ],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],

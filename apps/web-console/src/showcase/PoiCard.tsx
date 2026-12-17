@@ -63,12 +63,16 @@ function WikiSummary({ wikiUrl, locale }: { wikiUrl: string; locale: ShowcaseLoc
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    // wikiUrl: https://zh.wikipedia.org/wiki/<title> → 取 title
+    // wikiUrl: https://zh.wikipedia.org/wiki/<title> → 取 title（先 decode 再 encode、避免 double-encode）
     const m = /\/wiki\/(.+)$/.exec(wikiUrl);
     if (!m) { setLoading(false); setErr("no-title"); return; }
-    const title = m[1];
+    let rawTitle: string;
+    try { rawTitle = decodeURIComponent(m[1]); } catch { rawTitle = m[1]; }
+    // zh-hant variant：wiki REST 預設可能回簡體、用 Accept-Language 引導回繁體
     const host = locale === "en" ? "en.wikipedia.org" : "zh.wikipedia.org";
-    fetch(`https://${host}/api/rest_v1/page/summary/${encodeURIComponent(title)}`)
+    fetch(`https://${host}/api/rest_v1/page/summary/${encodeURIComponent(rawTitle)}`, {
+      headers: locale === "en" ? {} : { "Accept-Language": "zh-Hant,zh-TW;q=0.9,zh;q=0.8" },
+    })
       .then((r) => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then((j) => { if (!cancelled) { setSummary((j as { extract?: string }).extract ?? null); setLoading(false); } })
       .catch((e) => { if (!cancelled) { setErr((e as Error).message); setLoading(false); } });
