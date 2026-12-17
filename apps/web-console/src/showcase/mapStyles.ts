@@ -172,7 +172,8 @@ export function makeCity3dStyle(): StyleSpecification {
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        minzoom: 13,
+        // 2026-12-17 Wilson: 相機 ~500m 以內（zoom 16）才顯示立體、遠看只留 2D fallback
+        minzoom: 16,
         filter: ["<", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
           "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 0, "#eef1f5", 20, "#dde2e8", 50, "#ccd3dc", 150, "#b2bcc9", 280, "#a0a8b0"],
@@ -187,7 +188,8 @@ export function makeCity3dStyle(): StyleSpecification {
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        minzoom: 12,
+        // 2026-12-17 Wilson: 同 building-3d、zoom 16 以內才顯示
+        minzoom: 16,
         // 2026-12-17 Wilson: 101 基座 polygon (id=11593289652) render_height=508 卻 min_height=0、
         // 會把整個商場基座都拉到 508m。排除「>=400m 且 min_height=0」的異常大 polygon、
         // 讓真正的塔身分段 polygon (min_height > 0) 顯示。
@@ -300,23 +302,23 @@ export function makeCity3dDarkStyle(): StyleSpecification {
         minzoom: 13,
         paint: { "fill-color": "#3b4a5e", "fill-outline-color": "#556579", "fill-antialias": true },
       },
-      // 一般建築：高對比亮灰藍（Apple Night 風）、<200m
+      // 2026-12-17 Wilson: 一般建築改純灰（去藍調）、zoom 16 以內（~500m）才顯示立體
       {
         id: "building-3d",
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        minzoom: 13,
+        minzoom: 16,
         filter: ["<", ["coalesce", ["get", "render_height"], 10], 300],
         paint: {
           "fill-extrusion-color": [
             "interpolate", ["linear"], ["get", "render_height"],
-            0, "#4a5a70",
-            20, "#5e7088",
-            50, "#7488a0",
-            100, "#8ca5c2",
-            180, "#a8c0dc",
-            280, "#b8c8dc",
+            0, "#666666",
+            20, "#7a7a7a",
+            50, "#8a8a8a",
+            100, "#9d9d9d",
+            180, "#b0b0b0",
+            280, "#c0c0c0",
           ],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
@@ -329,7 +331,8 @@ export function makeCity3dDarkStyle(): StyleSpecification {
         type: "fill-extrusion",
         source: "omt",
         "source-layer": "building",
-        minzoom: 12,
+        // 2026-12-17 Wilson: zoom 16 以內才顯示
+        minzoom: 16,
         // 同 light-theme：排除 101 錯誤的 508m-from-ground polygon
         filter: ["all",
           [">=", ["coalesce", ["get", "render_height"], 10], 300],
