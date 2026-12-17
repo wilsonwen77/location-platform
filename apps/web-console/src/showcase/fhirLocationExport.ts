@@ -148,6 +148,26 @@ export function exportShelterBundle(shelters: readonly ShelterRecord[]): FhirBun
 
 export function downloadFhirBundle(shelters: readonly ShelterRecord[], filename = "shelters.fhir.json"): void {
   const bundle = exportShelterBundle(shelters);
+
+  // 匯出前跑輕量 FHIR R4 validator、不合法 console.warn 但不擋下載（PoC 開發模式）
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  import("./fhirValidator").then(({ validateFhirBundle }) => {
+    const result = validateFhirBundle(bundle);
+    if (!result.valid) {
+      console.warn(`[FHIR validator] Bundle 有 ${result.errors.length} 個 error、${result.warnings.length} 個 warning`);
+      console.table(result.errors.slice(0, 20));
+      if (result.errors.length > 20) {
+        console.warn(`...另 ${result.errors.length - 20} 個 error 省略`);
+      }
+    } else if (result.warnings.length > 0) {
+      console.info(`[FHIR validator] Bundle valid、但有 ${result.warnings.length} 個 warning`);
+    } else {
+      console.info(`[FHIR validator] Bundle valid、${bundle.total} 筆 Location resource 全部合格 ✅`);
+    }
+  }).catch((err) => {
+    console.warn("[FHIR validator] 載入失敗、略過驗證：", err);
+  });
+
   const json = JSON.stringify(bundle, null, 2);
   const blob = new Blob([json], { type: "application/fhir+json" });
   const url = URL.createObjectURL(blob);
