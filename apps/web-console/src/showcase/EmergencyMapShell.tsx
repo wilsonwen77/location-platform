@@ -103,6 +103,10 @@ export function EmergencyMapShell({ onClose, defaultLocale = "zh-TW" }: Props) {
       pitch: 60,
       bearing: -17,
       attributionControl: false,
+      // 2026-12-17 Wilson: 桌機 3D 延遲動態優化
+      fadeDuration: 0,              // 取消預設 300ms 淡入淡出動畫
+      maxTileCacheSize: 500,        // 預設 50 → 500，pan 回頭不重抓
+      renderWorldCopies: false,     // 台灣地圖不需世界環繞、省 GPU
     });
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     m.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }), "bottom-left");
