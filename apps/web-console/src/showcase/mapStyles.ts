@@ -188,7 +188,16 @@ export function makeCity3dStyle(): StyleSpecification {
         source: "omt",
         "source-layer": "building",
         minzoom: 12,
-        filter: [">=", ["coalesce", ["get", "render_height"], 10], 300],
+        // 2026-12-17 Wilson: 101 基座 polygon (id=11593289652) render_height=508 卻 min_height=0、
+        // 會把整個商場基座都拉到 508m。排除「>=400m 且 min_height=0」的異常大 polygon、
+        // 讓真正的塔身分段 polygon (min_height > 0) 顯示。
+        filter: ["all",
+          [">=", ["coalesce", ["get", "render_height"], 10], 300],
+          ["!", ["all",
+            [">=", ["coalesce", ["get", "render_height"], 10], 400],
+            ["==", ["coalesce", ["get", "render_min_height"], 0], 0]
+          ]]
+        ],
         paint: {
           "fill-extrusion-color": ["interpolate", ["linear"], ["get", "render_height"], 300, "#e6a84a", 400, "#f2c070", 500, "#ffd98c"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
@@ -321,7 +330,14 @@ export function makeCity3dDarkStyle(): StyleSpecification {
         source: "omt",
         "source-layer": "building",
         minzoom: 12,
-        filter: [">=", ["coalesce", ["get", "render_height"], 10], 300],
+        // 同 light-theme：排除 101 錯誤的 508m-from-ground polygon
+        filter: ["all",
+          [">=", ["coalesce", ["get", "render_height"], 10], 300],
+          ["!", ["all",
+            [">=", ["coalesce", ["get", "render_height"], 10], 400],
+            ["==", ["coalesce", ["get", "render_min_height"], 0], 0]
+          ]]
+        ],
         paint: {
           "fill-extrusion-color": [
             "interpolate", ["linear"], ["get", "render_height"],
